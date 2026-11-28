@@ -34,6 +34,7 @@ export function applyMods(stats: StatBlock, mods: Mod[]): StatBlock {
 const REASON_CONDITIONAL = 'effetto condizionale non modellato'
 const REASON_TICK = 'effetto periodico (tick) non modellato'
 const REASON_PARAMS = 'passiva della reliquia con parametri non modellata'
+const REASON_NO_EFFECTS = 'Reliquia senza effetti noti: non valutata'
 const REASON_UNKNOWN = 'chiave sconosciuta nei dati di gioco'
 
 const specialByKey = new Map(specialEffects.map(e => [e.key, e]))
@@ -54,7 +55,7 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   for (const key of build.relics) {
     const relic = data.relics.find(r => r.key === key)
     if (!relic) { unmodeled.push({ source: key, reason: REASON_UNKNOWN }); continue }
-    sources.push({ key, copies: 1, mods: relic.mods, unmodeledReason: Object.keys(relic.params).length > 0 || relic.mods.length === 0 ? REASON_PARAMS : null })
+    sources.push({ key, copies: 1, mods: relic.mods, unmodeledReason: Object.keys(relic.params).length > 0 ? REASON_PARAMS : relic.mods.length === 0 ? REASON_NO_EFFECTS : null })
   }
   const mon = data.mons.find(m => m.key === build.monKey)
   if (!mon) unmodeled.push({ source: build.monKey, reason: REASON_UNKNOWN })
@@ -81,7 +82,17 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
     const why = effect.inapplicable?.(ctx)
     if (why) { unmodeled.push({ source: s.key, reason: why }); continue }
     const deltas = effect.evaluate(ctx)
-    for (const stat of Object.keys(deltas) as StatKey[]) special.push({ stat, add: deltas[stat] })
+    // applyMods somma gli add prima dei mul: dividere per M (prodotto dei mul semplici sulla stat)
+    // rende il risultato finale esattamente S + delta.
+    const blocked: StatKey[] = []
+    const emitted: Mod[] = []
+    for (const stat of Object.keys(deltas) as StatKey[]) {
+      const m = plain.reduce((acc, mod) => (mod.stat === stat && mod.mul !== undefined ? acc * mod.mul : acc), 1)
+      if (m === 0) blocked.push(stat)
+      else emitted.push({ stat, add: (deltas[stat] ?? 0) / m })
+    }
+    if (blocked.length) { unmodeled.push({ source: s.key, reason: `moltiplicatore nullo su ${blocked.join(', ')}: effetto non valutabile` }); continue }
+    special.push(...emitted)
   }
 
   return { mods: [...plain, ...special], unmodeled }

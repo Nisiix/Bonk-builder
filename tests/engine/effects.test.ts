@@ -96,4 +96,30 @@ describe('collectEffects', () => {
     const r2 = collectEffects(buildWith({ monKey: 'missing' }), data)
     expect(sources(r2)).toContain('missing')
   })
+  test('delta speciale non riscalato da mul semplici (thick-club + mul physical)', () => {
+    const d = { ...data, items: [...data.items, { key: 'phys-mul', name: 'x', desc: '', rarity: 1 as const, mods: [{ stat: 'physical' as const, mul: 1.2 }], max: 1 }] }
+    const mon = data.mons.find(m => m.key === 'squirtle')!
+    const a0 = computeBaseStats(mon, 0).armor
+    const b = buildWith({ monKey: 'squirtle', items: { 'thick-club': 1, 'phys-mul': 1 }, vitamins: { armor: 40 - a0 } })
+    const stats = computeBaseStats(mon, 0, b.vitamins)
+    const r = collectEffects(b, d)
+    expect(applyMods(stats, r.mods).physical).toBeCloseTo(stats.physical * 1.2 * 1.2)
+  })
+  test('torrent-shell con mul su maxHp: scudo esatto 8% dei PS finali', () => {
+    const d = { ...data, items: [...data.items, { key: 'hp-mul', name: 'x', desc: '', rarity: 1 as const, mods: [{ stat: 'maxHp' as const, mul: 1.5 }, { stat: 'shieldMax' as const, mul: 2 }], max: 1 }] }
+    const mon = data.mons.find(m => m.key === 'squirtle')!
+    const stats = computeBaseStats(mon, 3)
+    const r = collectEffects(buildWith({ monKey: 'squirtle', level: 3, items: { 'hp-mul': 1 } }), d)
+    const out = applyMods(stats, r.mods)
+    expect(out.shieldMax).toBeCloseTo(0.08 * stats.maxHp * 1.5)
+  })
+  test('mul nullo sulla stat → unmodeled', () => {
+    const d = { ...data, items: [...data.items, { key: 'zero', name: 'x', desc: '', rarity: 1 as const, mods: [{ stat: 'shieldMax' as const, mul: 0 }], max: 1 }] }
+    const r = collectEffects(buildWith({ monKey: 'squirtle', items: { zero: 1 } }), d)
+    expect(sources(r)).toContain('torrent-shell')
+  })
+  test('reliquia senza mods né params: motivo dedicato', () => {
+    const r = collectEffects(buildWith({ relics: ['ember-core'] }), data)
+    expect(r.unmodeled).toContainEqual({ source: 'ember-core', reason: 'Reliquia senza effetti noti: non valutata' })
+  })
 })
