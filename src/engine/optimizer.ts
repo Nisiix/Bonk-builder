@@ -217,20 +217,39 @@ function fmtPct(delta: number): string {
  * Guadagno = contributo di evaluate() (punteggio con l'elemento − punteggio senza).
  * Il punteggio è Σ peso·ln(asse) con pesi che sommano a 1, quindi e^Δ − 1 è la variazione
  * relativa della media geometrica pesata degli assi: `why` la mostra come "+X% punteggio <obiettivo>".
+ * Effetti non modellati (score.unmodeled per la stessa sorgente): mai mostrati come 0.
+ * Se il guadagno calcolato è nullo → "non valutato: <motivo>" al posto della percentuale;
+ * altrimenti la percentuale copre solo la parte modellata → " · parte non valutata (<motivo>)".
  */
-function planSteps(build: Build, score: ScoreBreakdown, objective: Objective): PlanStep[] {
+function planSteps(build: Build, score: ScoreBreakdown, objective: Objective, owned: Set<string>): PlanStep[] {
   const delta = new Map(score.contributions.map(c => [c.source, c.delta]))
+  const reasons = new Map<string, string[]>()
+  for (const u of score.unmodeled) {
+    const list = reasons.get(u.source) ?? []
+    if (!list.includes(u.reason)) list.push(u.reason)
+    reasons.set(u.source, list)
+  }
   const label = OBJECTIVE_LABEL[objective]
-  const gain = (source: string) => `${fmtPct(delta.get(source) ?? 0)} punteggio ${label}`
+  /** `note` va dopo la percentuale (es. "(fusione stimata)") e cade se l'effetto è del tutto non valutato. */
+  const gain = (source: string, note = '') => {
+    const d = delta.get(source) ?? 0
+    const why = reasons.get(source)
+    if (why && Math.abs(d) < 1e-9) return `non valutato: ${why.join('; ')}`
+    const pct = `${fmtPct(d)} punteggio ${label}${note}`
+    return why ? `${pct} · parte non valutata (${why.join('; ')})` : pct
+  }
   const kindRank = { move: 0, union: 1, item: 2, relic: 3, vitamin: 4 }
   const raw: (Omit<PlanStep, 'order'> & { d: number })[] = []
 
   for (const k of build.moves) raw.push({ kind: 'move', key: k, d: delta.get(k) ?? 0, why: gain(k) })
   for (const [a, b] of build.unions) {
     const k = `${a}+${b}`
-    raw.push({ kind: 'union', key: k, d: delta.get(k) ?? 0, why: gain(k) + (FUSION_IS_ESTIMATED ? ' (fusione stimata)' : '') })
+    raw.push({ kind: 'union', key: k, d: delta.get(k) ?? 0, why: gain(k, FUSION_IS_ESTIMATED ? ' (fusione stimata)' : '') })
   }
-  for (const [k, n] of Object.entries(build.items)) raw.push({ kind: 'item', key: k, d: delta.get(k) ?? 0, why: `${n} ${n === 1 ? 'copia' : 'copie'} · ${gain(k)}` })
+  for (const [k, n] of Object.entries(build.items)) {
+    const copies = `${n} ${n === 1 ? 'copia' : 'copie'} · ${owned.has(k) ? 'già posseduto · ' : ''}`
+    raw.push({ kind: 'item', key: k, d: delta.get(k) ?? 0, why: copies + gain(k) })
+  }
   for (const k of build.relics) raw.push({ kind: 'relic', key: k, d: delta.get(k) ?? 0, why: gain(k) })
   for (const v of VITAMINS) {
     const amount = build.vitamins[v.stat]
@@ -322,5 +341,5 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
     return { build: b, score: evaluate(b, data, req.objective) }
   })
 
-  return { build, steps: planSteps(build, score, req.objective), score, alternatives }
+  return { build, steps: planSteps(build, score, req.objective, new Set(owned)), score, alternatives }
 }

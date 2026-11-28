@@ -4,6 +4,7 @@ import type { OptimizeRequest } from '../../src/engine/optimizer'
 import { handleMessage } from '../../src/engine/optimizer.worker'
 import type { WorkerState } from '../../src/engine/optimizer.worker'
 import { evaluate } from '../../src/engine/objectives'
+import { UNION_BONUS_UNMODELED } from '../../src/engine/combat'
 import type { Build } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
 import { makeScaleData } from '../fixtures/scale-data.fixture'
@@ -160,6 +161,35 @@ describe('ottimizzatore', () => {
     for (const s of rr.steps) expect(s.why).toMatch(/punteggio Danno massimo/)
     for (const s of rr.steps.filter(x => x.kind === 'vitamin')) expect(s.why).toMatch(/\(stima\)/)
     for (const s of rr.steps.filter(x => x.kind === 'item')) expect(s.why).toMatch(/^\d+ cop(ia|ie) · /)
+  })
+
+  describe('passi: effetti non valutati mai mostrati come 0', () => {
+    const surv = optimize(data, { ...req, objective: 'survival', ownedItems: ['rage-candy-bar'] })
+    const step = (kind: string, key: string) => surv.steps.find(s => s.kind === kind && s.key === key)!
+
+    test('del tutto non valutato → "non valutato: <motivo>", senza percentuale', () => {
+      const reason = surv.score.unmodeled.find(u => u.source === 'rage-candy-bar')!.reason
+      const s = step('item', 'rage-candy-bar')
+      expect(s.why).toBe(`1 copia · già posseduto · non valutato: ${reason}`)
+      expect(s.why).not.toMatch(/%/)
+    })
+
+    test('Reliquia con passiva parametrica → percentuale della parte modellata + "parte non valutata"', () => {
+      expect(surv.build.relics).toContain('ancient-amber')
+      const reason = surv.score.unmodeled.find(u => u.source === 'ancient-amber')!.reason
+      expect(step('relic', 'ancient-amber').why).toMatch(/^\+[\d,]+% punteggio Sopravvivenza · parte non valutata \(/)
+      expect(step('relic', 'ancient-amber').why).toContain(`parte non valutata (${reason})`)
+    })
+
+    test('Unione → fusione stimata e bonus dell\'Unione non valutato', () => {
+      expect(surv.build.unions.length).toBeGreaterThan(0)
+      const [a, b] = surv.build.unions[0]
+      expect(step('union', `${a}+${b}`).why).toMatch(new RegExp(`% punteggio Sopravvivenza \\(fusione stimata\\) · parte non valutata \\(${UNION_BONUS_UNMODELED}\\)$`))
+    })
+
+    test('elementi interamente modellati: nessuna nota', () => {
+      for (const s of surv.steps.filter(x => x.kind === 'move' || x.kind === 'vitamin')) expect(s.why).not.toMatch(/non valutat/)
+    })
   })
 
   test('Pokémon sconosciuto: errore chiaro', () => {

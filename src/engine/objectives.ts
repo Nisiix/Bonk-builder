@@ -31,6 +31,7 @@ export const LEADERBOARD_MODE: Record<Objective, string[]> = {
 const WINDOW_SECONDS = 60
 
 interface Index { moves: Map<string, MoveDef>; mons: Map<string, GameData['mons'][number]> }
+// GameData (e le sue liste) è trattato come immutabile: le cache per identità non si invalidano.
 const indexCache = new WeakMap<GameData, Index>()
 function indexOf(data: GameData): Index {
   let ix = indexCache.get(data)

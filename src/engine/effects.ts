@@ -43,6 +43,7 @@ interface Source { key: string; copies: number; mods: Mod[]; unmodeledReason: st
 
 /** Indici per chiave (a parità di chiave vince il primo, come `Array.find`). Cache per oggetto GameData. */
 interface Lookup { items: Map<string, ItemDef>; relics: Map<string, RelicDef>; mons: Map<string, Mon>; passives: Map<string, PassiveDef> }
+// GameData è trattato come immutabile: le cache per identità non si invalidano.
 const lookupCache = new WeakMap<GameData, Lookup>()
 function byKey<T extends { key: string }>(xs: T[]): Map<string, T> {
   const m = new Map<string, T>()
