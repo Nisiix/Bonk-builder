@@ -29,27 +29,33 @@ const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
 
 <template>
   <div class="app">
-    <div v-if="ok?.isFixture" class="banner fixture-banner" role="status">DATI DI TEST: non sono dati del gioco</div>
+    <div v-if="ok?.isFixture" class="banner fixture-banner" role="status">Dati di test: non sono dati del gioco</div>
     <div v-if="stale" class="banner stale-banner" role="alert">Dati forse superati: rilancia <code>npm run extract</code></div>
 
-    <header class="top-bar">
-      <div class="brand">
-        <h1 class="brand__name">Bonk builder</h1>
-        <p class="brand__sub">strumento non ufficiale per PokéBonk</p>
+    <header class="shell">
+      <div class="shell__inner">
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true" />
+          <div>
+            <h1 class="brand__name">Bonk builder</h1>
+            <p class="brand__sub">strumento non ufficiale per PokéBonk</p>
+          </div>
+        </div>
+        <nav v-if="ok" class="top-nav" aria-label="Sezioni">
+          <button
+            v-for="n in NAV" :key="n.screen" type="button" class="top-nav__btn"
+            :aria-current="n.active.includes(ok.store.state.screen) ? 'page' : undefined"
+            @click="ok.store.go(n.screen)"
+          >{{ n.label }}</button>
+        </nav>
       </div>
-      <nav v-if="ok" class="top-nav" aria-label="Sezioni">
-        <button
-          v-for="n in NAV" :key="n.screen" type="button" class="top-nav__btn"
-          :aria-current="n.active.includes(ok.store.state.screen) ? 'page' : undefined"
-          @click="ok.store.go(n.screen)"
-        >{{ n.label }}</button>
-      </nav>
+      <div class="type-ribbon" aria-hidden="true" />
     </header>
 
     <main class="screen">
       <Panel v-if="!ok" title="Dati di gioco non validi" class="data-error">
-        <p>I dati incorporati in questa pagina non rispettano il formato atteso, quindi i calcoli non sarebbero affidabili.</p>
-        <p>Rilancia <code>npm run extract</code> e poi <code>npm run build</code>.</p>
+        <p>I dati in questa pagina hanno un formato inatteso: i calcoli non sarebbero affidabili.</p>
+        <p>Rilancia <code>npm run extract</code>, poi <code>npm run build</code>.</p>
         <p class="hint">Dettagli: {{ boot.ok ? '' : boot.error }}</p>
       </Panel>
       <template v-else-if="names">

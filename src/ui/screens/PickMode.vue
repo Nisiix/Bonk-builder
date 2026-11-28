@@ -15,9 +15,9 @@ import PillButton from '../components/PillButton.vue'
 const props = defineProps<{ store: Store; names: Names }>()
 
 const MODES: { key: Objective; color: 'green' | 'yellow' | 'red'; desc: string }[] = [
-  { key: 'survival', color: 'green', desc: 'Resistere il più a lungo: vita, armatura, cure e rigenerazione.' },
-  { key: 'speed', color: 'yellow', desc: 'Finire la partita in fretta: danno ad area, velocità e pulizia delle ondate.' },
-  { key: 'damage', color: 'red', desc: 'Più KO possibili: danno su tante ondate di nemici, cioè danno al secondo per area.' },
+  { key: 'survival', color: 'green', desc: 'Resisti il più a lungo nella partita senza fine: contano PS, armatura e cure.' },
+  { key: 'speed', color: 'yellow', desc: 'Finisci la partita prima possibile: conta il danno sui boss.' },
+  { key: 'damage', color: 'red', desc: 'Fai più KO possibili senza cadere: conta il danno ad area sulle ondate.' },
 ]
 const s = props.store.state
 const mon = computed(() => props.store.data.mons.find(m => m.key === s.monKey))
@@ -28,7 +28,7 @@ const chosenMap = computed(() => maps.value.find(m => m.key === s.map))
 <template>
   <div class="screen-stack pick-mode">
     <Panel v-if="!mon" title="Nessun Pokémon scelto">
-      <PillButton color="purple" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
+      <PillButton color="primary" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
     </Panel>
     <template v-else>
       <div class="panel chosen-card">
@@ -50,7 +50,7 @@ const chosenMap = computed(() => maps.value.find(m => m.key === s.map))
 
       <Panel v-if="maps.length" title="Mappa">
         <MapSelect v-model="s.map" :maps="maps" :names="names" allow-none />
-        <p v-if="chosenMap?.legendaries.length" class="hint map-select-note">Leggendari: {{ chosenMap.legendaries.map(names.mon).join(', ') }}</p>
+        <p v-if="chosenMap?.legendaries.length" class="hint map-select-note">Leggendari della mappa: {{ chosenMap.legendaries.map(names.mon).join(', ') }}</p>
       </Panel>
 
       <Panel title="Difficoltà">
@@ -58,7 +58,7 @@ const chosenMap = computed(() => maps.value.find(m => m.key === s.map))
         <p v-if="s.objective === 'survival'" class="hint">{{ ENDLESS_TIER_NOTE }}</p>
       </Panel>
 
-      <PillButton color="green" class="cta" :disabled="s.computing" @click="store.calculate()">
+      <PillButton color="primary" class="cta" :disabled="s.computing" @click="store.calculate()">
         {{ s.computing ? 'Calcolo…' : 'Calcola la build migliore' }}
       </PillButton>
       <p v-if="s.error" class="error" role="alert">{{ s.error }}</p>

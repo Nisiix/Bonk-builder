@@ -120,19 +120,22 @@ const vitamins = computed(() => Object.entries(build.value?.vitamins ?? {}).filt
 <template>
   <div class="screen-stack advisor">
     <Panel v-if="!build" title="Nessuna build attuale">
-      <p>Calcola un piano e premi «Usa come build attuale», oppure parti da una build vuota.</p>
+      <p>Calcola un piano e premi «Usa nel Consigliere», oppure parti da una build vuota.</p>
       <div class="actions">
-        <PillButton v-if="s.monKey" color="purple" @click="store.startEmptyBuild()">
+        <PillButton v-if="s.monKey" color="primary" @click="store.startEmptyBuild()">
           Build vuota con {{ names.mon(s.monKey) }}
         </PillButton>
-        <PillButton color="yellow" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
+        <PillButton color="quiet" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
       </div>
     </Panel>
     <template v-else>
-      <Panel title="Build attuale (tocca per modificare)">
-        <p class="build-head">
-          {{ names.mon(build.monKey) }} · {{ OBJECTIVE_LABEL[s.objective] }} · {{ build.map ? names.map(build.map) : 'nessuna mappa' }}
-        </p>
+      <Panel title="Build attuale">
+        <ul class="build-head tag-list">
+          <li class="tag">{{ names.mon(build.monKey) }}</li>
+          <li class="tag">{{ OBJECTIVE_LABEL[s.objective] }}</li>
+          <li class="tag">{{ build.map ? names.map(build.map) : 'Nessuna mappa' }}</li>
+        </ul>
+        <p class="hint">Tocca un elemento per toglierlo.</p>
         <div class="build-group">
           <h3>Mosse</h3>
           <p v-if="!build.moves.length" class="empty">Nessuna</p>
@@ -174,6 +177,7 @@ const vitamins = computed(() => Object.entries(build.value?.vitamins ?? {}).filt
       </Panel>
 
       <Panel title="Carte offerte">
+        <p class="hint">Inserisci le carte che il gioco ti propone per sapere quale prendere.</p>
         <div class="offer-slots">
           <div v-for="(o, i) in offers" :key="i" class="offer-slot" :class="{ 'offer-slot--filled': o }">
             <template v-if="o">
@@ -181,7 +185,7 @@ const vitamins = computed(() => Object.entries(build.value?.vitamins ?? {}).filt
               <button type="button" class="offer-slot__clear" :aria-label="`Togli ${offerName(o)}`" @click="clearSlot(i)">✕</button>
             </template>
             <button
-              v-else type="button" class="offer-slot__add" :aria-label="`Aggiungi offerta ${i + 1}`"
+              v-else type="button" class="offer-slot__add" :aria-label="`Aggiungi la carta ${i + 1}`"
               :aria-expanded="pickerSlot === i" @click="openPicker(i)"
             >+</button>
           </div>
@@ -218,7 +222,7 @@ const vitamins = computed(() => Object.entries(build.value?.vitamins ?? {}).filt
           >
             <template v-if="r.available">
               <span class="advice__text">{{ hasBest && i === 0 ? '★ Prendi: ' : '' }}{{ offerName(r.offer) }} ({{ r.why }})</span>
-              <PillButton :color="hasBest && i === 0 ? 'green' : 'purple'" class="advice__take" @click="take(r.offer)">Prendi</PillButton>
+              <PillButton :color="hasBest && i === 0 ? 'primary' : 'quiet'" class="advice__take" @click="take(r.offer)">Prendi</PillButton>
             </template>
             <template v-else>
               <span class="advice__text">{{ offerName(r.offer) }}</span>

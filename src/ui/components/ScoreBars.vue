@@ -10,7 +10,7 @@ type Axis = keyof ScoreBreakdown['axes']
 const AXES: { key: Axis; label: string }[] = [
   { key: 'dps', label: 'DPS sui boss' },
   { key: 'ehp', label: 'Resistenza' },
-  { key: 'clear', label: 'Pulizia' },
+  { key: 'clear', label: 'Danno alle ondate' },
 ]
 // Gli assi hanno scale diverse: ogni barra è ln(1+x)/ln(1+riferimento), limitata a 0–100%.
 // I riferimenti sono ordini di grandezza indicativi (barra piena), non limiti del gioco.

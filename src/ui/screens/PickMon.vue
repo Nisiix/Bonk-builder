@@ -26,13 +26,13 @@ const list = computed<Mon[]>(() => {
 <template>
   <div class="screen-stack pick-mon">
     <Panel title="Scegli il Pokémon">
-      <p class="hint">Il piano è la build finale da completare entro fine partita, con il Laboratorio al massimo.</p>
+      <p class="hint">Il piano calcola la build di fine partita, con il Laboratorio al massimo.</p>
       <label class="field">
         <span class="field__label">Cerca</span>
         <input v-model="query" type="search" class="field__input" placeholder="Nome del Pokémon" autocomplete="off" />
       </label>
     </Panel>
-    <PillButton v-if="store.state.lastResult" color="purple" @click="store.go('plan')">Vedi l'ultimo piano</PillButton>
+    <PillButton v-if="store.state.lastResult" color="quiet" @click="store.go('plan')">Torna all'ultimo piano</PillButton>
     <ul class="mon-grid" aria-label="Pokémon">
       <li v-for="m in list" :key="m.key">
         <button
@@ -43,6 +43,6 @@ const list = computed<Mon[]>(() => {
         </button>
       </li>
     </ul>
-    <p v-if="list.length === 0" class="empty">Nessun Pokémon trovato.</p>
+    <p v-if="list.length === 0" class="empty">Nessun Pokémon con questo nome.</p>
   </div>
 </template>
