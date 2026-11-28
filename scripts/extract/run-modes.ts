@@ -4,16 +4,23 @@
  * apocalypse, night, rescues, collapse, roundSecs…). Se un pezzo manca quel blocco non viene scritto e
  * l'estrazione lo segnala: niente numeri inventati.
  */
-import type { BossFightDef, EndlessDef, OvertimeDef } from '../../src/engine/types'
+import type { BossFightDef, BossStrikeDef, EndlessDef, OvertimeDef } from '../../src/engine/types'
 
 const N = String.raw`(\d*\.?\d+)`
 const L = String.raw`([\d.,]+)`
 const V = String.raw`[\w$]+`
 const list = (s: string) => s.split(',').filter(Boolean).map(Number)
 const re = (src: string) => new RegExp(src)
+const esc = (name: string) => name.replace(/\$/g, '\\$')
+/** Valore di una costante numerica `nome=numero` del bundle (null se non c'è). */
+const constOf = (code: string, name: string): number | null => {
+  const m = new RegExp(String.raw`[,;\s]${esc(name)}=${N}[,;]`).exec(code)
+  return m ? Number(m[1]) : null
+}
 
 export interface ModesResult {
   bossFights: BossFightDef | null
+  bossStrikes: BossStrikeDef | null
   endless: EndlessDef | null
   overtime: OvertimeDef | null
   missing: string[]
@@ -55,6 +62,82 @@ const BOSS: Probe<BossFightDef>[] = [
     find(code) {
       const m = re(String.raw`${V}\.${V}\(${N},${N}\)\*${V}\.BOSS_ZONE_HP\[3\]\*this\.diff\.enemyHp\*this\.player\.stats\.difficulty((?:\*${N})+),${V}=this\.boss\.spawn\(`).exec(code)
       return m ? { sanctuaryStage: Number(m[1]), sanctuaryMinutes: Number(m[2]), sanctuaryHp: m[3]!.split('*').filter(Boolean).map(Number) } : null
+    },
+  },
+]
+
+BOSS.push({
+  // stanchezza: oltre exhaustAfter × secondi della lotta il boss subisce danno × exhaustBase^(t / exhaustSecs)
+  name: 'stanchezza',
+  find(code) {
+    const m = re(String.raw`fightT-this\.fightSecs\*${N};return ${V}>0\?Math\.min\([\de.+]+,${N}\*\*\(${V}\/${N}\)\):1`).exec(code)
+    return m ? { exhaustAfter: Number(m[1]), exhaustBase: Number(m[2]), exhaustSecs: Number(m[3]) } : null
+  },
+})
+
+/** Fine della classe che contiene la posizione `at`: la prossima definizione di classe o la fine del testo. */
+function classBody(code: string, at: number): string {
+  const start = code.lastIndexOf('=class{', at)
+  const next = code.slice(at).search(/[,;\s][\w$]+=class( extends [\w$]+)?\{/)
+  return code.slice(start < 0 ? at : start, next < 0 ? code.length : at + next)
+}
+
+type StrikeParts = BossStrikeDef & { contact: number[] }
+const STRIKES: Probe<StrikeParts>[] = [
+  {
+    // danno di un boss alla comparsa: il primo caso della catena di moltiplicatori del danno (boss)
+    name: 'danno del boss',
+    find(code) {
+      const m = re(String.raw`\(${N}\+${V}\.atk\/${N}\+${V}\.spa\/${N}\)\*${V}\*\(${V}\?${N}:`).exec(code)
+      return m ? { bossDmg: Number(m[4]) } : null
+    },
+  },
+  {
+    // colpi del moveset comune dei boss: danno × moltiplicatore, minimo (frazione dei PS) e tetto del colpo
+    name: 'colpi',
+    find(code) {
+      const f = re(String.raw`strike\(e,t,n=(${V})\)\{let r=this\.run,i=r\.player,a=r\.enemies;return i\.hurt\(a\.dmg\[e\]\*t\*r\.diff\.enemyDamage,[^,]+,-1,[^,]+,[^,]+,!1,(\.?\d[\d.]*|${V}),e,(${V})\(r,n\)\)`).exec(code)
+      if (!f) return null
+      // costante con nome o numero scritto nel testo
+      const value = (x: string) => (/^[.\d]/.test(x) ? Number(x) : constOf(code, x))
+      const floor0 = value(f[1]!), cap = value(f[2]!)
+      const rule = re(String.raw`[,;\s]${esc(f[3]!)}=\(e,t\)=>\(\{floor:t>=${N}\?t:t\*\(${V}\.strike\[e\.tier\]\?\?1\)`).exec(code)
+      if (floor0 === null || cap === null || !rule) return null
+      const body = classBody(code, f.index)
+      const prop = (k: string) => { const p = new RegExp(String.raw`C\(this,\`${k}\`,${N}\)`).exec(body); return p ? Number(p[1]) : null }
+      const hits: number[][] = []
+      for (const c of body.matchAll(new RegExp(String.raw`this\.strike\(${V},(?:${N}|this\.(\w+))(?:,${N})?\)`, 'g'))) {
+        const mult = c[1] !== undefined ? Number(c[1]) : prop(c[2]!)
+        if (mult === null) continue
+        const floor = c[3] !== undefined ? Number(c[3]) : floor0
+        if (!hits.some(h => h[0] === mult && h[1] === floor)) hits.push([mult, floor, cap])
+      }
+      return hits.length ? { hits, bigFloor: Number(rule[1]) } : null
+    },
+  },
+  {
+    // contatto con un boss: tetto del colpo e minimo (frazione dei PS) × moltiplicatore del livello
+    name: 'contatto',
+    find(code) {
+      const m = re(String.raw`\?${N}:${V};${V}\.hurt\(this\.dmg\[${V}\]\*\(this\.charm\[${V}\]>0\?${N}:1\)\*${V}\.diff\.enemyDamage,this\.type0\(${V}\),${V},NaN,NaN,!1,${V},${V},${V}&4\?\{floor:${N}\*`).exec(code)
+      return m ? { contact: [1, Number(m[3]), Number(m[1])] } : null
+    },
+  },
+  {
+    // moltiplicatore del minimo per livello di difficoltà (tabella dei livelli)
+    name: 'livelli',
+    find(code) {
+      const m = re(String.raw`[{,]strike:\[${L}\],`).exec(code)
+      return m && re(String.raw`[{,]strikeSanctuary:\[`).test(code) ? { strikeTier: list(m[1]!) } : null
+    },
+  },
+  {
+    // il minimo del colpo cala con la parte di danno assorbita (armatura, tipi…): × (1 − k × assorbito)
+    name: 'minimo',
+    find(code) {
+      const m = re(String.raw`${V}\.floor&&\(${V}=Math\.max\(${V},this\.maxHp\*${V}\.floor\*\(1-(${V})\*`).exec(code)
+      const k = m ? constOf(code, m[1]!) : null
+      return k === null ? null : { floorMitigation: k }
     },
   },
 ]
@@ -152,6 +235,12 @@ export function findRunModes(files: Record<string, string>): ModesResult {
   const sources: Record<string, string> = {}
   return {
     bossFights: run(BOSS, files, 'boss', missing, sources),
+    bossStrikes: (() => {
+      const r = run(STRIKES, files, 'colpi dei boss', missing, sources)
+      if (!r) return null
+      const { contact, hits, ...rest } = r
+      return { ...rest, hits: [...hits, contact] }
+    })(),
     endless: run(ENDLESS, files, 'senza fine', missing, sources),
     overtime: run(OVERTIME, files, 'Prórroga', missing, sources),
     missing, sources,

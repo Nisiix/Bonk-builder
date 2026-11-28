@@ -8,7 +8,7 @@ import {
 import type { DpsCtx, EnemyMix } from './combat'
 import { translate } from './i18n'
 import {
-  CLASSIC_UNMODELED, DEFAULT_TIER, ENDLESS_UNMODELED, KO_UNMODELED, PRESSURE_UNMODELED, SPEED_UNMODELED,
+  BOSS_DAMAGE_UNMODELED, BOSS_HITS_UNMODELED, CLASSIC_UNMODELED, DEFAULT_TIER, ENDLESS_UNMODELED, KO_UNMODELED, PRESSURE_UNMODELED, SPEED_UNMODELED,
   difficultyOf, endlessTable, pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
 } from './pressure'
 import type { PressureInput, PressureResult } from './pressure'
@@ -265,6 +265,9 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
     clearDps: clear, stats, heal: sp.heal, taken: (1 - armorReduction(stats.armor)) * sp.incoming * effects.dmgTaken,
     // contatore del gioco: danno al secondo sul bersaglio più colpito (le ondate); poi il DPS sui boss
     meterDps: mob, bossDps: boss,
+    // colpi dei boss come nel gioco: tipo del boss (limitato), armatura, modificatori del danno subito; niente schivate
+    mitigate: (raw, type) => raw * (type ? incomingTypeFactor(mon.types, [{ types: [type], w: 1 }], data.typeChart) : 1)
+      * (1 - armorReduction(stats.armor)) * effects.dmgTaken,
   }
   const run = simulateRun(build, data, objective, input, unmodeled)
   if (!run) return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
@@ -282,13 +285,13 @@ function simulateRun(build: Build, data: GameData, objective: Objective, input: 
     // La modalità senza fine del gioco è sempre a difficoltà Normale: il livello della build non conta.
     const tab = endlessTable(data, build.map)
     if (!tab) return skip('direttore, modalità senza fine o nemici della mappa assenti nei dati')
-    unmodeled.push(...[...PRESSURE_UNMODELED, ...ENDLESS_UNMODELED].map(reason => ({ source: PRESSURE_SOURCE, reason })))
+    unmodeled.push(...[...PRESSURE_UNMODELED, ...ENDLESS_UNMODELED, BOSS_DAMAGE_UNMODELED].map(reason => ({ source: PRESSURE_SOURCE, reason })))
     return simulateEndless(tab, input)
   }
   const tier = build.difficulty ?? DEFAULT_TIER
   const tab = pressureTable(data, build.map, tier)
   if (!tab) return skip(!difficultyOf(data, tier) ? `livello di difficoltà ${tier} assente nei dati` : 'direttore delle apparizioni o nemici della mappa assenti nei dati')
-  const common = [...PRESSURE_UNMODELED, ...CLASSIC_UNMODELED]
+  const common = [...PRESSURE_UNMODELED, ...CLASSIC_UNMODELED, data.bossStrikes ? BOSS_HITS_UNMODELED : BOSS_DAMAGE_UNMODELED]
   if (objective === 'damage') {
     unmodeled.push(...[...common, ...KO_UNMODELED].map(reason => ({ source: PRESSURE_SOURCE, reason })))
     if (!tab.legendary || !data.overtime) unmodeled.push({ source: PRESSURE_SOURCE, reason: 'santuario o Prórroga assenti nei dati: solo i KO delle 3 zone' })

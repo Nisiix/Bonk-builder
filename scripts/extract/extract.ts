@@ -900,6 +900,7 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
     const modes = readRunModes(dir)
     const where = (b: string) => [...new Set(Object.entries(modes.sources).filter(([k]) => k.startsWith(`${b}.`)).map(([, v]) => v))].join(', ')
     if (modes.bossFights) { ex.data.bossFights = modes.bossFights; console.log(`  lotte con i boss (${where('boss')})`) }
+    if (modes.bossStrikes) { ex.data.bossStrikes = modes.bossStrikes; console.log(`  colpi dei boss: ${modes.bossStrikes.hits.length} (${where('colpi dei boss')})`) }
     if (modes.endless) { ex.data.endless = modes.endless; console.log(`  modalità senza fine (${where('senza fine')})`) }
     if (modes.overtime) { ex.data.overtime = modes.overtime; console.log(`  Prórroga (${where('Prórroga')})`) }
     if (modes.missing.length) console.warn(`Attenzione: modalità della partita non riconosciute del tutto (mancano ${modes.missing.join(', ')}): quei blocchi non sono scritti e i relativi obiettivi restano approssimati`)

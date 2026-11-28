@@ -54,7 +54,7 @@ export interface LabUpgrade { key: string; name: string; desc: string; max: numb
 export type UpgradeStat = 'dmg' | 'cd' | 'count' | 'area' | 'speed' | 'dur' | 'pierce' | 'crit' | 'status' | 'bounce'
 /** Archetipo di mossa del gioco: le statistiche che i suoi livelli possono migliorare. */
 export interface ArchetypeDef { stats: UpgradeStat[] }
-export interface GameData { version: string; extractedAt: string; mons: Mon[]; moves: MoveDef[]; fusions: FusionDef[]; items: ItemDef[]; relics: RelicDef[]; passives: PassiveDef[]; typeChart: Record<PkType, Partial<Record<PkType, number>>>; dict?: Record<string, string>; maps?: MapDef[]; lab?: LabUpgrade[]; vitamins?: VitaminDef[]; speciesExtras?: SpeciesExtra[]; archetypes?: Partial<Record<MoveDef['arch'], ArchetypeDef>>; director?: DirectorDef; difficulties?: DifficultyDef[]; bossFights?: BossFightDef; endless?: EndlessDef; overtime?: OvertimeDef }
+export interface GameData { version: string; extractedAt: string; mons: Mon[]; moves: MoveDef[]; fusions: FusionDef[]; items: ItemDef[]; relics: RelicDef[]; passives: PassiveDef[]; typeChart: Record<PkType, Partial<Record<PkType, number>>>; dict?: Record<string, string>; maps?: MapDef[]; lab?: LabUpgrade[]; vitamins?: VitaminDef[]; speciesExtras?: SpeciesExtra[]; archetypes?: Partial<Record<MoveDef['arch'], ArchetypeDef>>; director?: DirectorDef; difficulties?: DifficultyDef[]; bossFights?: BossFightDef; bossStrikes?: BossStrikeDef; endless?: EndlessDef; overtime?: OvertimeDef }
 
 /**
  * Direttore delle apparizioni della partita classica (gioco, letto dai bundle). Tempi in secondi, minuti dove detto.
@@ -154,6 +154,22 @@ export interface BossFightDef {
   sanctuaryStage: number
   sanctuaryMinutes: number
   sanctuaryHp: number[]
+  /** Stanchezza: oltre exhaustAfter × secondi della lotta il boss subisce danno × exhaustBase^(secondi in più / exhaustSecs). */
+  exhaustAfter: number; exhaustBase: number; exhaustSecs: number
+}
+/**
+ * Colpi dei boss (moveset comune dei guardiani e contatto). Danno di un colpo = danno del boss alla comparsa
+ * (statistica del nemico × danno del direttore × bossDmg) × moltiplicatore × danno del livello; poi tipi,
+ * armatura e modificatori; almeno minimo × PS massimi (minimo × strikeTier[livello] sotto bigFloor, ridotto di
+ * floorMitigation × la parte assorbita); al più tetto × PS massimi.
+ */
+export interface BossStrikeDef {
+  bossDmg: number
+  /** Colpi: [moltiplicatore, minimo, tetto] (frazioni dei PS massimi); l'ultimo è il contatto. */
+  hits: number[][]
+  bigFloor: number
+  strikeTier: number[]
+  floorMitigation: number
 }
 /**
  * Modalità senza fine (classifica «tiempo sobrevivido», sempre a difficoltà Normale). t = secondi di partita.

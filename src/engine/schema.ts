@@ -124,7 +124,10 @@ export const difficultyDef = z.strictObject({
 const numRecord = <K extends string>(keys: readonly K[]) => z.strictObject(Object.fromEntries(keys.map(k => [k, num])) as Record<K, typeof num>)
 export const bossFightDef = z.strictObject({
   guardianSecs: nums, legendarySecs: num, capSecs: nums, capBank: num, tierK: num, hpCap: num, zoneHp: nums, minMinutes: num, bossHp: num,
-  sanctuaryStage: num, sanctuaryMinutes: num, sanctuaryHp: nums,
+  sanctuaryStage: num, sanctuaryMinutes: num, sanctuaryHp: nums, exhaustAfter: num, exhaustBase: num, exhaustSecs: num,
+})
+export const bossStrikeDef = z.strictObject({
+  bossDmg: num, hits: z.array(z.array(num).length(3)).min(1), bigFloor: num, strikeTier: nums, floorMitigation: num,
 })
 export const ENDLESS_KEYS = [
   'clockKnee', 'clockSlope', 'vtKnee', 'vtSlope', 'incomeRamp', 'incomeRampSecs', 'incomeCata', 'incomeApoc', 'cataclysm', 'apocalypse',
@@ -158,6 +161,7 @@ export const gameDataSchema = z.strictObject({
   director: directorDef.optional(),
   difficulties: z.array(difficultyDef).min(1).optional(),
   bossFights: bossFightDef.optional(),
+  bossStrikes: bossStrikeDef.optional(),
   endless: endlessDef.optional(),
   overtime: overtimeDef.optional(),
 }) satisfies z.ZodType<GameData>

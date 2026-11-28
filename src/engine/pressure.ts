@@ -24,7 +24,7 @@
  * Non valutati: vedi PRESSURE_UNMODELED e le liste per modalità. Il gioco può rappresentare più nemici con uno
  * solo (peso) quando i vivi superano il tetto di quelli disegnati: qui ogni nemico conta uno (Prórroga a parte).
  */
-import type { DifficultyDef, DirectorDef, GameData, StatBlock } from './types'
+import type { DifficultyDef, DirectorDef, GameData, PkType, StatBlock } from './types'
 
 export const PRESSURE_STEP = 10
 export const CLASSIC_ZONES = 3
@@ -36,8 +36,18 @@ export const SWARM_SECONDS = 600
 export const PRESSURE_UNMODELED: readonly string[] = [
   'eventi del direttore (sciami, stampede, ondate di élite, Alfa, totem, evocatori) non valutati',
   'nemici che attaccano a distanza non valutati: conta solo il contatto',
-  'danno dei boss non valutato',
 ]
+/** Senza i colpi dei boss nei dati. */
+export const BOSS_DAMAGE_UNMODELED = 'danno dei boss non valutato'
+/** Con i colpi dei boss: cosa resta fuori dal controllo della lotta. */
+export const BOSS_HITS_UNMODELED = 'danno dei boss: si controllano solo i colpi del moveset comune dei guardiani; colpi delle meccaniche proprie di alcune specie, attacchi del leggendario del santuario, pozze, proiettili e Rugidos non valutati'
+
+/**
+ * Lotta con un guardiano: la build deve reggere BOSS_HITS_TO_SURVIVE colpi più forti di quel boss di fila, senza
+ * cure in mezzo e senza schivate (PS massimi + scudo). Il numero è una scelta del motore, non un valore del gioco;
+ * danno, minimo e tetto di ogni colpo vengono dai dati (GameData.bossStrikes).
+ */
+export const BOSS_HITS_TO_SURVIVE = 3
 /** Partita classica (KO e Speedrun). */
 export const CLASSIC_UNMODELED: readonly string[] = [
   'difficoltà: velocità dei nemici, eventi più grandi e anticipati e ricompense non valutati',
@@ -76,7 +86,11 @@ export interface Step {
   zone: number; t: number; rate: number; hp: number; dmg: number; elite: number; cap: number
   heal: number; w: number; elites: number; amountMax?: number
 }
-interface Fight { hp: number[]; secs: number; cap: number | null }
+/**
+ * Una lotta: vita base per candidato (a difficoltà 1), secondi, tetto; per i guardiani anche il danno del boss
+ * per candidato (statistica del nemico, senza il danno del direttore) e il suo primo tipo.
+ */
+interface Fight { hp: number[]; secs: number; cap: number | null; zone: number; dmg?: number[]; types?: (PkType | undefined)[] }
 export interface PressureTable {
   /** Zone 1–3: stageSeconds s, poi SWARM_SECONDS s di sciame finale; zoneStart[z] è il primo passo della zona. */
   steps: Step[]; zoneStart: number[]; zoneEnd: number[]
@@ -149,13 +163,19 @@ function fightsOf(data: GameData, mapKey: string, d: DirectorDef, diff: Difficul
   const map = data.maps?.find(m => m.key === mapKey)
   if (!f || !map) return { guardians: null, legendary: null }
   const statHp = (k: string) => { const b = bstOf(data, k); return b === null ? null : d.enemyHpBase + b * d.enemyHpPerBst }
+  const monOf = (k: string) => data.mons.find(m => m.key === k)
   const lists = map.guardians ?? (map.bosses.length >= CLASSIC_ZONES ? map.bosses.slice(0, CLASSIC_ZONES).map(b => [b]) : null)
   let guardians: Fight[] | null = null
   if (lists && lists.length >= CLASSIC_ZONES) {
-    guardians = lists.slice(0, CLASSIC_ZONES).map((cands, z) => ({
-      hp: cands.flatMap(k => { const h = statHp(k); return h === null ? [] : [h * classicHp(d, z, f.minMinutes) * at(z, f.zoneHp) * f.bossHp * diff.enemyHp] }),
-      secs: at(z, f.guardianSecs), cap: Math.max(0, at(z, f.capSecs) - f.capBank),
-    }))
+    guardians = lists.slice(0, CLASSIC_ZONES).map((list, z) => {
+      const cands = list.flatMap(k => { const m = monOf(k); return m ? [m] : [] })
+      return {
+        zone: z, secs: at(z, f.guardianSecs), cap: Math.max(0, at(z, f.capSecs) - f.capBank),
+        hp: cands.map(m => statHp(m.key)! * classicHp(d, z, f.minMinutes) * at(z, f.zoneHp) * f.bossHp * diff.enemyHp),
+        dmg: cands.map(m => d.enemyDmgBase + m.base.atk / d.enemyDmgAtkDiv + m.base.spa / d.enemyDmgSpaDiv),
+        types: cands.map(m => m.types[0]),
+      }
+    })
     if (guardians.some(g => !g.hp.length)) guardians = null
   }
   let legendary: Fight | null = null
@@ -163,7 +183,7 @@ function fightsOf(data: GameData, mapKey: string, d: DirectorDef, diff: Difficul
   if (legs.length) {
     const k = classicHp(d, f.sanctuaryStage - 1, f.sanctuaryMinutes) * at(SANCTUARY_ZONE, f.zoneHp) * f.sanctuaryHp.reduce((a, x) => a * x, 1) * f.bossHp * diff.enemyHp
     // il leggendario del santuario ha le sue fasi: nessun tetto al danno al secondo (gioco)
-    legendary = { hp: legs.map(h => h * k), secs: f.legendarySecs, cap: null }
+    legendary = { hp: legs.map(h => h * k), secs: f.legendarySecs, cap: null, zone: SANCTUARY_ZONE }
   }
   return { guardians, legendary }
 }
@@ -295,6 +315,8 @@ export interface PressureInput {
   /** Lotte con i boss: DPS recente del contatore del gioco (per bersaglio, sulle ondate) e DPS sui boss. */
   meterDps?: number
   bossDps?: number
+  /** Colpo di un boss dopo tipi (primo tipo del boss), armatura e modificatori del danno subito; senza: nessun controllo. */
+  mitigate?: (raw: number, type: PkType | undefined) => number
 }
 
 export interface PressureResult {
@@ -377,9 +399,50 @@ export function bossFightSeconds(data: GameData, fight: { hp: number[]; secs: nu
   for (const h0 of fight.hp) {
     const base = h0 * k
     const hp = budget > base ? Math.min(budget, f.hpCap * base) : base
-    sum += Math.max(fight.cap ?? 0, hp / bossDps)
+    sum += Math.max(fight.cap ?? 0, exhausted(f, fight.secs, hp / bossDps))
   }
   return sum / fight.hp.length
+}
+
+/**
+ * Stanchezza (gioco): oltre exhaustAfter × secs s il boss subisce danno × exhaustBase^(s in più / exhaustSecs), quindi
+ * una lotta che durerebbe `t` s a danno costante finisce prima: si risolve l'integrale del moltiplicatore.
+ */
+function exhausted(f: NonNullable<GameData['bossFights']>, secs: number, t: number): number {
+  const t0 = f.exhaustAfter * secs
+  if (!(t > t0) || !Number.isFinite(t)) return t
+  const ln = Math.log(f.exhaustBase)
+  return t0 + f.exhaustSecs / ln * Math.log(1 + (t - t0) * ln / f.exhaustSecs)
+}
+
+/**
+ * Colpo più forte (PS) di un guardiano della lotta `fight` a `t` s di zona, sul peggiore dei candidati (gioco:
+ * danno del boss = statistica × danno del direttore × bossDmg; colpo = × moltiplicatore × danno del livello, poi
+ * tipi, armatura e modificatori; almeno minimo × PS, al più tetto × PS). null senza colpi nei dati o senza `mitigate`.
+ */
+export function bossBiggestHit(data: GameData, tab: PressureTable, fight: Fight, t: number, input: PressureInput): number | null {
+  const k = data.bossStrikes
+  if (!k || !input.mitigate || !fight.dmg?.length) return null
+  // danno del direttore della zona a quel momento (stessa formula dei nemici, senza la statistica della mappa)
+  const zoneDmg = classicStep(tab.d, { hp: 1, dmg: 1, cost: 1 }, tab.diff, tab.tier, fight.zone, t).dmg
+  const maxHp = input.stats.maxHp
+  let worst = 0
+  fight.dmg.forEach((base, i) => {
+    for (const [mult, floor, cap] of k.hits) {
+      const raw = base * zoneDmg * k.bossDmg * mult!
+      const d = Math.max(0, input.mitigate!(raw, fight.types?.[i]))
+      const tierFloor = floor! >= k.bigFloor ? floor! : floor! * at(tab.tier, k.strikeTier)
+      const least = maxHp * tierFloor * (1 - k.floorMitigation * (raw > 0 ? 1 - Math.min(1, d / raw) : 0))
+      worst = Math.max(worst, Math.min(Math.max(d, least), cap! * maxHp))
+    }
+  })
+  return worst
+}
+
+/** La build regge BOSS_HITS_TO_SURVIVE colpi più forti di fila (PS massimi + scudo)? null senza controllo. */
+function survivesBoss(data: GameData, tab: PressureTable, fight: Fight, t: number, input: PressureInput): boolean | null {
+  const hit = bossBiggestHit(data, tab, fight, t, input)
+  return hit === null ? null : BOSS_HITS_TO_SURVIVE * hit < input.stats.maxHp + input.stats.shieldMax
 }
 
 /**
@@ -393,7 +456,10 @@ export function simulateKos(data: GameData, tab: PressureTable, input: PressureI
   let kos = 0
   for (let z = 0; z < CLASSIC_ZONES && !r.dead; z++) {
     kos += runZone(r, tab, z, input)
-    // la zona dopo (e il santuario) si apre con nuovi nemici
+    // guardiano a fine zona: se non regge i suoi colpi, la partita finisce lì (i KO fatti contano)
+    const g = tab.guardians?.[z]
+    if (!r.dead && g && survivesBoss(data, tab, g, tab.d.stageSeconds, input) === false) { r.dead = true; r.min = 0 }
+    // la zona dopo (e il santuario) si apre con nuovi nemici; i PS restano (gioco)
     r.alive = 0
   }
   if (r.dead) return { survivedSec: r.t, kos, completed: false, margin: 0 }
@@ -431,6 +497,8 @@ export function simulateSpeedrun(data: GameData, tab: PressureTable, input: Pres
   let kos = 0
   for (let z = 0; z < CLASSIC_ZONES && !r.dead; z++) {
     if (!Number.isFinite(times[z]!)) { r.dead = true; r.min = 0; break }
+    // il guardiano si sveglia a inizio zona: se non regge i suoi colpi, la corsa finisce lì
+    if (survivesBoss(data, tab, tab.guardians[z]!, 0, input) === false) { r.dead = true; r.min = 0; break }
     kos += runZone(r, tab, z, input, times[z]!)
     // la zona dopo si apre con nuovi nemici
     r.alive = 0

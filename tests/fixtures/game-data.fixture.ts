@@ -165,6 +165,10 @@ export const fixtureData: GameData = {
   bossFights: {
     guardianSecs: [30, 40, 50], legendarySecs: 50, capSecs: [20, 25, 30], capBank: 2, tierK: 0.2, hpCap: 3,
     zoneHp: [0.7, 0.6, 0.5, 0.5], minMinutes: 2, bossHp: 50, sanctuaryStage: 3, sanctuaryMinutes: 6, sanctuaryHp: [1.5, 2],
+    exhaustAfter: 2, exhaustBase: 3, exhaustSecs: 15,
+  },
+  bossStrikes: {
+    bossDmg: 2, hits: [[1.2, 0.1, 0.3], [1.6, 0.12, 0.3], [1, 0.05, 0.2]], bigFloor: 0.3, strikeTier: [1, 1.3, 1.5], floorMitigation: 0.4,
   },
   endless: {
     clockKnee: 10, clockSlope: 1.2, vtKnee: 500, vtSlope: 0.5, incomeRamp: 0.5, incomeRampSecs: 3000, incomeCata: 2, incomeApoc: 3,

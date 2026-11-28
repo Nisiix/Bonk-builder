@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest'
 import { findRunModes } from '../../scripts/extract/run-modes'
-import { bossFightDef, endlessDef, overtimeDef } from '../../src/engine/schema'
+import { bossFightDef, bossStrikeDef, endlessDef, overtimeDef } from '../../src/engine/schema'
 import { fixtureData } from '../fixtures/game-data.fixture'
 
 /**
@@ -12,6 +12,16 @@ const BOSS = [
   'q.capRate[i]=q.maxHp[i]/s,q.capBank[i]=q.capRate[i]*2;',
   'let h=(10+c.bst*.05)*w,u=1;a&&(h*=4),b&&(h*=20),d&&(h*=50);',
   'let n=K.curve(3,6)*K.BOSS_ZONE_HP[3]*this.diff.enemyHp*this.player.stats.difficulty*1.5*2,r=this.boss.spawn(t);',
+  'exhaust(e){let t=this.fightT-this.fightSecs*2;return t>0?Math.min(1e9,3**(t/15)):1}',
+]
+const STRIKE = [
+  'this.dmg[s]=(4+g.atk/15+g.spa/25)*i*(f?2:d?1.5:1);',
+  'var Kq=.1,Xq=(e,t)=>({floor:t>=.3?t:t*(T.strike[e.tier]??1)*1,evade:.5});',
+  'var Bq=class{constructor(e){C(this,`run`,void 0),C(this,`chargeMul`,1.6)}strike(e,t,n=Kq){let r=this.run,i=r.player,a=r.enemies;return i.hurt(a.dmg[e]*t*r.diff.enemyDamage,a.tp(e),-1,a.x[e],a.z[e],!1,.3,e,Xq(r,n))}'
+    + 'slam(e){this.strike(e,1.2)}charge(e){this.strike(e,this.chargeMul,.12)}},Zq=class{x(){this.strike(e,9,.9)}};',
+  'let e=D&2?A(n):De?.2:Kf;r.hurt(this.dmg[b]*(this.charm[b]>0?.6:1)*n.diff.enemyDamage,this.type0(b),b,NaN,NaN,!1,e,b,D&4?{floor:.05*(C.strike[n.tier]??1)}:void 0);',
+  'var T={hp:[1],strike:[1,1.3,1.5],strikeSanctuary:[1,1,1]};',
+  'var Nq=.4;c.floor&&(d=Math.max(d,this.maxHp*c.floor*(1-Nq*(e>0?1:0))));',
 ]
 const ENDLESS = [
   'var Q={cataclysm:1500,apocalypse:2100},c1=e=>{let t=Math.max(0,e)/60;return t<=10?t:10+1.2*(t-10)},c2=e=>m(e,Q.apocalypse),'
@@ -32,9 +42,12 @@ const OVERTIME = [
 
 describe('lotte con i boss, modalità senza fine e Prórroga', () => {
   test('trova tutti i blocchi, anche sparsi su più file, con lo schema', () => {
-    const r = findRunModes({ 'a.js': [...BOSS.slice(0, 2), ...ENDLESS.slice(0, 2)].join('\n'), 'b.js': [...BOSS.slice(2), ...ENDLESS.slice(2), ...OVERTIME].join('\n') })
+    const r = findRunModes({ 'a.js': [...BOSS.slice(0, 2), ...ENDLESS.slice(0, 2)].join('\n'), 'b.js': [...BOSS.slice(2), ...ENDLESS.slice(2), ...OVERTIME].join('\n'), 'c.js': STRIKE.join('\n') })
     expect(r.missing).toEqual([])
     expect(r.bossFights).toEqual(fixtureData.bossFights)
+    // colpi della classe del moveset comune (non quelli di altre classi), il contatto per ultimo
+    expect(r.bossStrikes).toEqual(fixtureData.bossStrikes)
+    expect(bossStrikeDef.safeParse(r.bossStrikes).success).toBe(true)
     expect(r.endless).toEqual(fixtureData.endless)
     expect(r.overtime).toEqual(fixtureData.overtime)
     expect(bossFightDef.safeParse(r.bossFights).success).toBe(true)
@@ -44,11 +57,12 @@ describe('lotte con i boss, modalità senza fine e Prórroga', () => {
     expect(r.sources['Prórroga.vita']).toBe('b.js')
   })
   test('un pezzo mancante: quel blocco non viene scritto ed è segnalato (niente numeri inventati)', () => {
-    const r = findRunModes({ 'a.js': [...BOSS.slice(1), ...ENDLESS, ...OVERTIME.slice(1)].join('\n') })
+    const r = findRunModes({ 'a.js': [...BOSS.slice(1), ...ENDLESS, ...OVERTIME.slice(1), ...STRIKE.slice(1)].join('\n') })
     expect(r.bossFights).toBeNull()
     expect(r.overtime).toBeNull()
+    expect(r.bossStrikes).toBeNull()
     expect(r.endless).toEqual(fixtureData.endless)
-    expect(r.missing).toEqual(['boss.lotte', 'Prórroga.tabella'])
+    expect(r.missing).toEqual(['boss.lotte', 'colpi dei boss.danno del boss', 'Prórroga.tabella'])
   })
   test('la tabella della Prórroga senza una chiave attesa non vale', () => {
     const r = findRunModes({ 'a.js': OVERTIME.map(s => s.replace('healFloor:.4,', '')).join('\n') })

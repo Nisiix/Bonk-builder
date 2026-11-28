@@ -1,8 +1,9 @@
 import { describe, test, expect } from 'vitest'
 import { PRESSURE_SOURCE, DEATH_PENALTY, evaluate } from '../../src/engine/objectives'
 import {
-  CLASSIC_ZONES, DEFAULT_TIER, PRESSURE_STEP, SWARM_SECONDS, bossFightSeconds, difficultyOf, endlessTable, overtimeMult,
-  overtimeSteps, pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
+  BOSS_DAMAGE_UNMODELED, BOSS_HITS_TO_SURVIVE, BOSS_HITS_UNMODELED, CLASSIC_ZONES, DEFAULT_TIER, PRESSURE_STEP,
+  SWARM_SECONDS, bossBiggestHit, bossFightSeconds, difficultyOf, endlessTable, overtimeMult, overtimeSteps,
+  pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
 } from '../../src/engine/pressure'
 import { optimize } from '../../src/engine/optimizer'
 import type { PressureInput, PressureTable } from '../../src/engine/pressure'
@@ -110,12 +111,24 @@ describe('Speedrun: durata delle lotte con i boss', () => {
     expect(bossFightSeconds(data, mid, 2, 1, 100, 100)).toBeCloseTo(40 * (1 + 2 * f.tierK), 9)
   })
   test('DPS basso: vita base / DPS sui boss; DPS alto: al più hpCap × base, poi il tetto dei guardiani', () => {
-    expect(bossFightSeconds(data, fight, 0, 1, 10, 10)).toBeCloseTo(100, 9) // budget 400 < base: 1000 / 10
+    // budget 400 < base: 1000 / 10 = 100 s a danno costante, ma oltre exhaustAfter × secs = 80 s arriva la stanchezza
+    const ln = Math.log(f.exhaustBase), t0 = f.exhaustAfter * 40
+    expect(bossFightSeconds(data, fight, 0, 1, 10, 10)).toBeCloseTo(t0 + f.exhaustSecs / ln * Math.log(1 + (100 - t0) * ln / f.exhaustSecs), 9)
     expect(bossFightSeconds(data, fight, 0, 1, 1000, 100)).toBeCloseTo(f.hpCap * 1000 / 100, 9) // budget 40000 → 3000
     expect(bossFightSeconds(data, fight, 0, 1, 1e9, 1e9)).toBeCloseTo(25 - f.capBank, 9)
     // il leggendario del santuario non ha tetto
     expect(bossFightSeconds(data, { ...fight, cap: null }, 0, 1, 1e9, 1e9)).toBeCloseTo(f.hpCap * 1000 / 1e9, 12)
     expect(bossFightSeconds(data, fight, 0, 1, 100, 0)).toBe(Infinity)
+  })
+  test('stanchezza: oltre exhaustAfter × secs il danno al boss cresce di exhaustBase ogni exhaustSecs s', () => {
+    // vita base 1000, DPS 5: 200 s a danno costante; con la stanchezza il danno fatto in t s è l'integrale del moltiplicatore
+    const t = bossFightSeconds(data, fight, 0, 1, 5, 5), t0 = f.exhaustAfter * fight.secs, ln = Math.log(f.exhaustBase)
+    expect(t).toBeGreaterThan(t0)
+    expect(t).toBeLessThan(200)
+    const done = 5 * t0 + 5 * f.exhaustSecs / ln * (f.exhaustBase ** ((t - t0) / f.exhaustSecs) - 1)
+    expect(done).toBeCloseTo(1000, 6)
+    // sotto la soglia nulla cambia
+    expect(bossFightSeconds(data, fight, 0, 1, 20, 20)).toBeCloseTo(50, 9)
   })
   test('la corsa è la somma delle lotte; più DPS sui boss, corsa più corta; si sopravvive alle ondate durante le lotte', () => {
     const fast = simulateSpeedrun(data, tab, input({ clearDps: 1e6, taken: 0, meterDps: 2000, bossDps: 2000 }))!
@@ -139,6 +152,83 @@ describe('Speedrun: durata delle lotte con i boss', () => {
     const e = evaluate(sturdy, bare, 'speed')
     expect(e.runSec).toBeUndefined()
     expect(e.unmodeled).toContainEqual({ source: PRESSURE_SOURCE, reason: expect.stringContaining('lotte con i boss') })
+  })
+})
+
+describe('lotte con i boss: reggere i colpi più forti', () => {
+  const k = data.bossStrikes!
+  const same = (raw: number) => raw
+  const g1 = tab.guardians![1]! // due candidati (squirtle, eevee): conta il peggiore
+  // danno del direttore della zona 2 a t = 0 (tempo virtuale 0): solo il fattore della zona × late × danno del livello
+  const d0 = data.director!
+  const zoneDmg1 = d0.dmgZone[1]! * d0.late[0]! * difficultyOf(data, 0)!.enemyDmg
+  const rawMax = Math.max(...g1.dmg!) * zoneDmg1 * k.bossDmg * Math.max(...k.hits.map(h => h[0]!))
+  // colpi più duri (tetto 0.4: tre colpi al tetto superano i PS massimi), numeri inventati come la fixture
+  const harsh: GameData = { ...data, bossStrikes: { ...k, hits: [[1.6, 0.12, 0.4], [1, 0.05, 0.2]] } }
+  const hTab = pressureTable(harsh, 'prato')!
+
+  test('il numero di colpi da reggere è una scelta del motore: 3', () => {
+    expect(BOSS_HITS_TO_SURVIVE).toBe(3)
+  })
+  test('colpo più forte: danno × moltiplicatore sul candidato peggiore, tra il minimo e il tetto dei PS', () => {
+    // PS intermedi: il minimo (0.12 × PS = 0.6 × danno) e il tetto (0.3 × PS = 1.5 × danno) non contano
+    const mid = rawMax / 0.2
+    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: mid } }))).toBeCloseTo(rawMax, 9)
+    // PS minimi: il tetto più alto dei colpi
+    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: 1 } }))).toBeCloseTo(0.3, 9)
+    // PS enormi: il minimo più alto (0.12 × PS), × il moltiplicatore del livello sotto bigFloor
+    const huge = 1e9
+    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: huge } }))).toBeCloseTo(0.12 * huge, 3)
+    const t2 = pressureTable(data, 'prato', 2)!
+    expect(bossBiggestHit(data, t2, t2.guardians![1]!, 0, input({ mitigate: same, stats: { maxHp: huge } }))).toBeCloseTo(0.12 * k.strikeTier[2]! * huge, 3)
+    // la mitigazione riduce anche il minimo, di floorMitigation × la parte mitigata
+    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: r => r / 2, stats: { maxHp: huge } }))).toBeCloseTo(0.12 * (1 - k.floorMitigation / 2) * huge, 3)
+    // più tardi nella zona il danno del direttore cresce
+    const late = bossBiggestHit(data, tab, g1, data.director!.stageSeconds, input({ mitigate: same, stats: { maxHp: mid } }))!
+    expect(late).toBeGreaterThan(rawMax)
+  })
+  test('i tipi del boss passano alla mitigazione (tipo principale di ogni candidato)', () => {
+    const seen: (string | undefined)[] = []
+    bossBiggestHit(data, tab, g1, 0, input({ mitigate: (r, t) => { seen.push(t); return r }, stats: { maxHp: 100 } }))
+    expect(new Set(seen)).toEqual(new Set(['water', 'normal']))
+  })
+  test('senza colpi nei dati o senza mitigazione: nessun controllo', () => {
+    expect(bossBiggestHit({ ...data, bossStrikes: undefined }, tab, g1, 0, input({ mitigate: same }))).toBeNull()
+    expect(bossBiggestHit(data, tab, g1, 0, input())).toBeNull()
+  })
+  const strong = (o: Partial<PressureInput['stats']> = {}, mitigate: PressureInput['mitigate'] = same) =>
+    input({ clearDps: 1e6, taken: 0, meterDps: 2000, bossDps: 2000, mitigate, stats: { maxHp: 1, ...o } })
+  test('Speedrun: chi non regge tre colpi muore al primo guardiano; scudo o mitigazione lo salvano', () => {
+    const fails = simulateSpeedrun(harsh, hTab, strong())!
+    expect(fails.completed).toBe(false)
+    expect(fails.margin).toBe(0)
+    expect(fails.survivedSec).toBe(0)
+    // tre colpi al tetto: 1.2 × PS < PS + scudo 0.3 × PS
+    expect(simulateSpeedrun(harsh, hTab, strong({ shieldMax: 0.3 }))!.completed).toBe(true)
+    // PS intermedi e danno quasi tutto mitigato: il colpo è il minimo ridotto, molto sotto un terzo dei PS
+    expect(simulateSpeedrun(harsh, hTab, strong({ maxHp: rawMax / 0.2 }, r => r / 10))!.completed).toBe(true)
+    // senza controllo (nessuna mitigazione passata) la stessa build finisce
+    expect(simulateSpeedrun(harsh, hTab, { ...strong(), mitigate: undefined })!.completed).toBe(true)
+  })
+  test('KO: chi non regge il primo guardiano muore a fine zona 1 e tiene i KO fatti fin lì', () => {
+    const fails = simulateKos(harsh, hTab, strong())
+    const ok = simulateKos(harsh, hTab, strong({ shieldMax: 0.3 }))
+    expect(fails.completed).toBe(false)
+    expect(fails.survivedSec).toBeCloseTo(data.director!.stageSeconds, 9)
+    expect(fails.kos).toBeGreaterThan(0)
+    expect(fails.kos).toBeLessThan(ok.kos)
+    expect(ok.completed).toBe(true)
+  })
+  test('dalla valutazione: colpi nei dati → controllo segnalato con quel che resta fuori; senza → danno dei boss non valutato', () => {
+    const brutal: GameData = { ...data, bossStrikes: { ...k, bossDmg: 1e6, hits: [[1, 0.1, 0.4]] } }
+    const s = evaluate(sturdy, data, 'speed'), b = evaluate(sturdy, brutal, 'speed')
+    expect(s.completed).toBe(true)
+    expect(b.completed).toBe(false)
+    expect(s.total - b.total).toBeGreaterThan(DEATH_PENALTY / 2)
+    expect(s.unmodeled.some(u => u.reason === BOSS_HITS_UNMODELED)).toBe(true)
+    const bare = evaluate(sturdy, { ...data, bossStrikes: undefined }, 'damage')
+    expect(bare.unmodeled.some(u => u.reason === BOSS_DAMAGE_UNMODELED)).toBe(true)
+    expect(bare.unmodeled.some(u => u.reason === BOSS_HITS_UNMODELED)).toBe(false)
   })
 })
 
