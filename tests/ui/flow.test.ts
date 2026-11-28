@@ -16,6 +16,8 @@ import { handleMessage } from '../../src/engine/optimizer.worker'
 import type { WorkerRequest, WorkerResponse, WorkerState } from '../../src/engine/optimizer.worker'
 import type { Build, GameData } from '../../src/engine/types'
 import { fixtureData } from '../fixtures/game-data.fixture'
+import { parseRankings } from '../../src/rankings'
+import type { Rankings } from '../../src/rankings'
 
 const FOOTER = 'Strumento non ufficiale, non affiliato a PokéBonk né a Nintendo / The Pokémon Company / Game Freak. Dati di gioco © Charcher. Pokémon © Nintendo.'
 const DAY = 86_400_000
@@ -30,12 +32,12 @@ const throwingStorage: StorageLike = {
   setItem: () => { throw new Error('QuotaExceededError') },
 }
 
-interface Setup { data?: GameData; runner?: Runner; storage?: StorageLike | null; isFixture?: boolean; now?: Date }
+interface Setup { data?: GameData; runner?: Runner; storage?: StorageLike | null; isFixture?: boolean; now?: Date; rankings?: Rankings | null }
 function setup(o: Setup = {}) {
   const data = o.data ?? fixtureData
   const store = createStore({ data, runner: o.runner ?? directRunner(data), storage: o.storage === undefined ? memoryStorage() : o.storage })
   const wrapper = mount(App, {
-    props: { boot: { ok: true as const, data, store, isFixture: o.isFixture ?? false, now: o.now ?? new Date(extracted + DAY) } },
+    props: { boot: { ok: true as const, data, store, isFixture: o.isFixture ?? false, now: o.now ?? new Date(extracted + DAY), rankings: o.rankings ?? null } },
   })
   return { store, wrapper }
 }
@@ -647,5 +649,52 @@ describe('PillButton disabilitato', () => {
     expect(w.attributes('disabled')).toBeDefined()
     await w.trigger('click')
     expect(w.emitted('click')).toBeUndefined()
+  })
+})
+
+describe('classifica', () => {
+  const map = fixtureData.maps![0].key
+  const e = (mon: string, score: number) => ({ mon, score, axes: { dps: 1000, ehp: 2000, clear: 3000 }, unmodeled: mon === 'machop' ? 2 : 0 })
+  const raw = {
+    dataVersion: fixtureData.version, generatedAt: '2026-11-28T10:00:00.000Z', level: 50, candidates: 4,
+    maps: { [map]: { survival: [e('squirtle', 3)], speed: [e('machop', 2)], damage: [e('bulbasaur', 2), e('machop', 1.9)] } },
+  }
+
+  it('parseRankings accetta solo la stessa versione dei dati, mappe e Pokémon esistenti', () => {
+    expect(parseRankings(raw, fixtureData)).not.toBeNull()
+    expect(parseRankings({ ...raw, dataVersion: 'altra' }, fixtureData)).toBeNull()
+    expect(parseRankings({ ...raw, maps: { atlantide: raw.maps[map] } }, fixtureData)).toBeNull()
+    expect(parseRankings({ ...raw, maps: { [map]: { ...raw.maps[map], speed: [e('missingno', 1)] } } }, fixtureData)).toBeNull()
+    expect(parseRankings({ nulla: 1 }, fixtureData)).toBeNull()
+  })
+
+  it('senza classifica valida lo dice', async () => {
+    const { wrapper: w, store } = setup()
+    store.go('ranking')
+    await flushPromises()
+    expect(w.text()).toContain('Classifica non disponibile')
+  })
+
+  it('mostra i Pokémon per modalità e mappa, con il distacco dal primo, e apre la build', async () => {
+    const seen: unknown[] = []
+    const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
+    const { wrapper: w, store } = setup({ runner, rankings: parseRankings(raw, fixtureData) })
+    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
+    await byText(w, '.choice-card', 'Danno massimo').trigger('click')
+    const cards = w.findAll('.rank-card')
+    expect(cards).toHaveLength(2)
+    expect(cards[0].text()).toContain('Bulbasaur')
+    expect(cards[0].text()).toContain('Il migliore')
+    expect(cards[1].text()).toContain('Machop')
+    expect(cards[1].text()).toContain('−10% rispetto al primo')
+    expect(cards[1].text()).toContain('2 effetti non valutati')
+    await byText(w, '.choice-card', 'Sopravvivenza').trigger('click')
+    expect(w.findAll('.rank-card').map(c => c.text())).toEqual([expect.stringContaining('Squirtle')])
+    await byText(w, '.rank-card button', 'Vedi la build').trigger('click')
+    await flushPromises()
+    expect(seen).toEqual([expect.objectContaining({ monKey: 'squirtle', objective: 'survival', map })])
+    expect(store.state.screen).toBe('plan')
+    expect(w.find('.stat-sheet').text()).toContain('Danni al secondo')
+    expect(w.find('.stat-sheet').text()).toContain('PS massimi')
   })
 })

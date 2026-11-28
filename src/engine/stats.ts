@@ -73,3 +73,9 @@ export function growthStage(level: number, evoStage = 0): number {
   const maturity = MATURITY_LEVELS.filter(l => level >= l).length
   return Math.min(2, Math.max(0, evoStage) + maturity)
 }
+
+/**
+ * Livello usato per la build di fine partita. Conta solo per la crescita (Madurez a 24 e 44): da 44 in
+ * su il Pokémon è completamente cresciuto, quindi ogni livello di fine partita dà lo stesso risultato.
+ */
+export const ENDGAME_LEVEL = 50

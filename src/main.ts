@@ -5,7 +5,9 @@ import './ui/theme.css'
 import './ui/layout.css'
 import App from './App.vue'
 import type { Boot } from './boot'
+import rawRankings from '../data/rankings.json'
 import { dataError, gameData, isFixtureData } from './data'
+import { parseRankings } from './rankings'
 import { browserStorage, createStore, directRunner } from './store'
 import { createWorkerRunner } from './workerRunner'
 
@@ -16,6 +18,7 @@ const boot: Boot = gameData
       store: createStore({ data: gameData, runner: createWorkerRunner(gameData, undefined, directRunner(gameData)), storage: browserStorage() }),
       isFixture: isFixtureData,
       now: new Date(),
+      rankings: parseRankings(rawRankings, gameData),
     }
   : { ok: false, error: dataError ?? 'errore sconosciuto' }
 

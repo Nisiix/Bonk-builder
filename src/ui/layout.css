@@ -117,6 +117,33 @@ code { font-family: ui-monospace, monospace; font-size: .95em; background: rgba(
 .plan-context { margin: 0 0 10px; font-size: .9rem; opacity: .9; }
 .plan-order .plan-steps { margin-top: 8px; }
 
+/* Scheda della build */
+.stat-sheet { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.stat-sheet .hint { grid-column: 1 / -1; margin: 0; }
+.kv { margin: 0; display: grid; gap: 2px; }
+.kv__row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.1); font-size: .92rem; }
+.kv__row dt { opacity: .85; }
+.kv__row dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* Classifica */
+.rank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rank-card {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; padding: 10px 14px;
+  border: 3px solid var(--gold); border-radius: 18px; background: var(--panel); box-shadow: var(--shadow-hard);
+}
+.rank-card__pos { grid-row: span 3; align-self: start; font-size: 1.6rem; font-weight: 700; color: var(--yellow); min-width: 2.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.rank-card .mon-card { padding: 0; }
+.rank-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: .85rem; }
+.rank-card__meta strong { color: var(--yellow); }
+.rank-card__go { grid-column: 2; justify-self: start; }
+.map-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-chip {
+  min-height: 40px; padding: 6px 12px; border: 2px solid rgba(255,255,255,.2); border-radius: var(--radius-pill);
+  background: rgba(255,255,255,.06); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer;
+}
+.map-chip[aria-pressed="true"] { background: var(--yellow); color: var(--ink-dark); border-color: var(--yellow); }
+.map-chip:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
 /* Risultato */
 .score-total { margin: 12px 0 0; }
 .plan-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -181,3 +208,4 @@ details > summary { min-height: 44px; display: flex; align-items: center; cursor
 /* Contributi in parole semplici: etichetta e percentuale vanno a capo su schermi stretti */
 .top-contributions .contribution, .contrib-list .contribution { flex-wrap: wrap; row-gap: 0; }
 .contribution__delta { text-align: right; margin-left: auto; }
+.rank-maps-title { margin-top: 12px; }

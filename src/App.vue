@@ -11,6 +11,7 @@ import Advisor from './ui/screens/Advisor.vue'
 import PickMode from './ui/screens/PickMode.vue'
 import PickMon from './ui/screens/PickMon.vue'
 import PlanResult from './ui/screens/PlanResult.vue'
+import Ranking from './ui/screens/Ranking.vue'
 
 const props = defineProps<{ boot: Boot }>()
 
@@ -20,6 +21,7 @@ const stale = computed(() => (ok.value ? isStale(ok.value.data.extractedAt, ok.v
 
 const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
   { label: 'Piano', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan'] },
+  { label: 'Classifica', screen: 'ranking', active: ['ranking'] },
   { label: 'Consigliere', screen: 'advisor', active: ['advisor'] },
   { label: 'Info', screen: 'about', active: ['about'] },
 ]
@@ -54,6 +56,7 @@ const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
         <PickMon v-if="ok.store.state.screen === 'pickMon'" :store="ok.store" :names="names" />
         <PickMode v-else-if="ok.store.state.screen === 'pickMode'" :store="ok.store" :names="names" />
         <PlanResult v-else-if="ok.store.state.screen === 'plan'" :store="ok.store" :names="names" />
+        <Ranking v-else-if="ok.store.state.screen === 'ranking'" :store="ok.store" :names="names" :rankings="ok.rankings ?? null" />
         <Advisor v-else-if="ok.store.state.screen === 'advisor'" :store="ok.store" :names="names" />
         <About v-else :data="ok.data" :now="ok.now" :is-fixture="ok.isFixture" />
       </template>

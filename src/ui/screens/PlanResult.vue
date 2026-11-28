@@ -8,6 +8,7 @@ import type { Store } from '../../store'
 import { formatIt } from '../format'
 import type { Names } from '../names'
 import BuildCards from '../components/BuildCards.vue'
+import StatSheet from '../components/StatSheet.vue'
 import Contribution from '../components/Contribution.vue'
 import type { ContributionTone } from '../components/Contribution.vue'
 import Panel from '../components/Panel.vue'
@@ -125,6 +126,10 @@ const summary = (b: Build) => {
           <span class="hint">(scala logaritmica: +0,1 ≈ +10%; serve solo a confrontare build con lo stesso obiettivo)</span>
         </p>
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
+      </Panel>
+
+      <Panel title="Scheda">
+        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" />
       </Panel>
 
       <Panel title="Build">

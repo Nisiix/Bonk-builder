@@ -1,8 +1,9 @@
 /**
- * Analisi una tantum: build migliori per ogni forma finale di ogni linea evolutiva, per le tre
- * modalità, con e senza Megaevoluzione. Usa solo il motore e data/game-data.json; evoluzioni e
- * Forme Massime arrivano da un JSON estratto dalla cache locale (argomento 1).
- *   npx tsx scripts/analysis/best-builds.ts <analysis-extra.json> <out.json>
+ * Analisi una tantum: build di fine partita migliori per ogni forma finale di ogni linea evolutiva
+ * (leggendari compresi), per ogni mappa e per le tre modalità, con il Laboratorio al massimo. Le
+ * Megaevoluzioni sono valutate sulla stessa build (Forma Massima temporanea). Usa solo il motore e
+ * data/game-data.json; evoluzioni e Forme Massime arrivano da un JSON estratto dalla cache locale.
+ *   npx tsx scripts/analysis/best-builds.ts <analysis-extra.json> <out.json> [common] [mappa,mappa…]
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { optimize } from '../../src/engine/optimizer'
@@ -12,14 +13,15 @@ import type { Build, GameData, Mod, Mon, Objective, PassiveDef } from '../../src
 interface Evo { id: number; key: string; evoFrom: number | null; evoStage: number; family: number; legendary: boolean; mythical: boolean }
 interface Form { key: string; move: string; abil: string | null; abilDesc: string | null; type: string; cls: string; mods: Mod[] }
 
-const [extraPath, outPath, variant] = process.argv.slice(2)
+const [extraPath, outPath, variant, mapArg] = process.argv.slice(2)
 const full = JSON.parse(readFileSync('data/game-data.json', 'utf8')) as GameData
 /** "common": solo strumenti e Reliquie di rarità ≤ 2, cioè quelli che si trovano in quasi ogni partita. */
 const data: GameData = variant === 'common'
   ? { ...full, items: full.items.filter(i => i.rarity <= 2), relics: full.relics.filter(r => r.rarity <= 2) }
   : full
 const extra = JSON.parse(readFileSync(extraPath, 'utf8')) as { evo: Evo[]; forms: Form[] }
-const LEVEL = 40
+/** Fine partita: da 44 in su il Pokémon è completamente cresciuto. */
+const LEVEL = 50
 const OBJ: Objective[] = ['survival', 'speed', 'damage']
 
 const byId = new Map(extra.evo.map(e => [e.id, e]))
@@ -68,6 +70,8 @@ const describe = (b: Build) => ({
 })
 
 const finals = extra.evo.filter(e => !hasChild.has(e.id) && monByKey.has(e.key))
+const allMaps = (data.maps ?? []).map(m => m.key)
+const maps = mapArg && mapArg !== 'all' ? mapArg.split(',') : allMaps
 const results: unknown[] = []
 const t0 = Date.now()
 for (const e of finals) {
@@ -78,22 +82,22 @@ for (const e of finals) {
     key: mon.key, name: mon.name, types: mon.types, base: mon.base, line: line.map(x => x.key),
     legendary: e.legendary || e.mythical, passive: data.passives.find(p => p.key === mon.passive) ?? null,
     megas: forms.map(f => ({ key: f.key, move: tr(f.move), abil: f.abil && tr(f.abil), abilDesc: f.abilDesc && tr(f.abilDesc), mods: f.mods })),
-    byObjective: {},
+    byMap: {},
   }
   const ld = lineData(mon, line, null)
-  for (const o of OBJ) {
-    const r = optimize(ld.data, { monKey: ld.key, objective: o, level: LEVEL, fourthSlot: false })
-    const res: any = { score: r.score.total, axes: r.score.axes, build: describe(r.build), unmodeled: r.score.unmodeled.length }
-    res.mega = forms.map(f => {
-      const md = lineData(mon, line, f.mods)
-      const sameBuild = { ...r.build, monKey: md.key }
-      const same = evaluate(sameBuild, md.data, o).total
-      const rm = optimize(md.data, { monKey: md.key, objective: o, level: LEVEL, fourthSlot: false })
-      return { key: f.key, sameBuildScore: same, bestScore: rm.score.total, build: describe(rm.build) }
-    })
-    entry.byObjective[o] = res
+  const megaData = forms.map(f => ({ f, md: lineData(mon, line, f.mods) }))
+  for (const map of maps) {
+    const byObj: any = {}
+    for (const o of OBJ) {
+      const r = optimize(ld.data, { monKey: ld.key, objective: o, level: LEVEL, fourthSlot: true, labMax: true, map })
+      const res: any = { score: r.score.total, axes: r.score.axes, build: describe(r.build), unmodeled: r.score.unmodeled.length }
+      // Mega sulla stessa build: è una forma temporanea, la build resta quella del Pokémon base.
+      res.mega = megaData.map(({ f, md }) => ({ key: f.key, sameBuildScore: evaluate({ ...r.build, monKey: md.key }, md.data, o).total }))
+      byObj[o] = res
+    }
+    entry.byMap[map] = byObj
   }
   results.push(entry)
   process.stderr.write(`${results.length}/${finals.length} ${mon.key} (${((Date.now() - t0) / 1000).toFixed(0)} s)\n`)
 }
-writeFileSync(outPath, JSON.stringify({ version: data.version, level: LEVEL, results }, null, 1))
+writeFileSync(outPath, JSON.stringify({ version: data.version, level: LEVEL, labMax: true, maps, results }, null, 1))

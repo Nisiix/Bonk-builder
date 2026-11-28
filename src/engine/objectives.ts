@@ -6,7 +6,7 @@ import {
 } from './combat'
 import type { DpsCtx, EnemyMix } from './combat'
 import { translate } from './i18n'
-import type { Build, FusionDef, GameData, MoveDef, Objective, StatKey } from './types'
+import type { Build, FusionDef, GameData, MoveDef, Objective, StatBlock, StatKey } from './types'
 
 export interface ScoreBreakdown {
   total: number
@@ -198,4 +198,12 @@ export function evaluate(build: Build, data: GameData, objective: Objective): Sc
     estimated: ARMOR_IS_ESTIMATED || (build.unions.length > 0 && FUSION_IS_ESTIMATED),
     estimatedSources: full.estimatedSources,
   }
+}
+
+/** Statistiche finali della build (base + Laboratorio + vitamine, strumenti, passiva, Reliquie), per la scheda. */
+export function buildStats(build: Build, data: GameData, objective: Objective): StatBlock | null {
+  const mon = indexOf(data).mons.get(build.monKey)
+  if (!mon) return null
+  const effects = collectEffects(build, data, objective)
+  return applyTypeBoost(finalizeStats(applyModGroups(baseStatsFor(build, data, mon), effects.groups)), effects.typeBoost)
 }

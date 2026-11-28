@@ -5,16 +5,13 @@ import type { Offer } from './engine/advisor'
 import { optimize } from './engine/optimizer'
 import type { OptimizeRequest, OptimizeResult } from './engine/optimizer'
 import { STAT_KEYS } from './engine/schema'
+import { ENDGAME_LEVEL } from './engine/stats'
 import type { Build, GameData, Objective, StatKey } from './engine/types'
 
 export const STORAGE_KEY = 'bonk-builder:v2'
-/**
- * Livello usato per la build di fine partita. Conta solo per la crescita (Madurez a 24 e 44): da 44 in
- * su il Pokémon è completamente cresciuto, quindi ogni livello di fine partita dà lo stesso risultato.
- */
-export const ENDGAME_LEVEL = 50
+export { ENDGAME_LEVEL }
 
-export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'advisor' | 'about'
+export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'advisor' | 'about'
 
 /** Stato salvato in localStorage. */
 export interface Persisted {
@@ -187,6 +184,14 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       } finally {
         state.computing = false
       }
+    },
+    /** Dalla classifica: calcola la build di quel Pokémon per quella mappa e modalità. */
+    async showBuild(monKey: string, objective: Objective, map: string | null) {
+      if (state.computing || !data.mons.some(m => m.key === monKey)) return
+      state.monKey = monKey
+      state.objective = objective
+      state.map = map
+      await this.calculate()
     },
     /** Copia la build del piano nella build attuale del Consigliere. */
     useAsCurrent() {
