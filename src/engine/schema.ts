@@ -100,6 +100,26 @@ const labUpgrade = z.strictObject({
 })
 
 /** Validazione di data/game-data.json: ricalca esattamente `GameData` (verificato con expectTypeOf nei test). */
+const num = z.number().finite()
+const nums = z.array(num).min(1)
+export const directorDef = z.strictObject({
+  stageSeconds: num, timeOffset: nums, timeOffsetRamp: num,
+  hpZone: nums, hpQuad: nums, hpLin: num, hpDelay1: num, early: num, earlyExtra: num, earlyUntil: num,
+  enemyHpBase: num, enemyHpPerBst: num, enemyDmgBase: num, enemyDmgAtkDiv: num, enemyDmgSpaDiv: num,
+  dmgLin: num, dmgZone: nums, late: nums, lateEnd: nums,
+  incomeBase: num, incomeLin: num, incomePow: num, incomeExp: num, incomeStage: num, costPerBst: num,
+  capBase: num, capLin: num, capQuad: num, capStage: num, maxEnemies: num,
+  eliteBase: num, eliteMin: num, eliteStage: num, eliteHp: num, eliteDmg: num,
+  swarmHp: num, swarmDmg: num, swarmIncome: num,
+  hitCap: num, hitIframes: num, dodgeIframes: num,
+})
+
+export const difficultyDef = z.strictObject({
+  tier: z.number().int().min(0), name: z.string(),
+  enemyHp: num, enemyDmg: num, enemySpeed: num, enemyAmount: num, cap: num, elite: num,
+  events: num, eventsEarly: num, xpMult: num, stardust: num,
+})
+
 export const gameDataSchema = z.strictObject({
   version: z.string(),
   extractedAt: z.string(),
@@ -116,4 +136,6 @@ export const gameDataSchema = z.strictObject({
   vitamins: z.array(vitaminDef).optional(),
   speciesExtras: z.array(speciesExtra).optional(),
   archetypes: z.partialRecord(z.enum(MOVE_ARCHS), archetypeDef).optional(),
+  director: directorDef.optional(),
+  difficulties: z.array(difficultyDef).min(1).optional(),
 }) satisfies z.ZodType<GameData>

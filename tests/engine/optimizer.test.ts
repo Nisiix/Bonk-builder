@@ -316,10 +316,18 @@ describe('ottimizzatore', () => {
     const step = (kind: string, key: string) => surv.steps.find(s => s.kind === kind && s.key === key)!
 
     test('del tutto non valutato → "non valutato: <motivo>", senza percentuale', () => {
-      const reason = surv.score.unmodeled.find(u => u.source === 'rage-candy-bar')!.reason
-      const s = step('item', 'rage-candy-bar')
+      // strumento inventato con solo effetti condizionali (nessun mod, nessun effetto speciale)
+      const d: GameData = { ...data, items: [...data.items, { key: 'mistero', name: 'Misterio', desc: 'Efecto condicional.', rarity: 1, mods: [], max: 1 }] }
+      const r = optimize(d, { ...req, objective: 'survival', ownedItems: ['mistero'], beamWidth: 20 })
+      const reason = r.score.unmodeled.find(u => u.source === 'mistero')!.reason
+      const s = r.steps.find(x => x.kind === 'item' && x.key === 'mistero')!
       expect(s.why).toBe(`1 copia · già posseduto · non valutato: ${reason}`)
       expect(s.why).not.toMatch(/%/)
+    })
+
+    test('Caramelo Furia fuori da KO: si vede solo il costo (×1,1 danno subito) e il resto non valutato', () => {
+      const reason = surv.score.unmodeled.find(u => u.source === 'rage-candy-bar')!.reason
+      expect(step('item', 'rage-candy-bar').why).toMatch(new RegExp(`^1 copia · già posseduto · −[\\d,]+% punteggio Sopravvivenza · parte non valutata \\(${reason}\\)$`))
     })
 
     test('Reliquia con passiva parametrica → percentuale della parte modellata + "parte non valutata"', () => {
@@ -457,8 +465,10 @@ describe('Laboratorio e mappa nella richiesta', () => {
     expect(r.build.labMax).toBe(true)
     expect(r.build.map).toBe('prato')
     expect(usedSlots(r.build)).toBeLessThanOrEqual(4)
-    // la 4ª mossa è possibile, non obbligatoria: non peggiora mai
-    const three = optimize(data, { ...req, map: 'prato', beamWidth: 20 })
-    expect(r.score.total).toBeGreaterThan(three.score.total)
+    // la 4ª mossa è possibile, non obbligatoria: non peggiora mai. Con Speedrun: in KO sulla fixture tutte e due
+    // uccidono tutti i nemici apparsi (KO al tetto) e conta solo lo spareggio sui PS effettivi.
+    const four = optimize(data, { ...req, objective: 'speed', labMax: true, map: 'prato', beamWidth: 20 })
+    const three = optimize(data, { ...req, objective: 'speed', map: 'prato', beamWidth: 20 })
+    expect(four.score.total).toBeGreaterThan(three.score.total)
   })
 })

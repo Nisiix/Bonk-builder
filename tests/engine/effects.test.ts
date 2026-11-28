@@ -274,3 +274,14 @@ describe('passive e mod per specie', () => {
     expect(rb.unmodeled).toContainEqual({ source: 'photosynthesis', reason: 'bonus con la pioggia non valutato' })
   })
 })
+
+describe('danno subito dagli strumenti', () => {
+  test('rage-candy-bar e fast-ball: ×1,1 ciascuno se nella build (anche fuori da KO); la Frenesí è segnalata', () => {
+    const d: GameData = { ...data, items: [...data.items, { key: 'fast-ball', name: 'Rapid Ball', desc: '', rarity: 1, mods: [{ stat: 'moveSpeed', mul: 1.08 }], max: 1 }] }
+    expect(collectEffects(buildWith(), d, 'survival').dmgTaken).toBe(1)
+    expect(collectEffects(buildWith({ items: { 'rage-candy-bar': 1 } }), d, 'survival').dmgTaken).toBeCloseTo(1.1)
+    const both = collectEffects(buildWith({ items: { 'rage-candy-bar': 1, 'fast-ball': 1 } }), d, 'damage')
+    expect(both.dmgTaken).toBeCloseTo(1.21)
+    expect(both.unmodeled).toContainEqual({ source: 'fast-ball', reason: expect.stringContaining('Frenesí') })
+  })
+})

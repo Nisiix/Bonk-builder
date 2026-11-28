@@ -119,6 +119,7 @@ const summary = (b: Build) => {
       <Panel :title="`${names.mon(result.build.monKey)} · ${OBJECTIVE_LABEL[objective]}`">
         <p class="plan-context">
           {{ result.build.map ? `Mappa: ${names.map(result.build.map)}` : 'Nessuna mappa (nemico neutro)' }}
+          · Difficoltà: {{ names.difficulty(result.build.difficulty ?? 0) }}
           · Build di fine partita, Laboratorio al massimo
         </p>
         <ScoreBars :axes="result.score.axes" :objective="objective" />
@@ -130,7 +131,7 @@ const summary = (b: Build) => {
       </Panel>
 
       <Panel title="Scheda">
-        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" />
+        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" :run="result.score" />
       </Panel>
 
       <Panel title="Build">

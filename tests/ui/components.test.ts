@@ -6,6 +6,8 @@ import PillButton from '../../src/ui/components/PillButton.vue'
 import TypeChip from '../../src/ui/components/TypeChip.vue'
 import ScoreBars from '../../src/ui/components/ScoreBars.vue'
 import Contribution from '../../src/ui/components/Contribution.vue'
+import StatSheet from '../../src/ui/components/StatSheet.vue'
+import { fixtureData } from '../fixtures/game-data.fixture'
 import { INK, PANEL, PILL, TYPE_COLORS, contrast } from '../../src/ui/palette'
 import { TYPE_NAMES_IT } from '../../src/ui/typeNames'
 import type { PkType } from '../../src/engine/types'
@@ -128,5 +130,20 @@ describe('Contribution', () => {
     expect(w.classes()).toContain('contribution--zero')
     expect(rule('.contribution--pos .contribution__delta')).toContain('var(--green)')
     expect(rule('.contribution--neg .contribution__delta')).toContain('var(--red)')
+  })
+})
+
+describe('StatSheet', () => {
+  const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: {}, relics: [], vitamins: {} }
+  const axes = { dps: 10, ehp: 200, clear: 30 }
+  it('mostra KO, tempo di sopravvivenza (minuti) e partita completata dalla simulazione', () => {
+    const w = mount(StatSheet, { props: { build, data: fixtureData, objective: 'damage' as const, axes, run: { kos: 12345.4, survivedSec: 750, completed: false } } })
+    expect(w.text()).toContain('KO stimati12.345')
+    expect(w.text()).toContain('Tempo di sopravvivenza12,5 min')
+    expect(w.text()).toContain('Partita completataNo')
+  })
+  it('senza simulazione (nessuna mappa) non mostra quelle righe', () => {
+    const w = mount(StatSheet, { props: { build, data: fixtureData, objective: 'damage' as const, axes } })
+    expect(w.text()).not.toContain('KO stimati')
   })
 })

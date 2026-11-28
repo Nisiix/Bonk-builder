@@ -1,6 +1,6 @@
 {
   "version": "v0.10.42",
-  "extractedAt": "2026-11-28T16:30:57.845Z",
+  "extractedAt": "2026-11-28T20:41:15.684Z",
   "mons": [
     {
       "key": "bulbasaur",
@@ -52825,5 +52825,119 @@
     "Bola Luminosa": "Elettropalla",
     "Escama Dragón": "Squama Drago",
     "Cascabel Claro": "Campana Chiara"
-  }
+  },
+  "director": {
+    "timeOffset": [
+      0,
+      75,
+      150
+    ],
+    "hpZone": [
+      1,
+      5.5,
+      13,
+      20
+    ],
+    "hpQuad": [
+      0.15,
+      0.07,
+      0.05,
+      0.05
+    ],
+    "hpDelay1": 1.5,
+    "hpLin": 0.3,
+    "late": [
+      1.04,
+      1.16,
+      1.35
+    ],
+    "lateEnd": [
+      1.08,
+      1.25,
+      1.5
+    ],
+    "dmgZone": [
+      1,
+      2,
+      3.1,
+      3.4
+    ],
+    "incomeBase": 0.7,
+    "incomeLin": 0.014,
+    "incomePow": 0.5,
+    "incomeExp": 1.75,
+    "costPerBst": 220,
+    "capBase": 10,
+    "capLin": 0.65,
+    "capQuad": 4.5,
+    "capStage": 0.6,
+    "incomeStage": 0.35,
+    "swarmIncome": 6,
+    "eliteBase": 0.012,
+    "eliteMin": 0.004,
+    "eliteStage": 0.03,
+    "dmgLin": 0.13,
+    "early": 1.35,
+    "earlyExtra": 1.05,
+    "earlyUntil": 480,
+    "timeOffsetRamp": 20,
+    "swarmHp": 6,
+    "swarmDmg": 2.5,
+    "stageSeconds": 600,
+    "enemyHpBase": 12,
+    "enemyHpPerBst": 0.055,
+    "eliteHp": 4.5,
+    "enemyDmgBase": 5,
+    "enemyDmgAtkDiv": 16,
+    "enemyDmgSpaDiv": 24,
+    "eliteDmg": 1.4,
+    "hitCap": 0.4,
+    "hitIframes": 0.45,
+    "dodgeIframes": 0.25,
+    "maxEnemies": 1400
+  },
+  "difficulties": [
+    {
+      "tier": 0,
+      "name": "Normal",
+      "enemyHp": 1,
+      "enemyDmg": 1,
+      "enemySpeed": 1,
+      "enemyAmount": 1,
+      "cap": 1,
+      "elite": 0,
+      "events": 1,
+      "eventsEarly": 0,
+      "xpMult": 1,
+      "stardust": 1
+    },
+    {
+      "tier": 1,
+      "name": "Difícil",
+      "enemyHp": 1.4,
+      "enemyDmg": 1.42,
+      "enemySpeed": 1.08,
+      "enemyAmount": 1.3,
+      "cap": 1.15,
+      "elite": 0.04,
+      "events": 1.2,
+      "eventsEarly": 15,
+      "xpMult": 1.15,
+      "stardust": 1.75
+    },
+    {
+      "tier": 2,
+      "name": "Pesadilla",
+      "enemyHp": 1.9,
+      "enemyDmg": 1.96,
+      "enemySpeed": 1.16,
+      "enemyAmount": 1.6,
+      "cap": 1.3,
+      "elite": 0.08,
+      "events": 1.4,
+      "eventsEarly": 30,
+      "xpMult": 1.3,
+      "stardust": 2.5
+    }
+  ]
 }

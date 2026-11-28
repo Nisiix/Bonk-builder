@@ -4,6 +4,7 @@ import { OBJECTIVE_LABEL } from '../../engine/optimizer'
 import type { Objective } from '../../engine/types'
 import type { Store } from '../../store'
 import type { Names } from '../names'
+import DifficultySelect from '../components/DifficultySelect.vue'
 import MapSelect from '../components/MapSelect.vue'
 import MonCard from '../components/MonCard.vue'
 import Panel from '../components/Panel.vue'
@@ -48,6 +49,10 @@ const chosenMap = computed(() => maps.value.find(m => m.key === s.map))
       <Panel v-if="maps.length" title="Mappa">
         <MapSelect v-model="s.map" :maps="maps" :names="names" allow-none />
         <p v-if="chosenMap?.legendaries.length" class="hint map-select-note">Leggendari: {{ chosenMap.legendaries.map(names.mon).join(', ') }}</p>
+      </Panel>
+
+      <Panel title="Difficoltà">
+        <DifficultySelect v-model="s.difficulty" :names="names" />
       </Panel>
 
       <PillButton color="green" class="cta" :disabled="s.computing" @click="store.calculate()">

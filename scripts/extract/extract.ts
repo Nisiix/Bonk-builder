@@ -20,6 +20,8 @@ import {
 import { FnHandle, openGame, type BuiltMoves } from './serve-and-load'
 import { downloadAssets } from './download'
 import { generateGolden } from './golden'
+import { findDirector, type DirectorResult } from './director'
+import { findDifficulties, type DifficultyResult } from './difficulty'
 
 type Obj = Record<string, unknown>
 
@@ -654,6 +656,22 @@ export function checkThresholds(data: GameData): void {
   if (short.length) throw new Error(`Soglie non raggiunte, i bundle sono cambiati o il riconoscimento non funziona più: ${short.join('; ')}`)
 }
 
+function bundleTexts(dir: string): Record<string, string> {
+  const files: Record<string, string> = {}
+  for (const f of readdirSync(join(dir, 'assets'))) if (/\.js$/.test(f)) files[f] = readFileSync(join(dir, 'assets', f), 'utf8')
+  return files
+}
+
+/** Direttore delle apparizioni dai bundle JS, letti come testo. */
+export function readDirector(dir: string): DirectorResult {
+  return findDirector(bundleTexts(dir))
+}
+
+/** Livelli di difficoltà dai bundle JS, letti come testo. */
+export function readDifficulties(dir: string): DifficultyResult {
+  return findDifficulties(bundleTexts(dir))
+}
+
 /** Frammenti di main-*.js che sembrano la riduzione dei danni dovuta all'armatura, dal più probabile. */
 export function findArmorSnippets(code: string, max = 3): string[] {
   const found: { score: number; at: number; text: string }[] = []
@@ -864,6 +882,12 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
         + 'i conteggi bassi possono dipendere da questo e non dai detector (vedi gli avvisi sopra).')
     }
     await markConditionalPassives(session, ex)
+    const dir4 = readDirector(dir)
+    if (dir4.director) { ex.data.director = dir4.director; console.log(`  direttore delle apparizioni: ${Object.keys(dir4.director).length} costanti (${[...new Set(Object.values(dir4.sources))].join(', ')})`) }
+    else console.warn(`Attenzione: direttore delle apparizioni non riconosciuto (mancano ${dir4.missing.join(', ')}): pressione dei nemici non valutata`)
+    const tiers = readDifficulties(dir)
+    if (tiers.difficulties) { ex.data.difficulties = tiers.difficulties; console.log(`  difficoltà: ${tiers.difficulties.map(t => t.name).join(', ')} (${[...new Set(Object.values(tiers.sources))].join(', ')})`) }
+    else console.warn(`Attenzione: livelli di difficoltà non riconosciuti (mancano ${tiers.missing.join(', ')}): solo la difficoltà normale`)
     // Si valida con lo schema ma si scrive l'oggetto originale: l'output di zod scarta le chiavi "__proto__" del dizionario.
     gameDataSchema.parse(ex.data)
     const golden = await generateGolden((fn, args) => session.call(fn, args), ex)

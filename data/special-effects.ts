@@ -17,6 +17,9 @@ const THICK_CLUB_MAX_BONUS_PER_COPY_CAP = (armor: number) => Math.min(THICK_CLUB
 
 export const TORRENT_SHELL_SHIELD_FRACTION = 0.08 // ogni 8 s
 
+/** Caramelo Furia (rage-candy-bar) e fast-ball: danno subito ×1,1 se lo strumento è nella build (pipeline del danno del gioco). */
+export const ITEM_DMG_TAKEN = 1.1
+
 /**
  * Strumenti di tipo: "×1,4 daño de movimientos tipo X (los bonos de tipo se suman entre sí)".
  * Il ×1,4 non è nei mods estratti (che portano solo il +3% di danno a tutte le mosse): qui si somma
@@ -56,9 +59,17 @@ export const specialEffects: SpecialEffect[] = [
     key: 'rage-candy-bar',
     // RAGE_CANDY_BAR_DAMAGE_PER_COPY è provvisorio: il guadagno si mostra come "(stima)".
     estimated: true,
+    // Gioco (relay, danno subito dal giocatore): con lo strumento si riceve ×1,1 danno.
+    dmgTaken: ITEM_DMG_TAKEN,
     inapplicable: ctx => (ctx.objective === 'damage' ? undefined : 'dipende dai PS bassi: valutato solo per KO'),
     // PS assunti al 40% (LOW_HP_ASSUMED_FRACTION).
     evaluate: ({ copies }) => ({ damage: RAGE_CANDY_BAR_DAMAGE_PER_COPY * copies }),
+  },
+  {
+    // fast-ball: +8% velocità (nei mods); Frenesí (danno che sale con i KO e cala col tempo) non valutata; ×1,1 danno subito.
+    key: 'fast-ball',
+    reason: 'Frenesí (danno che cresce con i KO) non valutata',
+    dmgTaken: ITEM_DMG_TAKEN,
   },
   {
     // Passiva con tick: scudo pari all'8% dei PS massimi ogni 8 s.

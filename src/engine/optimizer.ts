@@ -13,6 +13,8 @@ export interface OptimizeRequest {
   fourthSlot: boolean
   /** Mappa della partita (GameData.maps): efficacia dei tipi contro i suoi nemici. */
   map?: string
+  /** Livello di difficoltà (GameData.difficulties, `tier`); assente = Normale (0), quello predefinito del gioco. */
+  difficulty?: number
   /** Laboratorio al massimo: statistiche del Laboratorio e 4ª mossa sbloccata. */
   labMax?: boolean
   /** Strumenti già posseduti: entrano nella build con almeno 1 copia ciascuno e non vengono mai tolti. */
@@ -137,6 +139,7 @@ interface Ctx {
   monKey: string
   level: number
   map?: string
+  difficulty?: number
   labMax?: boolean
   /** Vitamine sceglibili e loro slot. */
   vitamins: VitaminDef[]
@@ -161,7 +164,7 @@ function toBuild(ctx: Ctx, s: Pick<State, 'moves' | 'levels' | 'unions' | 'items
   s.moves.forEach((k, i) => { if ((s.levels[i] ?? MOVE_LEVEL) < MOVE_LEVEL) moveLevels[k] = s.levels[i]! })
   return {
     monKey: ctx.monKey, level: ctx.level,
-    ...(ctx.map ? { map: ctx.map } : {}), ...(ctx.labMax ? { labMax: true } : {}),
+    ...(ctx.map ? { map: ctx.map } : {}), ...(ctx.difficulty ? { difficulty: ctx.difficulty } : {}), ...(ctx.labMax ? { labMax: true } : {}),
     moves: [...s.moves], unions: s.unions.map(u => [u[0], u[1]]), items: { ...s.items }, relics: [...s.relics], vitamins,
     ...(Object.keys(fusionStars).length ? { fusionStars } : {}),
     ...(Object.keys(moveLevels).length ? { moveLevels } : {}),
@@ -599,7 +602,7 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   const learnable = [...new Set(mon.learnable)].filter(k => moveKeys.has(k)).sort()
   const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
   const ctx: Ctx = {
-    data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map(),
+    data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, difficulty: req.difficulty, labMax: req.labMax, excluded: new Map(),
     vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable,
   }
 

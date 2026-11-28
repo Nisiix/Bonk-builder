@@ -4,11 +4,12 @@ import { applyOffer } from './engine/advisor'
 import type { Offer } from './engine/advisor'
 import { optimize } from './engine/optimizer'
 import type { OptimizeRequest, OptimizeResult } from './engine/optimizer'
+import { DEFAULT_TIER, difficultyOf } from './engine/pressure'
 import { ENDGAME_LEVEL } from './engine/stats'
 import type { Build, GameData, Objective } from './engine/types'
 
-// v3: vitamine come livelli della tabella del gioco e punteggi col nuovo motore (i salvataggi v2 non valgono più).
-export const STORAGE_KEY = 'bonk-builder:v3'
+// v4: punteggi dalla simulazione delle ondate e livello di difficoltà (i piani salvati con v3 non valgono più).
+export const STORAGE_KEY = 'bonk-builder:v4'
 export { ENDGAME_LEVEL }
 
 export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'advisor' | 'about'
@@ -19,6 +20,8 @@ export interface Persisted {
   objective: Objective
   /** Mappa della partita (chiave di GameData.maps); null = nemico neutro. */
   map: string | null
+  /** Livello di difficoltà (`tier` di GameData.difficulties); 0 = Normale, quello predefinito del gioco. */
+  difficulty: number
   currentBuild: Build | null
   lastResult: OptimizeResult | null
   /** Obiettivo con cui è stato calcolato lastResult (l'utente può cambiare `objective` dopo). */
@@ -64,6 +67,7 @@ const buildSchema = z.object({
   /** Vitamina (chiave della tabella del gioco) → livelli. */
   vitamins: z.record(z.string(), z.number()),
   map: z.string().optional(),
+  difficulty: z.number().int().min(0).optional(),
   labMax: z.boolean().optional(),
   fusionStars: z.record(z.string(), z.number()).optional(),
   moveLevels: z.record(z.string(), z.number()).optional(),
@@ -76,6 +80,10 @@ const scoreSchema = z.object({
   unmodeled: z.array(z.object({ source: z.string(), reason: z.string() })),
   estimated: z.boolean(),
   estimatedSources: z.array(z.string()),
+  // Simulazione delle ondate: facoltativa (piani salvati prima, o build senza mappa).
+  survivedSec: z.number().optional(),
+  kos: z.number().optional(),
+  completed: z.boolean().optional(),
 })
 
 const resultSchema = z.object({
@@ -90,6 +98,9 @@ const resultSchema = z.object({
 })
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+
+/** Il livello esiste nei dati (senza tabella delle difficoltà solo il Normale). */
+const tierExists = (data: GameData, t: number): boolean => difficultyOf(data, t) !== null
 
 /** Tiene i ★ solo delle Unioni ancora nella build e i livelli solo delle mosse ancora nella build. */
 function keepStars(b: Build): Build {
@@ -126,6 +137,7 @@ function load(storage: StorageLike | null, data: GameData): Partial<Persisted> {
   if (monExists(r.monKey)) out.monKey = r.monKey
   if (OBJECTIVES.includes(r.objective as Objective)) out.objective = r.objective as Objective
   if (r.map === null || mapExists(r.map)) out.map = r.map
+  if (typeof r.difficulty === 'number' && tierExists(data, r.difficulty)) out.difficulty = r.difficulty
   const build = buildSchema.safeParse(r.currentBuild)
   if (build.success && monExists(build.data.monKey)) out.currentBuild = build.data as Build
   // Un piano calcolato con un'altra versione dei dati, o senza il suo obiettivo, si scarta.
@@ -145,6 +157,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     monKey: null,
     objective: 'damage',
     map: data.maps?.[0]?.key ?? null,
+    difficulty: DEFAULT_TIER,
     currentBuild: null,
     lastResult: null,
     planObjective: null,
@@ -159,6 +172,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     monKey: state.monKey,
     objective: state.objective,
     map: state.map,
+    difficulty: state.difficulty,
     currentBuild: state.currentBuild,
     lastResult: state.lastResult,
     planObjective: state.planObjective,
@@ -193,6 +207,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       const req: OptimizeRequest = {
         monKey: state.monKey, objective: state.objective, level: ENDGAME_LEVEL, fourthSlot: true, labMax: true,
         ...(state.map ? { map: state.map } : {}),
+        ...(state.difficulty ? { difficulty: state.difficulty } : {}),
       }
       state.computing = true
       state.error = null
@@ -206,12 +221,13 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
         state.computing = false
       }
     },
-    /** Dalla classifica: calcola la build di quel Pokémon per quella mappa e modalità. */
-    async showBuild(monKey: string, objective: Objective, map: string | null) {
+    /** Dalla classifica: calcola la build di quel Pokémon per quella mappa, modalità e difficoltà. */
+    async showBuild(monKey: string, objective: Objective, map: string | null, difficulty: number = state.difficulty) {
       if (state.computing || !data.mons.some(m => m.key === monKey)) return
       state.monKey = monKey
       state.objective = objective
       state.map = map
+      if (tierExists(data, difficulty)) state.difficulty = difficulty
       await this.calculate()
     },
     /** Copia la build del piano nella build attuale del Consigliere. */
@@ -225,6 +241,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       state.currentBuild = {
         monKey: state.monKey, level: ENDGAME_LEVEL, moves: [], unions: [], items: {}, relics: [], vitamins: {}, labMax: true,
         ...(state.map ? { map: state.map } : {}),
+        ...(state.difficulty ? { difficulty: state.difficulty } : {}),
       }
     },
     removeMove(key: string) {

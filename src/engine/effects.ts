@@ -26,6 +26,11 @@ export interface SpecialEffect {
   reason?: string
   /** L'effetto usa costanti provvisorie: il suo guadagno va mostrato come "(stima)". */
   estimated?: true
+  /**
+   * Moltiplicatore del danno subito quando lo strumento è nella build (gioco: si controlla solo se c'è, non
+   * quante copie), applicato anche se il resto dell'effetto non è valutabile.
+   */
+  dmgTaken?: number
 }
 
 export interface Unmodeled { source: string; reason: string }
@@ -221,11 +226,14 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   const sources: Source[] = []
   const ix = lookupOf(data)
 
+  let itemDmgTaken = 1
   for (const [key, copies] of Object.entries(build.items)) {
     if (copies <= 0) continue
     const item = ix.items.get(key)
     if (!item) { unmodeled.push({ source: key, reason: REASON_UNKNOWN }); continue }
     sources.push({ key, copies, mods: item.mods, unmodeledReason: item.mods.length === 0 ? REASON_CONDITIONAL : null, group: 0 })
+    const taken = specialByKey.get(key)?.dmgTaken
+    if (taken !== undefined) itemDmgTaken *= taken
   }
   for (const key of build.relics) {
     const relic = ix.relics.get(key)
@@ -235,7 +243,7 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   const mon = ix.mons.get(build.monKey)
   if (!mon) unmodeled.push({ source: build.monKey, reason: REASON_UNKNOWN })
   const typeBoost: Partial<Record<PkType, number>> = {}
-  let dmgTaken = 1
+  let dmgTaken = itemDmgTaken
   if (mon?.passive) {
     const passive = ix.passives.get(mon.passive)
     if (!passive) unmodeled.push({ source: mon.passive, reason: REASON_UNKNOWN })

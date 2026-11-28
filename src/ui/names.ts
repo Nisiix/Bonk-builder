@@ -1,5 +1,6 @@
 import { resolveFusion } from '../engine/combat'
 import { translate } from '../engine/i18n'
+import { DEFAULT_TIER, difficultyOf } from '../engine/pressure'
 import type { PlanStep } from '../engine/optimizer'
 import type { GameData } from '../engine/types'
 
@@ -81,5 +82,10 @@ export function makeNames(data: GameData) {
   const passiveDescs = new Map(data.passives.map(p => [p.key, p.desc]))
   /** Descrizione della passiva, tradotta; vuota se non c'è. */
   const passiveDesc = (key: string) => { const d = passiveDescs.get(key); return d ? tr(d) : '' }
-  return { tr, mon, move, item, relic, passive, passiveDesc, map, vitamin, union, unionPair, source, step }
+  /** Livelli di difficoltà dei dati, con il nome italiano (senza tabella: solo Normale). */
+  const difficulties = (data.difficulties?.length ? data.difficulties : [difficultyOf(data, DEFAULT_TIER)!])
+    .map(t => ({ tier: t.tier, label: tr(t.name) }))
+  /** Nome italiano del livello di difficoltà. */
+  const difficulty = (tier: number) => difficulties.find(t => t.tier === tier)?.label ?? String(tier)
+  return { tr, mon, move, item, relic, passive, passiveDesc, map, vitamin, union, unionPair, source, step, difficulties, difficulty }
 }

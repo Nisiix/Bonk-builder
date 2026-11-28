@@ -48,7 +48,82 @@ export interface LabUpgrade { key: string; name: string; desc: string; max: numb
 export type UpgradeStat = 'dmg' | 'cd' | 'count' | 'area' | 'speed' | 'dur' | 'pierce' | 'crit' | 'status' | 'bounce'
 /** Archetipo di mossa del gioco: le statistiche che i suoi livelli possono migliorare. */
 export interface ArchetypeDef { stats: UpgradeStat[] }
-export interface GameData { version: string; extractedAt: string; mons: Mon[]; moves: MoveDef[]; fusions: FusionDef[]; items: ItemDef[]; relics: RelicDef[]; passives: PassiveDef[]; typeChart: Record<PkType, Partial<Record<PkType, number>>>; dict?: Record<string, string>; maps?: MapDef[]; lab?: LabUpgrade[]; vitamins?: VitaminDef[]; speciesExtras?: SpeciesExtra[]; archetypes?: Partial<Record<MoveDef['arch'], ArchetypeDef>> }
+export interface GameData { version: string; extractedAt: string; mons: Mon[]; moves: MoveDef[]; fusions: FusionDef[]; items: ItemDef[]; relics: RelicDef[]; passives: PassiveDef[]; typeChart: Record<PkType, Partial<Record<PkType, number>>>; dict?: Record<string, string>; maps?: MapDef[]; lab?: LabUpgrade[]; vitamins?: VitaminDef[]; speciesExtras?: SpeciesExtra[]; archetypes?: Partial<Record<MoveDef['arch'], ArchetypeDef>>; director?: DirectorDef; difficulties?: DifficultyDef[] }
+
+/**
+ * Direttore delle apparizioni della partita classica (gioco, letto dai bundle). Tempi in secondi, minuti dove detto.
+ * τ = tempo della zona + timeOffset[zona] × min(1, tempo / timeOffsetRamp); m = τ / 60.
+ */
+/**
+ * Livello di difficoltà della partita classica (Normale, Difficile, Incubo), dalla tabella per livello del gioco.
+ * Moltiplicatori dei nemici: vita (anche dei boss), danno, velocità, quantità (rendita dei crediti), tetto dei
+ * vivi; `elite` si somma alla probabilità di élite. Il danno di fine zona (late, lateEnd) è nel direttore,
+ * indicizzato con `tier`. Eventi (`events` × quanti nemici, `eventsEarly` s prima), velocità dei nemici e
+ * ricompense (esperienza, polvere di stelle) non sono valutati dal motore.
+ */
+export interface DifficultyDef {
+  /** Indice del livello nel gioco (0 = Normale, quello predefinito). */
+  tier: number
+  /** Nome spagnolo del gioco (tradotto con il dizionario). */
+  name: string
+  enemyHp: number; enemyDmg: number; enemySpeed: number; enemyAmount: number; cap: number; elite: number
+  events: number; eventsEarly: number; xpMult: number; stardust: number
+}
+export interface DirectorDef {
+  /** Durata di una zona: oltre parte l'«enjambre final» (fuori tempo). */
+  stageSeconds: number
+  timeOffset: number[]
+  timeOffsetRamp: number
+  /** Vita: (1 + hpLin × m + hpQuad[z] × max(0, m − ritardo)²) × hpZone[z]; ritardo = hpDelay1 solo in zona 1. */
+  hpZone: number[]
+  hpQuad: number[]
+  hpLin: number
+  hpDelay1: number
+  /** Vita in più a inizio zona: early + earlyExtra × max(0, 1 − τ / earlyUntil). */
+  early: number
+  earlyExtra: number
+  earlyUntil: number
+  /** Vita di un nemico: (enemyHpBase + BST × enemyHpPerBst) × moltiplicatori. */
+  enemyHpBase: number
+  enemyHpPerBst: number
+  /** Danno da contatto di un nemico: (enemyDmgBase + Att / enemyDmgAtkDiv + At.Sp / enemyDmgSpaDiv) × moltiplicatori. */
+  enemyDmgBase: number
+  enemyDmgAtkDiv: number
+  enemyDmgSpaDiv: number
+  /** Danno: (1 + dmgLin × m) × dmgZone[z] × (zona 2: late[0], zona ≥ 3: lateEnd[0]). */
+  dmgLin: number
+  dmgZone: number[]
+  late: number[]
+  lateEnd: number[]
+  /** Crediti al secondo: incomeBase + incomeLin × τ + incomePow × (τ/60)^incomeExp, × (1 + incomeStage × (zona − 1)). */
+  incomeBase: number
+  incomeLin: number
+  incomePow: number
+  incomeExp: number
+  incomeStage: number
+  /** Costo di un nemico in crediti: 1 + BST / costPerBst. */
+  costPerBst: number
+  /** Nemici vivi al massimo: round((capBase + capLin × τ + capQuad × (τ/60)²) × (1 + capStage × (zona − 1))), al più maxEnemies. */
+  capBase: number
+  capLin: number
+  capQuad: number
+  capStage: number
+  maxEnemies: number
+  /** Probabilità di élite: eliteBase + eliteMin × minuti di zona + eliteStage × (zona − 1); vita × eliteHp, danno × eliteDmg. */
+  eliteBase: number
+  eliteMin: number
+  eliteStage: number
+  eliteHp: number
+  eliteDmg: number
+  /** Fuori tempo (enjambre final): vita × swarmHp^min, danno × swarmDmg^min, crediti × swarmIncome. */
+  swarmHp: number
+  swarmDmg: number
+  swarmIncome: number
+  /** Contatto: un colpo toglie al più hitCap × PS massimi, poi invulnerabilità per hitIframes s (schivata: dodgeIframes s). */
+  hitCap: number
+  hitIframes: number
+  dodgeIframes: number
+}
 export type StatBlock = Record<StatKey, number> & { typeBoost: Partial<Record<PkType, number>> };
 export interface Build {
   monKey: string; level: number; moves: string[]; unions: [string, string][]; items: Record<string, number>; relics: string[]
@@ -56,6 +131,8 @@ export interface Build {
   vitamins: Record<string, number>
   /** Mappa della partida (chiave di GameData.maps): i nemici danno efficacia dei tipi e debolezze. Assente = nemico neutro. */
   map?: string
+  /** Livello di difficoltà della partita (`tier` di GameData.difficulties). Assente = Normale (0). */
+  difficulty?: number
   /** Laboratorio al massimo: i potenziamenti con statistica si sommano alla base. */
   labMax?: boolean
   /** Livello ★ delle fusioni (chiave dell'Unione "a+b" → 1–5; assente = ★1). Ogni ★ in più costa una scelta di livello. */

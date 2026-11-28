@@ -11,7 +11,7 @@ import type { WorkerLike } from '../../src/workerRunner'
 import { gameData, isFixtureData, parseGameData } from '../../src/data'
 import { formatDayMonth, isStale } from '../../src/ui/dates'
 import { optimize } from '../../src/engine/optimizer'
-import type { OptimizeResult } from '../../src/engine/optimizer'
+import type { OptimizeRequest, OptimizeResult } from '../../src/engine/optimizer'
 import { handleMessage } from '../../src/engine/optimizer.worker'
 import type { WorkerRequest, WorkerResponse, WorkerState } from '../../src/engine/optimizer.worker'
 import type { Build, GameData } from '../../src/engine/types'
@@ -126,6 +126,28 @@ describe('flusso principale', () => {
     expect(w.findAll('.mon-pick').map(r => r.text())).toEqual([expect.stringContaining('Squirtle')])
     // i nomi dei Pokémon sono nomi propri: mai il marcatore ·ES
     expect(w.findAll('.mon-card__name').map(n => n.text()).join(' ')).not.toContain('·ES')
+  })
+
+  it('la difficoltà scelta passa alla richiesta, al piano e al salvataggio', async () => {
+    const seen: OptimizeRequest[] = []
+    const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
+    const storage = memoryStorage()
+    const { wrapper: w, store } = setup({ runner, storage })
+    await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
+    const group = w.find('[aria-label="Difficoltà"]')
+    expect(group.findAll('button').map(b => b.text())).toEqual(['✓ Normale', 'Difficile', 'Incubo'])
+    await byText(w, '.segmented__btn', 'Difficile').trigger('click')
+    expect(group.find('[aria-pressed="true"]').text()).toBe('✓ Difficile')
+    await byText(w, 'button', 'Calcola').trigger('click')
+    await flushPromises()
+    expect(seen).toEqual([expect.objectContaining({ monKey: 'bulbasaur', difficulty: 1 })])
+    expect(store.state.lastResult?.build.difficulty).toBe(1)
+    expect(w.find('.plan-context').text()).toContain('Difficoltà: Difficile')
+    expect(JSON.parse(storage.map.get(STORAGE_KEY)!).difficulty).toBe(1)
+    expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.difficulty).toBe(1)
+    // un livello che non esiste nei dati si scarta
+    storage.setItem(STORAGE_KEY, JSON.stringify({ difficulty: 9 }))
+    expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.difficulty).toBe(0)
   })
 
   it('modalità e mappa passano alla richiesta; niente livello: build di fine partita con Laboratorio al massimo', async () => {
@@ -520,7 +542,7 @@ describe('dati e info', () => {
 
 describe('salvataggio', () => {
   it(`salva in localStorage con la chiave ${STORAGE_KEY} e ripristina`, async () => {
-    expect(STORAGE_KEY).toBe('bonk-builder:v3')
+    expect(STORAGE_KEY).toBe('bonk-builder:v4')
     const storage = memoryStorage()
     const { wrapper: w } = setup({ storage })
     await toPlan(w)
@@ -660,17 +682,41 @@ describe('PillButton disabilitato', () => {
 describe('classifica', () => {
   const map = fixtureData.maps![0].key
   const e = (mon: string, score: number) => ({ mon, score, axes: { dps: 1000, ehp: 2000, clear: 3000 }, unmodeled: mon === 'machop' ? 2 : 0 })
+  const normal = { survival: [e('squirtle', 3)], speed: [e('machop', 2)], damage: [e('bulbasaur', 2), e('machop', 1.9)] }
+  const nightmare = { survival: [e('machop', 2.5)], speed: [e('squirtle', 2)], damage: [e('machop', 1.5)] }
   const raw = {
     dataVersion: fixtureData.version, generatedAt: '2026-11-28T10:00:00.000Z', level: 50, candidates: 4,
-    maps: { [map]: { survival: [e('squirtle', 3)], speed: [e('machop', 2)], damage: [e('bulbasaur', 2), e('machop', 1.9)] } },
+    maps: { [map]: { 0: normal, 2: nightmare } },
   }
 
-  it('parseRankings accetta solo la stessa versione dei dati, mappe e Pokémon esistenti', () => {
+  it('parseRankings accetta solo la stessa versione dei dati, mappe, difficoltà e Pokémon esistenti', () => {
     expect(parseRankings(raw, fixtureData)).not.toBeNull()
     expect(parseRankings({ ...raw, dataVersion: 'altra' }, fixtureData)).toBeNull()
     expect(parseRankings({ ...raw, maps: { atlantide: raw.maps[map] } }, fixtureData)).toBeNull()
-    expect(parseRankings({ ...raw, maps: { [map]: { ...raw.maps[map], speed: [e('missingno', 1)] } } }, fixtureData)).toBeNull()
+    expect(parseRankings({ ...raw, maps: { [map]: { 0: { ...normal, speed: [e('missingno', 1)] } } } }, fixtureData)).toBeNull()
+    expect(parseRankings({ ...raw, maps: { [map]: { 9: normal } } }, fixtureData)).toBeNull()
+    // forma precedente (mappa → modalità, senza difficoltà): non si mostra
+    expect(parseRankings({ ...raw, maps: { [map]: normal } }, fixtureData)).toBeNull()
     expect(parseRankings({ nulla: 1 }, fixtureData)).toBeNull()
+  })
+
+  it('classifica con la simulazione delle ondate: KO in modalità KO, tempo altrove (campi facoltativi)', async () => {
+    const withRun = {
+      ...raw,
+      maps: { [map]: { 0: {
+        survival: [{ ...e('squirtle', 3), survivedSec: 1500, kos: 900, completed: false }],
+        speed: [{ ...e('machop', 2), survivedSec: 1800, kos: 1000, completed: true }],
+        damage: [{ ...e('bulbasaur', 2), survivedSec: 1800, kos: 12345, completed: true }],
+      } } },
+    }
+    const parsed = parseRankings(withRun, fixtureData)
+    expect(parsed?.maps[map]!['0']!.damage[0]!.kos).toBe(12345)
+    const { wrapper: w } = setup({ rankings: parsed })
+    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
+    await byText(w, '.segmented__btn', 'KO').trigger('click')
+    expect(w.find('.rank-card').text()).toContain('KO 12.345')
+    await byText(w, '.segmented__btn', 'Sopravvivenza').trigger('click')
+    expect(w.find('.rank-card').text()).toContain('Muore a 25,0 min')
   })
 
   it('senza classifica valida lo dice', async () => {
@@ -701,6 +747,25 @@ describe('classifica', () => {
     expect(store.state.screen).toBe('plan')
     expect(w.find('.stat-sheet').text()).toContain('Danni al secondo')
     expect(w.find('.stat-sheet').text()).toContain('PS massimi')
+  })
+
+  it('la difficoltà sceglie la classifica di quel livello e passa alla build', async () => {
+    const seen: OptimizeRequest[] = []
+    const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
+    const { wrapper: w, store } = setup({ runner, rankings: parseRankings(raw, fixtureData) })
+    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
+    expect(w.find('[aria-label="Difficoltà della classifica"]').findAll('button').map(b => b.text())).toEqual(['✓ Normale', 'Difficile', 'Incubo'])
+    await byText(w, '.segmented__btn', 'KO').trigger('click')
+    await byText(w, '.segmented__btn', 'Difficile').trigger('click')
+    expect(w.findAll('.rank-card')).toHaveLength(0)
+    expect(w.text()).toContain('Nessun Pokémon in classifica')
+    await byText(w, '.segmented__btn', 'Incubo').trigger('click')
+    expect(w.findAll('.rank-card').map(c => c.text())).toEqual([expect.stringContaining('Machop')])
+    await byText(w, '.rank-card button', 'Vedi la build').trigger('click')
+    await flushPromises()
+    expect(seen).toEqual([expect.objectContaining({ monKey: 'machop', objective: 'damage', map, difficulty: 2 })])
+    expect(store.state.difficulty).toBe(2)
+    expect(w.find('.plan-context').text()).toContain('Difficoltà: Incubo')
   })
 })
 

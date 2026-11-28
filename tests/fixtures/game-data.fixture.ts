@@ -108,6 +108,7 @@ export const fixtureData: GameData = {
     fighting: { normal: 2 },
   },
   dict: {
+    'Normal': 'Normale', 'Difícil': 'Difficile', 'Pesadilla': 'Incubo',
     'Fotosíntesis': 'Fotosintesi',
     'Rayo Floral': 'Raggio Floreale',
     'Baya Aranja': 'Bacca Arancia',
@@ -140,6 +141,25 @@ export const fixtureData: GameData = {
   ],
   // SOLO TEST: mod per specie inventati (Machop senza passiva).
   speciesExtras: [{ mon: 'machop', mods: [{ stat: 'physical', mul: 1.1 }] }],
+  // SOLO TEST: direttore delle apparizioni inventato (stessa forma di quello estratto, numeri diversi).
+  director: {
+    stageSeconds: 300, timeOffset: [0, 60, 120], timeOffsetRamp: 20,
+    hpZone: [1, 1.5, 2], hpQuad: [0.05, 0.04, 0.03], hpLin: 0.3, hpDelay1: 1,
+    early: 1.3, earlyExtra: 1, earlyUntil: 240,
+    enemyHpBase: 10, enemyHpPerBst: 0.05, enemyDmgBase: 4, enemyDmgAtkDiv: 15, enemyDmgSpaDiv: 25,
+    dmgLin: 0.1, dmgZone: [1, 1.3, 1.6], late: [1.05, 1.2, 1.4], lateEnd: [1.1, 1.3, 1.5],
+    incomeBase: 0.3, incomeLin: 0.004, incomePow: 0.2, incomeExp: 1.7, incomeStage: 0.3, costPerBst: 200,
+    capBase: 10, capLin: 0.6, capQuad: 4, capStage: 0.5, maxEnemies: 1000,
+    eliteBase: 0.01, eliteMin: 0.004, eliteStage: 0.03, eliteHp: 4, eliteDmg: 1.5,
+    swarmHp: 5, swarmDmg: 2, swarmIncome: 5,
+    hitCap: 0.4, hitIframes: 0.5, dodgeIframes: 0.25,
+  },
+  // SOLO TEST: livelli di difficoltà inventati (stessa forma di quelli estratti, numeri diversi).
+  difficulties: [
+    { tier: 0, name: 'Normal', enemyHp: 1, enemyDmg: 1, enemySpeed: 1, enemyAmount: 1, cap: 1, elite: 0, events: 1, eventsEarly: 0, xpMult: 1, stardust: 1 },
+    { tier: 1, name: 'Difícil', enemyHp: 1.3, enemyDmg: 1.3, enemySpeed: 1.05, enemyAmount: 1.2, cap: 1.1, elite: 0.03, events: 1.1, eventsEarly: 10, xpMult: 1.1, stardust: 1.5 },
+    { tier: 2, name: 'Pesadilla', enemyHp: 1.6, enemyDmg: 1.7, enemySpeed: 1.1, enemyAmount: 1.5, cap: 1.2, elite: 0.06, events: 1.3, eventsEarly: 20, xpMult: 1.2, stardust: 2 },
+  ],
   // SOLO TEST: liste dei miglioramenti per archetipo inventate (le subite di livello ne pescano 2 a caso).
   archetypes: {
     strike: { stats: ['dmg', 'cd', 'area', 'crit'] },

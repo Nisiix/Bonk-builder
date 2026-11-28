@@ -2,11 +2,13 @@ import { applyModGroups, applyTypeBoost, baseStatsFor, collectEffects, finalizeS
 import type { Unmodeled } from './effects'
 import {
   ARCH_DPS_ESTIMATED, ARCH_UNMODELED, ARCH_UNMODELED_REASON, ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, FUSION_MAX_STARS,
-  damageTakenFraction, fusionDps, fusionHitsPerSec, fusionMods, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods,
+  armorReduction, damageTakenFraction, fusionDps, fusionHitsPerSec, fusionMods, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods,
   resolveFusion,
 } from './combat'
 import type { DpsCtx, EnemyMix } from './combat'
 import { translate } from './i18n'
+import { DEFAULT_TIER, PRESSURE_UNMODELED, difficultyOf, pressureTable, simulatePressure } from './pressure'
+import type { PressureResult } from './pressure'
 import { MOVE_LEVEL, growthStage } from './stats'
 import type { Build, FusionDef, GameData, MoveDef, Objective, StatBlock } from './types'
 
@@ -23,6 +25,12 @@ export interface ScoreBreakdown {
   estimated: boolean
   /** Sorgenti il cui effetto (speciale o la mossa senza anteprima del gioco) è una stima. */
   estimatedSources: string[]
+  /** Simulazione delle ondate (assente senza mappa o senza direttore nei dati): secondi sopravvissuti. */
+  survivedSec?: number
+  /** KO stimati nella partita classica (3 zone). */
+  kos?: number
+  /** Partita classica completata viva. */
+  completed?: boolean
 }
 
 /**
@@ -38,7 +46,9 @@ export interface ScoreBreakdown {
  *   nemici della mappa per l'area colpita (clear); un po' di sopravvivenza per durare.
  * - survival (Sopravvivenza, modalità senza fine): soprattutto i PS effettivi con il recupero; un po' di
  *   pulizia (le ondate vanno tenute basse) e di DPS sui boss.
- * Sono una scelta del motore, non valori del gioco.
+ * Sono una scelta del motore, non valori del gioco. Con una mappa (e il direttore nei dati) KO e Sopravvivenza
+ * si calcolano dalla simulazione delle ondate (vedi runScore) e questi pesi restano solo per lo Speedrun
+ * completato vivo e per le build senza mappa.
  */
 export const OBJECTIVE_WEIGHTS: Record<Objective, { dps: number; ehp: number; clear: number; move: number; time: number }> = {
   speed: { dps: 0, ehp: 0.15, clear: 0.45, move: 0.25, time: 0.15 },
@@ -146,7 +156,7 @@ function cachedFusion(a: MoveDef, b: MoveDef, fusions: FusionDef[]): FusionDef {
   return f
 }
 
-interface Computed { total: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: Unmodeled[]; estimatedSources: string[] }
+interface Computed { total: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: Unmodeled[]; estimatedSources: string[]; run?: PressureResult }
 
 export interface ValidUnion { a: MoveDef; b: MoveDef; key: string; fusion: FusionDef }
 
@@ -263,13 +273,59 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   }
 
   axes.dps = boss
-  axes.ehp = sustainedEhp(build, data, mon, stats, effects.dmgTaken, hits, drain + SHELL_BELL_DRAIN * (build.items['shell-bell'] ?? 0) * mob)
+  const drainAll = drain + SHELL_BELL_DRAIN * (build.items['shell-bell'] ?? 0) * mob
+  axes.ehp = sustainedEhp(build, data, mon, stats, effects.dmgTaken, hits, drainAll)
   // Ondate: per ogni mossa il DPS per bersaglio × la sua area (statistica × mods della mossa): più area,
   // più nemici colpiti (stima del motore).
   axes.clear = clear
   if (OBJECTIVE_WEIGHTS[objective].time > 0) unmodeled.push({ source: 'tempo dei boss', reason: BOSS_TIME_REASON })
   const time = bossTimeSeconds(growthStage(build.level, mon.evoStage))
-  return { total: sumLog(axes, stats.moveSpeed, time, objective), axes, unmodeled, estimatedSources }
+  // Ondate del gioco (direttore delle apparizioni): KO, sopravvivenza e partita completata dalla simulazione.
+  const tier = build.difficulty ?? DEFAULT_TIER
+  const tab = build.map ? pressureTable(data, build.map, tier) : null
+  if (!tab) {
+    const why = !build.map ? 'nessuna mappa'
+      : !difficultyOf(data, tier) ? `livello di difficoltà ${tier} assente nei dati`
+        : 'direttore delle apparizioni o nemici della mappa assenti nei dati'
+    unmodeled.push({ source: PRESSURE_SOURCE, reason: `${why}: punteggio senza simulazione delle ondate` })
+    return { total: sumLog(axes, stats.moveSpeed, time, objective), axes, unmodeled, estimatedSources }
+  }
+  for (const reason of PRESSURE_UNMODELED) unmodeled.push({ source: PRESSURE_SOURCE, reason })
+  const sp = sustainParts(build, data, mon, stats, hits, drainAll)
+  const run = simulatePressure(tab, {
+    clearDps: clear, stats, heal: sp.heal, taken: (1 - armorReduction(stats.armor)) * sp.incoming * effects.dmgTaken,
+  }, objective === 'survival')
+  return { total: runScore(run, axes, stats.moveSpeed, time, objective), axes, unmodeled, estimatedSources, run }
+}
+
+/** Sorgente degli effetti non valutati della simulazione delle ondate. */
+export const PRESSURE_SOURCE = 'pressione dei nemici'
+/**
+ * Spareggio: piccolo peso sui PS effettivi, così tra build con gli stessi KO o lo stesso tempo vince quella con
+ * più margine (il modello a passi non vede i picchi degli eventi del direttore, non valutati).
+ */
+export const RUN_TIEBREAK = 0.02
+/**
+ * KO e Speedrun: una partita in cui si muore prima della fine delle 3 zone vale questo in meno (sempre sotto
+ * qualsiasi partita completata): la build deve sopravvivere in ogni modalità, e il modello non vede eventi,
+ * nemici a distanza né boss (PRESSURE_UNMODELED), quindi una morte nel modello è già un margine nullo.
+ */
+export const DEATH_PENALTY = 20
+
+/**
+ * Punteggio dalla simulazione delle ondate:
+ * - KO (classifica «más bajas»): ln(KO della partita classica).
+ * - Sopravvivenza: ln(secondi sopravvissuti) sulla partita più SURVIVAL_OVERTIME s fuori tempo.
+ * - Speedrun: il punteggio della corsa (pulizia, velocità, tempo dei boss: OBJECTIVE_WEIGHTS.speed).
+ * KO e Speedrun, se si muore prima della fine: DEATH_PENALTY in meno più ln(frazione di partita sopravvissuta),
+ * così tra due build che muoiono vince quella che dura di più. Sempre + RUN_TIEBREAK × ln(PS effettivi).
+ */
+function runScore(r: PressureResult, axes: { dps: number; ehp: number; clear: number }, moveSpeed: number, bossSeconds: number, objective: Objective): number {
+  const ln = (x: number) => Math.log(Math.max(x, 1e-6))
+  const tie = RUN_TIEBREAK * ln(axes.ehp)
+  if (objective === 'survival') return ln(Math.max(1, r.survivedSec)) + tie
+  const base = objective === 'damage' ? ln(Math.max(1, r.kos)) : sumLog(axes, moveSpeed, bossSeconds, 'speed')
+  return (r.completed ? base : base - DEATH_PENALTY + ln(r.survivedSec / r.classicSec)) + tie
 }
 
 /**
@@ -278,6 +334,15 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
  * `hitsPerSec` e `drainHps` sono per bersaglio.
  */
 export function sustainedEhp(build: Build, data: GameData, mon: GameData['mons'][number], s: StatBlock, dmgTaken: number, hitsPerSec: number, drainHps: number): number {
+  const p = sustainParts(build, data, mon, s, hitsPerSec, drainHps)
+  return (s.maxHp + s.shieldMax + WINDOW_SECONDS * p.heal) / (damageTakenFraction(s) * p.incoming * dmgTaken)
+}
+
+/**
+ * Recupero al secondo (rigenerazione, % dei PS dagli strumenti, robo di vita e assorbimento entro il tetto di
+ * LEECH_BUDGET_PER_SEC × PS, × cure) e moltiplicatore dei tipi dei nemici della mappa sul danno subito.
+ */
+export function sustainParts(build: Build, data: GameData, mon: GameData['mons'][number], s: StatBlock, hitsPerSec: number, drainHps: number): { heal: number; incoming: number } {
   const leech = Math.min(LEECH_BUDGET_PER_SEC * s.maxHp,
     hitsPerSec * Math.max(0, s.lifesteal) * (LIFESTEAL_HEAL_BASE + LIFESTEAL_HEAL_PER_MAXHP * s.maxHp) + Math.max(0, drainHps))
   let pct = 0
@@ -285,7 +350,7 @@ export function sustainedEhp(build: Build, data: GameData, mon: GameData['mons']
   const sustain = Math.max(0, s.healing) * (s.regen + pct * s.maxHp + leech)
   const mix = build.map ? enemyMixOf(data, build.map) : null
   const incoming = mix ? incomingTypeFactor(mon.types, mix, data.typeChart) : 1
-  return (s.maxHp + s.shieldMax + WINDOW_SECONDS * sustain) / (damageTakenFraction(s) * incoming * dmgTaken)
+  return { heal: sustain, incoming }
 }
 
 function sumLog(axes: { dps: number; ehp: number; clear: number }, moveSpeed: number, bossSeconds: number, objective: Objective): number {
@@ -363,6 +428,7 @@ export function evaluate(build: Build, data: GameData, objective: Objective): Sc
     unmodeled: full.unmodeled,
     estimated: ARMOR_IS_ESTIMATED || (build.unions.length > 0 && FUSION_IS_ESTIMATED),
     estimatedSources: full.estimatedSources,
+    ...(full.run ? { survivedSec: full.run.survivedSec, kos: full.run.kos, completed: full.run.completed } : {}),
   }
 }
 
