@@ -1,4 +1,4 @@
-import { applyMods, collectEffects } from './effects'
+import { applyMods, applyTypeBoost, collectEffects } from './effects'
 import type { Unmodeled } from './effects'
 import {
   ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, UNION_BONUS_UNMODELED,
@@ -70,7 +70,7 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   if (!mon) {
     return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
   }
-  const stats = applyMods(computeBaseStats(mon, build.level, build.vitamins), effects.mods)
+  const stats = applyTypeBoost(applyMods(computeBaseStats(mon, build.level, build.vitamins), effects.mods), effects.typeBoost)
   const ctx = { typeChart: data.typeChart }
 
   // Unioni valutabili: entrambe le mosse note e presenti nella build.

@@ -1,4 +1,5 @@
 import type { SpecialEffect } from '../src/engine/effects'
+import type { PkType } from '../src/engine/types'
 
 /**
  * Valore da verificare con la descrizione dello strumento dopo l'estrazione.
@@ -13,7 +14,28 @@ export const THICK_CLUB_MAX_FACTOR = 1.5
 
 export const TORRENT_SHELL_SHIELD_FRACTION = 0.08 // ogni 8 s
 
+/**
+ * Strumenti di tipo: "×1,4 daño de movimientos tipo X (los bonos de tipo se suman entre sí)".
+ * Il ×1,4 non è nei mods estratti (che portano solo il +3% di danno a tutte le mosse): qui si somma
+ * +0,4 per copia al moltiplicatore del tipo. La probabilità di stato in più non è modellata.
+ */
+export const TYPE_ITEM_BOOST_PER_COPY = 0.4
+
+export const TYPE_ITEMS: Record<string, PkType> = {
+  'charcoal': 'fire', 'mystic-water': 'water', 'miracle-seed': 'grass', 'magnet': 'electric',
+  'never-melt-ice': 'ice', 'black-belt': 'fighting', 'poison-barb': 'poison', 'soft-sand': 'ground',
+  'sharp-beak': 'flying', 'twisted-spoon': 'psychic', 'silver-powder': 'bug', 'hard-stone': 'rock',
+  'spell-tag': 'ghost', 'dragon-fang': 'dragon', 'black-glasses': 'dark', 'metal-coat': 'steel',
+  'silk-scarf': 'normal', 'fairy-feather': 'fairy',
+}
+
+const typeItemEffects: SpecialEffect[] = Object.entries(TYPE_ITEMS).map(([key, type]) => ({
+  key,
+  typeBoost: ({ copies }) => ({ [type]: TYPE_ITEM_BOOST_PER_COPY * copies }),
+}))
+
 export const specialEffects: SpecialEffect[] = [
+  ...typeItemEffects,
   {
     // ×1.01 al danno fisico ogni 2 di armatura, massimo ×1.5 per copia (le copie si moltiplicano).
     key: 'thick-club',

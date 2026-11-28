@@ -1,6 +1,6 @@
 import { specialEffects } from '../../data/special-effects'
 import { computeBaseStats } from './stats'
-import type { Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, RelicDef, StatBlock, StatKey } from './types'
+import type { Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, PkType, RelicDef, StatBlock, StatKey } from './types'
 
 export interface EffectCtx {
   /** Statistiche dopo base + vitamine + tutti i mod semplici (strumenti × copie, reliquie, passiva). */
@@ -17,6 +17,11 @@ export interface SpecialEffect {
   inapplicable?: (ctx: EffectCtx) => string | undefined
   /** Delta ADDITIVI per statistica, calcolati da ctx.stats. */
   evaluate?: (ctx: EffectCtx) => Partial<Record<StatKey, number>>
+  /**
+   * Bonus ADDITIVI al moltiplicatore di danno di un tipo di mossa (partenza 1): i bonus di tipo del
+   * gioco si sommano tra loro, quindi due copie da +0,4 danno ×1,8.
+   */
+  typeBoost?: (ctx: EffectCtx) => Partial<Record<PkType, number>>
   /** Motivo fisso per un effetto noto ma non modellabile. */
   reason?: string
   /** L'effetto usa costanti provvisorie: il suo guadagno va mostrato come "(stima)". */
@@ -84,6 +89,15 @@ export interface CollectedEffects {
   unmodeled: Unmodeled[]
   /** Sorgenti valutate con un effetto speciale a costanti provvisorie (`SpecialEffect.estimated`). */
   estimatedSources: string[]
+  /** Somma dei bonus di tipo (additivi, da applicare con applyTypeBoost). */
+  typeBoost: Partial<Record<PkType, number>>
+}
+
+/** Somma i bonus di tipo al moltiplicatore (partenza 1). Ritorna un nuovo StatBlock. */
+export function applyTypeBoost(stats: StatBlock, boost: Partial<Record<PkType, number>>): StatBlock {
+  const out: StatBlock = { ...stats, typeBoost: { ...stats.typeBoost } }
+  for (const t of Object.keys(boost) as PkType[]) out.typeBoost[t] = (out.typeBoost[t] ?? 1) + (boost[t] ?? 0)
+  return out
 }
 
 export function collectEffects(build: Build, data: GameData, objective?: Objective): CollectedEffects {
@@ -116,12 +130,19 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
 
   const stats = mon ? applyMods(computeBaseStats(mon, build.level, build.vitamins), plain) : null
   const special: Mod[] = []
+  const typeBoost: Partial<Record<PkType, number>> = {}
 
   for (const s of sources) {
     const effect = specialByKey.get(s.key)
     if (!effect) {
       if (s.unmodeledReason) unmodeled.push({ source: s.key, reason: s.unmodeledReason })
       continue
+    }
+    if (effect.typeBoost && stats) {
+      const ctx: EffectCtx = { stats, build, data, copies: s.copies, objective }
+      const tb = effect.typeBoost(ctx)
+      for (const t of Object.keys(tb) as PkType[]) typeBoost[t] = (typeBoost[t] ?? 0) + (tb[t] ?? 0)
+      if (!effect.evaluate) continue
     }
     if (!effect.evaluate) { unmodeled.push({ source: s.key, reason: effect.reason ?? s.unmodeledReason ?? REASON_CONDITIONAL }); continue }
     if (!stats) { unmodeled.push({ source: s.key, reason: 'Pokémon sconosciuto: statistiche non calcolabili' }); continue }
@@ -143,5 +164,5 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
     if (effect.estimated && !estimatedSources.includes(s.key)) estimatedSources.push(s.key)
   }
 
-  return { mods: [...plain, ...special], unmodeled, estimatedSources }
+  return { mods: [...plain, ...special], unmodeled, estimatedSources, typeBoost }
 }

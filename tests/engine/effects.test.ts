@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { applyMods, collectEffects } from '../../src/engine/effects'
+import { applyMods, applyTypeBoost, collectEffects } from '../../src/engine/effects'
 import { computeBaseStats } from '../../src/engine/stats'
 import type { Build, Mon } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
@@ -147,5 +147,22 @@ describe('collectEffects', () => {
   test('reliquia senza mods né params: motivo dedicato', () => {
     const r = collectEffects(buildWith({ relics: ['ember-core'] }), data)
     expect(r.unmodeled).toContainEqual({ source: 'ember-core', reason: 'Reliquia senza effetti noti: non valutata' })
+  })
+})
+
+describe('strumenti di tipo (×1,4 per copia, additivi)', () => {
+  test('sommano +0,4 per copia al moltiplicatore del loro tipo', async () => {
+    const { TYPE_ITEMS, TYPE_ITEM_BOOST_PER_COPY } = await import('../../data/special-effects')
+    expect(TYPE_ITEMS.charcoal).toBe('fire')
+    expect(Object.keys(TYPE_ITEMS)).toHaveLength(18)
+    expect(TYPE_ITEM_BOOST_PER_COPY).toBe(0.4)
+    const d = structuredClone(data)
+    d.items.push({ key: 'charcoal', name: 'Carbón', desc: '', rarity: 0, mods: [{ stat: 'damage', mul: 1.03 }], max: 10 })
+    const r = collectEffects(buildWith({ items: { charcoal: 2 } }), d)
+    expect(r.typeBoost).toEqual({ fire: expect.closeTo(0.8) })
+    expect(r.unmodeled.map(u => u.source)).not.toContain('charcoal')
+    const s = applyTypeBoost(applyMods(base, r.mods), r.typeBoost)
+    expect(s.typeBoost.fire).toBeCloseTo(1.8)
+    expect(s.damage).toBeCloseTo(base.damage * 1.03 ** 2)
   })
 })
