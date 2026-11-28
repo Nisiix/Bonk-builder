@@ -4,10 +4,10 @@ import { OBJECTIVE_LABEL } from '../../engine/optimizer'
 import type { Objective } from '../../engine/types'
 import type { Store } from '../../store'
 import type { Names } from '../names'
+import MapSelect from '../components/MapSelect.vue'
 import MonCard from '../components/MonCard.vue'
 import Panel from '../components/Panel.vue'
 import PillButton from '../components/PillButton.vue'
-import TypeChip from '../components/TypeChip.vue'
 
 const props = defineProps<{ store: Store; names: Names }>()
 
@@ -19,6 +19,7 @@ const MODES: { key: Objective; color: 'green' | 'yellow' | 'red'; desc: string }
 const s = props.store.state
 const mon = computed(() => props.store.data.mons.find(m => m.key === s.monKey))
 const maps = computed(() => props.store.data.maps ?? [])
+const chosenMap = computed(() => maps.value.find(m => m.key === s.map))
 </script>
 
 <template>
@@ -45,23 +46,8 @@ const maps = computed(() => props.store.data.maps ?? [])
       </Panel>
 
       <Panel v-if="maps.length" title="Mappa">
-        <div class="choice-grid" role="group" aria-label="Mappa">
-          <button
-            v-for="mp in maps" :key="mp.key" type="button" class="choice-card" :class="{ 'choice-card--on': s.map === mp.key }"
-            :aria-pressed="s.map === mp.key" @click="s.map = mp.key"
-          >
-            <span class="choice-card__title">{{ s.map === mp.key ? '✓ ' : '' }}{{ names.map(mp.key) }}</span>
-            <span class="choice-card__types"><TypeChip v-for="t in mp.types" :key="t" :type="t" /></span>
-            <span v-if="mp.legendaries.length" class="choice-card__desc">Leggendari: {{ mp.legendaries.map(names.mon).join(', ') }}</span>
-          </button>
-          <button
-            type="button" class="choice-card" :class="{ 'choice-card--on': s.map === null }"
-            :aria-pressed="s.map === null" @click="s.map = null"
-          >
-            <span class="choice-card__title">{{ s.map === null ? '✓ ' : '' }}Nessuna mappa</span>
-            <span class="choice-card__desc">Nemico neutro: non conta l'efficacia dei tipi.</span>
-          </button>
-        </div>
+        <MapSelect v-model="s.map" :maps="maps" :names="names" allow-none />
+        <p v-if="chosenMap?.legendaries.length" class="hint map-select-note">Leggendari: {{ chosenMap.legendaries.map(names.mon).join(', ') }}</p>
       </Panel>
 
       <PillButton color="green" class="cta" :disabled="s.computing" @click="store.calculate()">

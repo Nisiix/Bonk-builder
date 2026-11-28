@@ -21,7 +21,7 @@ const stale = computed(() => isStale(props.data.extractedAt, props.now))
       <p class="hint">Tutti i dati sono dentro questa pagina: l'app non fa richieste di rete.</p>
     </Panel>
     <Panel title="Crediti">
-      <p>PokéBonk è un gioco di Charcher: statistiche, mosse, strumenti e testi sono suoi (Dati di gioco © Charcher).</p>
+      <p>PokéBonk è un gioco di Charcher: statistiche, mosse, strumenti e testi sono suoi (Dati di gioco © Charcher). Anche le anteprime delle mappe sono immagini del gioco: stanno solo in questa versione personale, non nel codice pubblicato.</p>
       <p>Pokémon © Nintendo / The Pokémon Company / Game Freak.</p>
       <p>Carattere Fredoka (SIL Open Font License).</p>
     </Panel>

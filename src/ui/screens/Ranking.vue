@@ -7,6 +7,7 @@ import type { Store } from '../../store'
 import { formatDayMonth } from '../dates'
 import { formatIt } from '../format'
 import type { Names } from '../names'
+import MapSelect from '../components/MapSelect.vue'
 import MonCard from '../components/MonCard.vue'
 import Panel from '../components/Panel.vue'
 import PillButton from '../components/PillButton.vue'
@@ -41,17 +42,16 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
           Forme finali e leggendari ({{ rankings.candidates }} Pokémon), ognuno con la sua build migliore di fine partita e il Laboratorio al massimo.
           Calcolata il {{ formatDayMonth(rankings.generatedAt) }}.
         </p>
-        <div class="choice-grid choice-grid--3" role="group" aria-label="Modalità">
+        <div class="filter-row__label">Modalità</div>
+        <div class="segmented" role="group" aria-label="Modalità">
           <button
-            v-for="o in OBJECTIVES" :key="o" type="button" class="choice-card" :class="{ 'choice-card--on': objective === o }"
+            v-for="o in OBJECTIVES" :key="o" type="button" class="segmented__btn" :class="{ 'segmented__btn--on': objective === o }"
             :aria-pressed="objective === o" @click="objective = o"
-          ><span class="choice-card__title">{{ objective === o ? '✓ ' : '' }}{{ OBJECTIVE_LABEL[o] }}</span></button>
+          >{{ objective === o ? '✓ ' : '' }}{{ OBJECTIVE_LABEL[o] }}</button>
         </div>
-        <h3 class="build-section__title rank-maps-title">Mappa</h3>
-        <div class="map-chips" role="group" aria-label="Mappa">
-          <button
-            v-for="m in maps" :key="m.key" type="button" class="map-chip" :aria-pressed="map === m.key" @click="map = m.key"
-          >{{ names.map(m.key) }}</button>
+        <div class="filter-row">
+          <span class="filter-row__label">Mappa</span>
+          <MapSelect v-model="map" :maps="maps" :names="names" label="Mappa della classifica" />
         </div>
       </Panel>
 
