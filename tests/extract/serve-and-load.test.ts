@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   BROWSER_RUNTIME, revive, encodeArg, FnHandle, selectBundles, findLangStorageKeys, startStaticServer,
-  openGame, loadModules, CHROMIUM_PATH, findMainDependency, staticImports,
+  openGame, loadModules, CHROMIUM_PATH, findMainDependency, staticImports, buildMovesFiles, BUILD_MOVES_RUNTIME,
 } from '../../scripts/extract/serve-and-load'
 
 /** Esegue il runtime del browser in una sandbox Node per provarlo offline. */
@@ -224,5 +224,53 @@ describe.skipIf(!hasChromium)('caricamento nel browser (fixture)', () => {
   test('loadModules restituisce le esportazioni e chiude il browser', async () => {
     const mods = await loadModules(dir)
     expect((mods['registry-Qw34.js']!.f as unknown[]).length).toBe(5)
+  }, 90_000)
+})
+
+describe('file passati al costruttore delle mosse', () => {
+  test('prima moves-*, poi gli altri, mai quelli che non si sono importati', () => {
+    expect(buildMovesFiles(['stats-1.js', 'moves-2.js', 'registry-3.js', 'it-4.js'], { 'registry-3.js': 'x' }))
+      .toEqual(['moves-2.js', 'stats-1.js', 'it-4.js'])
+  })
+})
+
+describe.skipIf(!hasChromium)('mosse costruite dal gioco nel browser (fixture)', () => {
+  test('costruisce le mosse, conta scarti, errori e valori persi; avvisa sui file di dati essenziali serviti vuoti', async () => {
+    const s = await openGame(resolve(__dirname, 'fixtures/moves-builder'))
+    try {
+      expect(Object.keys(s.errors)).toEqual(['registry-B4.js'])
+      const { built, warnings } = await s.buildGameMoves()
+      expect(built).toMatchObject({ file: 'moves-B1.js', fn: 'b', failed: 1, skipped: 2 })
+      expect(built!.moves.map(m => (m as { key: string }).key)).toEqual(['m-1', 'm-2', 'm-3', 'm-4', 'm-5', 'm-6', 'm-deep'])
+      const all = warnings.join('\n')
+      expect(all).toMatch(/1 chiamat[ae] al costruttore in errore/)
+      expect(all).toMatch(/2 risultati senza key/)
+      expect(all).toMatch(/1 oltre la profondità massima/)
+      expect(all).toMatch(/essenzial.*pokemon\.json/)
+      expect(all).not.toMatch(/essenzial.*sprites\.json/)
+      expect(s.stubbed.sort()).toEqual(['pokemon.json', 'sprites.json'])
+      expect(await s.evaluate('globalThis.__MAIN_LOADED__ === true')).toBe(false)
+    } finally { await s.close() }
+  }, 90_000)
+
+  test('il runtime salta i bundle che non si importano invece di fermarsi', async () => {
+    const s = await openGame(resolve(__dirname, 'fixtures/moves-builder'))
+    try {
+      const raw = await s.evaluate(`(${BUILD_MOVES_RUNTIME})(['registry-B4.js', 'moves-B1.js'], 5000)`) as string
+      const out = JSON.parse(raw) as { file: string; warnings: string[] }
+      expect(out.file).toBe('moves-B1.js')
+      expect(out.warnings.join('\n')).toMatch(/registry-B4\.js/)
+    } finally { await s.close() }
+  }, 90_000)
+
+  test('un load() del registro che non risponde va in timeout con un messaggio chiaro', async () => {
+    const s = await openGame(resolve(__dirname, 'fixtures/moves-hang'))
+    try {
+      const t0 = Date.now()
+      const { built, warnings } = await s.buildGameMoves({ timeoutMs: 300 })
+      expect(built).toBeNull()
+      expect(warnings.join('\n')).toMatch(/moves-H1\.js.*load\(\).*300 ms/)
+      expect(Date.now() - t0).toBeLessThan(10_000)
+    } finally { await s.close() }
   }, 90_000)
 })

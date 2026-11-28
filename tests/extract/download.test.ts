@@ -258,6 +258,9 @@ describe('file JSON di /data/', () => {
       'https://pokebonk.com/data/../secret.json', 'https://pokebonk.com/data/%2e%2e/secret.json', 'https://pokebonk.com/data/a%2Fb.json',
       'https://pokebonk.com/data/x.js', 'https://pokebonk.com/data/', 'https://pokebonk.com/data/x.json/', 'https://pokebonk.com/database/x.json',
       'https://pokebonk.com/api/data/x.json',
+      // "%" non è ammesso nei percorsi di /assets/ e /data/ (nessuna codifica che il server possa interpretare)
+      'https://pokebonk.com/assets/a%20b.js', 'https://pokebonk.com/assets/x%2Fy.js', 'https://pokebonk.com/assets/%41.js',
+      'https://pokebonk.com/data/%70okemon.json',
     ]) expect(isAllowedUrl(u), u).toBe(false)
   })
   test('parseDataRefs legge gli hash di versione dei file che servono', () => {
@@ -322,6 +325,27 @@ describe('downloadAssets con /data/ e versione dalla build', () => {
     expect(calls).toEqual(['https://pokebonk.com/', `${D}types.json?v=ht2`])
     expect(again.version).toBe('v1.2.4')
     expect(existsSync(join(again.dir, 'data', 'types.json'))).toBe(true)
+  })
+
+  test('cache esistente: un file di /data/ già andato in 404 non si richiede più e l\'avviso non si duplica', async () => {
+    const first = await downloadAssets({ fetch: mapFetch(site(), []), cacheRoot: root, log: () => {} })
+    expect(first.warnings).toHaveLength(1)
+    for (let i = 0; i < 2; i++) {
+      const calls: string[] = []
+      const again = await downloadAssets({ fetch: mapFetch(site(), calls), cacheRoot: root, log: () => {} })
+      expect(calls).toEqual(['https://pokebonk.com/'])
+      expect(again.warnings).toEqual(first.warnings)
+    }
+    expect(JSON.parse(readFileSync(join(first.dir, 'download-warnings.json'), 'utf8'))).toEqual(first.warnings)
+  })
+
+  test('la coda di download prende da /data/ solo i file di DATA_FILES', async () => {
+    const files = site()
+    files[`${A}main-Ab1-zz9yy8x7.js`] += ';const a="../data/pokemon.json",b="../data/sprites.json",c="../data/secret/x.json"'
+    const calls: string[] = []
+    await downloadAssets({ fetch: mapFetch(files, calls), cacheRoot: root, log: () => {} })
+    expect(calls.some(c => c.includes('sprites.json') || c.includes('secret'))).toBe(false)
+    expect(calls.filter(c => c.startsWith(`${D}pokemon.json`))).toHaveLength(1)
   })
 
   test('un JSON non valido in /data/ è fatale', async () => {

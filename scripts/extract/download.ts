@@ -1,7 +1,8 @@
 /**
  * Scarica i file statici del gioco una sola volta per versione in .cache/<versione>/.
- * Solo https://pokebonk.com/ e https://pokebonk.com/assets/: qualsiasi altro URL (in particolare
- * api.pokebonk.com) fa lanciare un errore prima di qualunque richiesta.
+ * Solo https://pokebonk.com/, https://pokebonk.com/assets/ e i JSON statici di https://pokebonk.com/data/
+ * (e di questi solo quelli di DATA_FILES, che il registro del gioco carica): qualsiasi altro URL
+ * (in particolare api.pokebonk.com) fa lanciare un errore prima di qualunque richiesta.
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -27,7 +28,10 @@ export function isAllowedUrl(raw: string): boolean {
   try { u = new URL(raw) } catch { return false }
   if (u.protocol !== 'https:' || u.hostname !== 'pokebonk.com' || u.port !== '') return false
   if (u.username || u.password) return false
-  return u.pathname === '/' || u.pathname.startsWith('/assets/') || DATA_PATH.test(u.pathname)
+  if (u.pathname === '/') return true
+  // nessuna codifica percentuale nei percorsi: il server potrebbe decodificarla diversamente da noi
+  if (u.pathname.includes('%')) return false
+  return u.pathname.startsWith('/assets/') || DATA_PATH.test(u.pathname)
 }
 
 export function assertAllowedUrl(raw: string): URL {
@@ -206,13 +210,16 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<Downlo
   const cacheKey = pageVersion ?? (build ? `build-${build}` : versionFromAssets(entry))
   const dir = join(cacheRoot, cacheKey)
 
-  /** Avviso per un 404 su un file citato in un bundle (che può essere un falso positivo). */
+  /** Avviso per un 404 su un file citato in un bundle (che può essere un falso positivo). Mai due volte lo stesso. */
   const skip404 = (e: unknown, url: string, from: string | null, warnings: string[]) => {
     if (!(e instanceof HttpError && e.status === 404 && from !== null)) throw e
     const w = `404 su ${url} (citato in ${from}): saltato`
-    warnings.push(w)
+    if (!warnings.includes(w)) warnings.push(w)
     log(`  avviso: ${w}`)
   }
+  /** Un file di /data/ già registrato come 404 in questa cache non si richiede di nuovo. */
+  const known404 = (warnings: string[], name: string) =>
+    warnings.some(w => w.startsWith(`404 su ${ORIGIN}/data/${name}?`) || w.startsWith(`404 su ${ORIGIN}/data/${name} `))
 
   /**
    * Scarica in `root/data/` i file di DATA_FILES citati dai bundle in `root/assets/` e non ancora presenti,
@@ -231,7 +238,7 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<Downlo
     let n = 0
     for (const [name, { hash, from }] of refs) {
       const target = join(root, 'data', name)
-      if (existsSync(target)) continue
+      if (existsSync(target) || known404(warnings, name)) continue
       const v = hash ?? build
       const url = `${ORIGIN}/data/${name}${v ? `?v=${encodeURIComponent(v)}` : ''}`
       let body: string
@@ -309,7 +316,9 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<Downlo
       for (const ref of parseBundleRefs(body, url)) {
         if (seen.has(ref)) continue
         seen.add(ref)
-        if (isAllowedUrl(ref)) queue.push({ url: ref, from: url })
+        const dataName = new URL(ref).pathname.startsWith('/data/') ? new URL(ref).pathname.slice('/data/'.length) : null
+        if (dataName !== null && !(DATA_FILES as readonly string[]).includes(dataName)) log(`  salto (file di /data/ non necessario): ${ref}`)
+        else if (isAllowedUrl(ref)) queue.push({ url: ref, from: url })
         else log(`  salto (fuori dalla lista consentita): ${ref}`)
       }
     }

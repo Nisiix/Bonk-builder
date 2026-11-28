@@ -8,6 +8,7 @@ import { createServer } from 'node:http'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import type { AddressInfo } from 'node:net'
+import { DATA_FILES } from './download'
 
 export const CHROMIUM_PATH = '/opt/pw-browsers/chromium'
 
@@ -284,29 +285,56 @@ export interface GameSession {
   evaluate(expression: string): Promise<unknown>
   /**
    * Mosse costruite dal gioco (vedi BUILD_MOVES_RUNTIME): carica nel browser il registro dai JSON locali di
-   * /data/ e chiama la funzione che costruisce una mossa per ogni mossa della Pokédex. null se non si trova.
+   * /data/ e chiama la funzione che costruisce una mossa per ogni mossa della Pokédex. `built` è null se
+   * registro o costruttore non si trovano; `warnings` riporta import saltati, timeout, scarti e valori persi.
    */
-  buildGameMoves(): Promise<BuiltMoves | null>
+  buildGameMoves(opts?: { timeoutMs?: number }): Promise<{ built: BuiltMoves | null; warnings: string[] }>
   /** file di /data/ chiesti dal registro e serviti vuoti perché non scaricati (sprite) */
   stubbed: string[]
   close(): Promise<void>
 }
 
-export interface BuiltMoves { file: string; fn: string; moves: unknown[]; failed: number }
+export interface BuiltMoves {
+  file: string; fn: string; moves: unknown[]
+  /** chiamate al costruttore che hanno lanciato un errore */
+  failed: number
+  /** risultati non oggetto o senza `key`, scartati */
+  skipped: number
+}
+
+/** Bundle passati al costruttore delle mosse: prima moves-*, poi gli altri; mai quelli il cui import è fallito. */
+export function buildMovesFiles(bundles: string[], errors: Record<string, string>): string[] {
+  const ok = bundles.filter(f => !Object.hasOwn(errors, f))
+  return [...ok.filter(f => f.startsWith('moves-')), ...ok.filter(f => !f.startsWith('moves-'))]
+}
 
 /**
  * Codice eseguito nella pagina. Nei bundle di dati cerca per forma il registro del gioco (oggetto con
  * `load()`, `byId` e `moves` come Map) e lo carica: il registro chiede i JSON di ./data/ al server locale.
  * Poi cerca una funzione esportata a un argomento che, dato l'id di una mossa della Pokédex, restituisce
- * una mossa con la stessa `key` e un `arch`, e la chiama per tutte le mosse.
+ * una mossa con la stessa `key` e un `arch`, e la chiama per tutte le mosse. Import falliti e load() in
+ * errore o in timeout vengono saltati e riportati in `warnings`.
  */
-export const BUILD_MOVES_RUNTIME = String.raw`async (files) => {
+export const BUILD_MOVES_RUNTIME = String.raw`async (files, timeoutMs) => {
+  const warnings = [];
+  const ms = timeoutMs || 60000;
+  const withTimeout = (p, what) => {
+    let t;
+    const timeout = new Promise((_, rej) => { t = setTimeout(() => rej(new Error(what + ' non ha risposto entro ' + ms + ' ms')), ms); });
+    return Promise.race([p, timeout]).finally(() => clearTimeout(t));
+  };
+  const msg = e => String((e && e.message) || e).split(String.fromCharCode(10))[0];
   for (const f of files) {
-    const mod = await import('/assets/' + f);
+    let mod;
+    try { mod = await import('/assets/' + f); }
+    catch (e) { warnings.push('import di ' + f + ' fallito, saltato: ' + msg(e)); continue; }
     const regs = Object.values(mod).filter(v => v && typeof v === 'object' && typeof v.load === 'function'
       && v.byId instanceof Map && v.moves instanceof Map);
     for (const reg of regs) {
-      if (!reg.moves.size) await reg.load();
+      if (!reg.moves.size) {
+        try { await withTimeout(Promise.resolve().then(() => reg.load()), 'registro in ' + f + ': load()'); }
+        catch (e) { warnings.push(msg(e)); continue; }
+      }
       const sample = [...reg.moves.values()].slice(0, 40);
       for (const [name, fn] of Object.entries(mod)) {
         if (typeof fn !== 'function' || fn.length !== 1) continue;
@@ -315,15 +343,18 @@ export const BUILD_MOVES_RUNTIME = String.raw`async (files) => {
           try { const r = fn(m.id); if (r && typeof r === 'object' && r.key === m.key && typeof r.arch === 'string') hits++; } catch (e) {}
         }
         if (hits < 5) continue;
-        const moves = []; let failed = 0;
+        const moves = []; let failed = 0, skipped = 0;
         for (const m of reg.moves.values()) {
-          try { const r = fn(m.id); if (r && typeof r === 'object' && typeof r.key === 'string') moves.push(r); } catch (e) { failed++; }
+          try {
+            const r = fn(m.id);
+            if (r && typeof r === 'object' && typeof r.key === 'string') moves.push(r); else skipped++;
+          } catch (e) { failed++; }
         }
-        return JSON.stringify({ file: f, fn: name, failed, moves: globalThis.__bonk.serialize(moves, 6) });
+        return JSON.stringify({ file: f, fn: name, failed, skipped, warnings, moves: globalThis.__bonk.serialize(moves, 6) });
       }
     }
   }
-  return null;
+  return JSON.stringify({ file: null, warnings });
 }`
 
 export interface OpenOptions { executablePath?: string; log?: (m: string) => void }
@@ -414,15 +445,31 @@ export async function openGame(dir: string, opts: OpenOptions = {}): Promise<Gam
       },
       evaluate: expression => page.evaluate(expression),
       stubbed,
-      async buildGameMoves() {
-        const raw = await page.evaluate(
-          ([code, files]) => (0, eval)(code)(files) as Promise<string | null>,
-          // prima moves-*, dove stanno oggi registro e costruttore; poi gli altri bundle di dati
-          [BUILD_MOVES_RUNTIME, [...bundles.filter(f => f.startsWith('moves-')), ...bundles.filter(f => !f.startsWith('moves-'))]] as const,
-        )
-        if (!raw) return null
-        const parsed = JSON.parse(raw) as { file: string; fn: string; failed: number; moves: unknown }
-        return { file: parsed.file, fn: parsed.fn, failed: parsed.failed, moves: revive(parsed.moves) as unknown[] }
+      async buildGameMoves(buildOpts) {
+        const ms = buildOpts?.timeoutMs ?? 60_000
+        const files = buildMovesFiles(bundles, errors)
+        const stubbedBefore = stubbed.length
+        // Il load() ha già il suo timeout nella pagina; questo copre il resto (per esempio un costruttore che non risponde).
+        const total = ms * 2 + 30_000
+        let timer: NodeJS.Timeout | undefined
+        const raw = await Promise.race([
+          page.evaluate(([code, f, t]) => (0, eval)(code)(f, t) as Promise<string>, [BUILD_MOVES_RUNTIME, files, ms] as const),
+          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`costruzione delle mosse: nessuna risposta dal browser entro ${total} ms`)), total) }),
+        ]).finally(() => clearTimeout(timer))
+        const parsed = JSON.parse(raw) as { file: string | null; fn?: string; failed?: number; skipped?: number; warnings: string[]; moves?: unknown }
+        const out = [...parsed.warnings]
+        const essential = stubbed.slice(stubbedBefore).filter(f => (DATA_FILES as readonly string[]).includes(f))
+        if (essential.length) {
+          out.push(`ATTENZIONE: file di dati essenziali assenti dalla cache e serviti vuoti al registro: ${essential.join(', ')}; le mosse costruite possono essere incomplete`)
+        }
+        if (!parsed.file) return { built: null, warnings: out }
+        const counts: Record<string, number> = {}
+        const moves = revive(parsed.moves, counts) as unknown[]
+        const lost = Object.entries(counts).map(([k, n]) => `${n} ${LABEL[k] ?? k}`)
+        if (lost.length) out.push(`mosse costruite: valori persi nella serializzazione (diventati null): ${lost.join(', ')}`)
+        if (parsed.failed) out.push(`mosse costruite: ${parsed.failed} chiamate al costruttore in errore (mosse mancanti)`)
+        if (parsed.skipped) out.push(`mosse costruite: ${parsed.skipped} risultati senza key o non oggetto, scartati`)
+        return { built: { file: parsed.file, fn: parsed.fn!, failed: parsed.failed ?? 0, skipped: parsed.skipped ?? 0, moves }, warnings: out }
       },
     }
   } catch (e) {

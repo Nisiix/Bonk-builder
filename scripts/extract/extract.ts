@@ -2,6 +2,8 @@
  * npm run extract: scarica i bundle (una volta per versione), li carica nel browser, riconosce
  * i dati per forma, li normalizza nei tipi del motore, li valida e scrive:
  *   data/game-data.json, tests/golden/stats.json, tests/golden/fusion.json, docs/reference/armor.txt
+ * docs/reference/armor.txt riceve solo una descrizione in prosa della formula, mai codice del gioco: se la
+ * formula non si riconosce, i frammenti candidati restano nella cache (.cache/<versione>/armor-candidates.txt).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -14,7 +16,7 @@ import {
   isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
   isRosterEntry, isSeasonConfig,
 } from './detectors'
-import { FnHandle, openGame } from './serve-and-load'
+import { FnHandle, openGame, type BuiltMoves } from './serve-and-load'
 import { downloadAssets } from './download'
 import { generateGolden } from './golden'
 
@@ -83,6 +85,8 @@ const CATEGORY = {
 } as const
 type Cat = keyof typeof CATEGORY
 const MAX_SAMPLES = 8
+/** Primi esempi di un elenco, con il conteggio di quelli non mostrati. */
+const sample = (xs: string[]) => xs.slice(0, MAX_SAMPLES).join(', ') + (xs.length > MAX_SAMPLES ? `, …e altri ${xs.length - MAX_SAMPLES}` : '')
 
 function collect(modules: Record<string, Record<string, unknown>>, w: Warnings): Candidates {
   const c: Candidates = {
@@ -90,6 +94,7 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
     typeChart: null, dict: Object.create(null) as Record<string, string>, functions: [], roster: new Map(), maxDex: null,
   }
   const origin = new Map<string, string>() // "categoria:chiave" → file
+  const fusionMoves = new Set<string>() // mosse con arch "fusion": devono avere una FusionDef con la stessa chiave
   const dupCount = new Map<Cat, number>()
   const nearMiss: string[] = []
 
@@ -111,6 +116,7 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
       if (isMoveDef(v)) {
         // le fusioni compaiono anche come "mosse" (arch fusion, id 50000+): restano solo come FusionDef
         if ((v as Obj).arch !== 'fusion') putFirst('moves', (v as Obj).key as string, v as Obj)
+        else fusionMoves.add((v as Obj).key as string)
         return false
       }
       if (isRelicDef(v)) { putFirst('relics', (v as Obj).key as string, v as Obj); return false }
@@ -136,6 +142,8 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
   for (const [cat, n] of dupCount) {
     if (n > MAX_SAMPLES) w.add(`${CATEGORY[cat]}: altre ${n - MAX_SAMPLES} chiavi duplicate con contenuto diverso (tengo la prima)`)
   }
+  const orphans = [...fusionMoves].filter(k => !c.fusions.has(k))
+  if (orphans.length) w.add(`mosse: ${orphans.length} mosse con arch "fusion" senza una fusione con la stessa chiave (scartate): ${sample(orphans)}`)
   if (nearMiss.length) {
     const more = nearMiss.length > MAX_SAMPLES ? `, …e altri ${nearMiss.length - MAX_SAMPLES}` : ''
     w.add(`${nearMiss.length} oggetti con key e rarity/arch/kind non riconosciuti da nessun detector (scartati): ${nearMiss.slice(0, MAX_SAMPLES).join(', ')}${more}`)
@@ -342,6 +350,7 @@ function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: War
   const byId = new Map(species.map(s => [s.id as number, s]))
   const out: Mon[] = []
   let skipped = 0
+  const noPassive: string[] = [], noMoves: string[] = [], kitMissing: string[] = []
   for (const s of species) {
     const id = s.id as number
     if (c.maxDex !== null && id > c.maxDex) { skipped++; continue }
@@ -351,7 +360,10 @@ function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: War
     const line: Obj[] = []
     for (let x: Obj | undefined = s; x && !line.includes(x); x = byId.get(x.evoFrom as number)) line.push(x)
     const roster = line.map(x => c.roster.get(x.id as number)).find(Boolean)
-    const learn = new Set<string>(((roster?.kit as string[] | undefined) ?? []).filter(k => gameMoves.has(k)))
+    const kit = (roster?.kit as string[] | undefined) ?? []
+    // una voce per mossa e roster (le evoluzioni condividono il roster del primo antenato)
+    for (const k of kit) { const tag = `${k} (roster ${String(roster?.id)})`; if (!gameMoves.has(k) && !kitMissing.includes(tag)) kitMissing.push(tag) }
+    const learn = new Set<string>(kit.filter(k => gameMoves.has(k)))
     for (const x of line) {
       for (const entry of d.learnsets?.get(x.id as number) ?? []) {
         const k = d.dexMoves?.get(entry[0] as number)?.key
@@ -360,11 +372,14 @@ function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: War
     }
     const firstAbility = Array.isArray(s.abilities) ? d.abilities?.get(s.abilities[0] as number)?.key : undefined
     const passive = [roster?.passive, firstAbility].find(x => typeof x === 'string' && x.length) as string | undefined
-    if (!passive) w.add('mons: nessuna passiva (né dal roster né da abilities.json)')
-    if (!learn.size) w.add('mons: nessuna mossa del gioco apprendibile')
+    if (!passive) noPassive.push(key)
+    if (!learn.size) noMoves.push(key)
     c.mons.set(key, s)
     out.push({ key, name: str(s.name, key), types: monTypes(s)! as Mon['types'], base: findBaseStats(s)!, ...(passive ? { passive } : {}), learnable: [...learn] })
   }
+  if (kitMissing.length) w.add(`mons: ${kitMissing.length} mosse del kit del roster non trovate tra le mosse del gioco (scartate): ${sample(kitMissing)}`)
+  if (noPassive.length) w.add(`mons: ${noPassive.length} senza passiva (né dal roster né da abilities.json): ${sample(noPassive)}`)
+  if (noMoves.length) w.add(`mons: ${noMoves.length} senza mosse del gioco apprendibili: ${sample(noMoves)}`)
   return { mons: out, skipped }
 }
 
@@ -513,6 +528,29 @@ export function describeArmor(f: ArmorFormula, source: string, version: string):
   return lines
 }
 
+/**
+ * Cosa scrivere per l'armatura: `doc` è la descrizione in prosa per docs/reference/armor.txt (solo se la
+ * formula è stata riconosciuta); `candidates` sono i frammenti di codice di main-*.js da tenere nella cache,
+ * mai nel repository, quando la formula non si riconosce.
+ */
+export function planArmorOutput(dir: string, version: string): { doc: string | null; candidates: string | null; source: string | null } {
+  // La formula sta nel bundle stats-*; se non si trova lì, si cerca negli altri e poi si ripiega sui frammenti di main-*.js.
+  const assetFiles = readdirSync(join(dir, 'assets')).filter(f => f.endsWith('.js')).sort((a, b) => Number(!a.startsWith('stats-')) - Number(!b.startsWith('stats-')))
+  for (const f of assetFiles) {
+    const found = findArmorFormula(readFileSync(join(dir, 'assets', f), 'utf8'))
+    if (found) return { doc: describeArmor(found, f, version).join('\n') + '\n', candidates: null, source: f }
+  }
+  const mainBundle = assetFiles.find(f => /^main-.*\.js$/.test(f))
+  const snippets = mainBundle ? findArmorSnippets(readFileSync(join(dir, 'assets', mainBundle), 'utf8')) : []
+  const candidates = [
+    `# Riduzione danni dell'armatura: frammenti candidati da ${mainBundle ?? '(main-*.js non trovato)'} (${version}), letti solo come testo.`,
+    '# Codice del gioco: resta nella cache locale, non va copiato nel repository. Da verificare a mano.',
+    '',
+    ...(snippets.length ? snippets.flatMap((x, i) => [`## candidato ${i + 1}`, x, '']) : ['(nessun candidato trovato)']),
+  ].join('\n') + '\n'
+  return { doc: null, candidates, source: mainBundle ?? null }
+}
+
 export function formatSummary(data: GameData, warnings: string[]): string {
   const lines = [
     `Versione ${data.version} (${data.extractedAt})`,
@@ -564,13 +602,25 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
     for (const [f, e] of Object.entries(session.errors)) console.warn(`Import fallito per ${f}: ${e.split('\n')[0]}`)
     for (const w of session.warnings) console.warn(`Attenzione: ${w}`)
     // Le mosse vere non sono dati esportati: il gioco le costruisce dai JSON di /data/ con una sua funzione.
-    const built = typeof session.buildGameMoves === 'function' ? await session.buildGameMoves() : null
-    if (built) console.log(`Mosse costruite dal gioco: ${built.moves.length} (funzione ${built.fn} di ${built.file}${built.failed ? `, ${built.failed} mosse in errore` : ''})`)
-    else console.warn('Attenzione: registro o costruttore delle mosse non trovato: niente mosse vere (solo quelle esportate dai bundle)')
+    // Un errore qui non deve impedire la diagnosi delle soglie: si avvisa e si prosegue senza.
+    const runWarnings: string[] = []
+    let built: BuiltMoves | null = null
+    if (typeof session.buildGameMoves === 'function') {
+      try {
+        const r = await session.buildGameMoves()
+        built = r.built
+        runWarnings.push(...r.warnings)
+      } catch (e) {
+        runWarnings.push(`costruzione delle mosse fallita, proseguo senza: ${(e as Error).message.split('\n')[0]}`)
+      }
+    }
+    if (built) console.log(`Mosse costruite dal gioco: ${built.moves.length} (funzione ${built.fn} di ${built.file})`)
+    else runWarnings.push('registro o costruttore delle mosse non trovato: niente mosse vere (solo quelle esportate dai bundle)')
     if (session.stubbed?.length) console.log(`  file di /data/ non scaricati e serviti vuoti al registro: ${session.stubbed.join(', ')}`)
+    for (const w of runWarnings) console.warn(`Attenzione: ${w}`)
     const modules = built ? { ...session.modules, [`${built.file}#mosse-costruite`]: { moves: built.moves } } : session.modules
     const ex = extractGameData(modules, { version, extractedAt: new Date().toISOString() }, readDataFiles(dir))
-    console.log(formatSummary(ex.data, ex.warnings))
+    console.log(formatSummary(ex.data, [...runWarnings, ...ex.warnings]))
     if (ex.notes?.maxDex) console.log(`  specie fino alla n. ${ex.notes.maxDex} (maxDex della stagione); ${ex.notes.speciesOutsideDex} specie di pokemon.json oltre il limite non incluse`)
     try {
       (deps.thresholds ?? checkThresholds)(ex.data)
@@ -583,29 +633,19 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
     // Si valida con lo schema ma si scrive l'oggetto originale: l'output di zod scarta le chiavi "__proto__" del dizionario.
     gameDataSchema.parse(ex.data)
     const golden = await generateGolden((fn, args) => session.call(fn, args), ex)
-
-    // La formula sta nel bundle stats-*; se non si trova lì, si cerca negli altri e poi si ripiega sui frammenti di main-*.js.
-    const assetFiles = readdirSync(join(dir, 'assets')).filter(f => f.endsWith('.js')).sort((a, b) => Number(!a.startsWith('stats-')) - Number(!b.startsWith('stats-')))
-    let armor: { f: ArmorFormula; file: string } | null = null
-    for (const f of assetFiles) {
-      const found = findArmorFormula(readFileSync(join(dir, 'assets', f), 'utf8'))
-      if (found) { armor = { f: found, file: f }; break }
-    }
-    const mainBundle = assetFiles.find(f => /^main-.*\.js$/.test(f))
-    const snippets = armor || !mainBundle ? [] : findArmorSnippets(readFileSync(join(dir, 'assets', mainBundle), 'utf8'))
-    const armorTxt = (armor ? describeArmor(armor.f, armor.file, version) : [
-      `# Riduzione danni dell'armatura: frammenti candidati da ${mainBundle ?? '(main-*.js non trovato)'} (${version}), letti solo come testo.`,
-      '# Il primo è il più probabile. Da verificare a mano nel Task 5.',
-      '',
-      ...(snippets.length ? snippets.flatMap((s, i) => [`## candidato ${i + 1}`, s, '']) : ['(nessun candidato trovato)']),
-    ]).join('\n')
+    const armor = planArmorOutput(dir, version)
 
     writeJson(join(root, 'data/game-data.json'), ex.data)
     writeJson(join(root, 'tests/golden/stats.json'), golden.stats)
     writeJson(join(root, 'tests/golden/fusion.json'), golden.fusion)
-    mkdirSync(join(root, 'docs/reference'), { recursive: true })
-    writeFileSync(join(root, 'docs/reference/armor.txt'), armorTxt + '\n')
-    console.log(`Scritti data/game-data.json, tests/golden/stats.json (${golden.stats.length} casi), tests/golden/fusion.json (${golden.fusion.length} casi), docs/reference/armor.txt (${armor ? `formula da ${armor.file}` : `${snippets.length} candidati`})`)
+    if (armor.doc) {
+      mkdirSync(join(root, 'docs/reference'), { recursive: true })
+      writeFileSync(join(root, 'docs/reference/armor.txt'), armor.doc)
+    } else {
+      writeFileSync(join(dir, 'armor-candidates.txt'), armor.candidates!)
+      console.warn(`Attenzione: formula dell'armatura non riconosciuta; frammenti candidati in ${join(dir, 'armor-candidates.txt')} (docs/reference/armor.txt non modificato)`)
+    }
+    console.log(`Scritti data/game-data.json, tests/golden/stats.json (${golden.stats.length} casi), tests/golden/fusion.json (${golden.fusion.length} casi)${armor.doc ? `, docs/reference/armor.txt (formula da ${armor.source})` : ''}`)
   } finally {
     await session.close()
   }

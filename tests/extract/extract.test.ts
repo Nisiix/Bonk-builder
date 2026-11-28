@@ -1,5 +1,8 @@
 import { describe, test, expect } from 'vitest'
-import { walk, extractGameData, checkThresholds, THRESHOLDS, findArmorSnippets, findArmorFormula, describeArmor } from '../../scripts/extract/extract'
+import { walk, extractGameData, checkThresholds, THRESHOLDS, findArmorSnippets, findArmorFormula, describeArmor, planArmorOutput } from '../../scripts/extract/extract'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { FnHandle } from '../../scripts/extract/serve-and-load'
 import { gameDataSchema } from '../../src/engine/schema'
 import { fixtureData } from '../fixtures/game-data.fixture'
@@ -278,20 +281,52 @@ describe('extractGameData con i file di /data/ (forme sintetiche)', () => {
   test('un file di dati sconosciuto è segnalato', () => {
     expect(ex.warnings.some(w => w.includes('strano.json'))).toBe(true)
   })
+  test('mosse del kit del roster assenti tra le mosse del gioco: avviso con conteggio ed esempi', () => {
+    expect(ex.warnings.find(w => /kit del roster/.test(w))).toMatch(/^mons: 1 mosse del kit del roster non trovate tra le mosse del gioco \(scartate\): non-del-gioco \(roster 1\)$/)
+  })
+  test('Pokémon senza mosse apprendibili: un avviso con il conteggio e le chiavi', () => {
+    const w = ex.warnings.find(x => /senza mosse del gioco apprendibili/.test(x))!
+    expect(w).toMatch(/^mons: 17 senza mosse del gioco apprendibili: sp-3, sp-4/)
+    expect(w).toMatch(/e altri 9$/)
+  })
+  test('Pokémon senza passiva: l\'avviso nomina la chiave', () => {
+    const sp = species.map(x => (x.id === 4 ? { ...x, abilities: [] } : x))
+    const ex2 = extractGameData(modules, { version: 'v-test', extractedAt: '2026-11-28T00:00:00.000Z' }, { ...files, 'pokemon.json': sp })
+    expect(ex2.warnings).toContain('mons: 1 senza passiva (né dal roster né da abilities.json): sp-4')
+  })
 })
 
 describe('formula dell\'armatura', () => {
-  const code = 'var r=(e,t)=>1;function a(e){let i=1,o=e=>e/i*6;return{maxHp:1,armor:6*o(e.def)+3*o(e.spd),evasion:.02}}var l=.99999,u=e=>e===e?e>=1e12?l:Math.min(l,e/(e+45)):0;export{u as i}'
+  // INVENTATO: stessa forma cercata dal detector, costanti e nomi di fantasia (non è codice del gioco)
+  const code = 'const CAP=.9;function armorPart(s){const n=x=>x/s.total*6;return{hp:1,armor:2*n(s.def)+1*n(s.spd)}}const reduce=x=>Math.min(CAP,x/(x+50));export{reduce}'
   test('trova costante, tetto e pesi di Def e Dif. Sp.', () => {
-    expect(findArmorFormula(code)).toEqual({ k: 45, cap: 0.99999, perDef: 6, perSpd: 3 })
+    expect(findArmorFormula(code)).toEqual({ k: 50, cap: 0.9, perDef: 2, perSpd: 1 })
     expect(findArmorFormula('const x=1')).toBeNull()
+  })
+  test('tetto scritto come numero', () => {
+    expect(findArmorFormula('const f=v=>Math.min(.75,v/(v+20))')).toEqual({ k: 20, cap: 0.75, perDef: null, perSpd: null })
   })
   test('descrizione testuale, senza codice', () => {
     const txt = describeArmor(findArmorFormula(code)!, 'stats-1.js', 'v-test').join('\n')
-    expect(txt).toContain('armatura / (armatura + 45)')
-    expect(txt).toContain('0,99999')
-    expect(txt).toContain('45 armatura → -50%')
+    expect(txt).toContain('armatura / (armatura + 50)')
+    expect(txt).toContain('al massimo 0,9')
+    expect(txt).toContain('45 armatura → -47%')
     expect(txt).not.toContain('Math.min')
+  })
+  test('docs/reference/armor.txt riceve solo la descrizione; i frammenti di codice vanno nella cache', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bonk-armor-'))
+    try {
+      mkdirSync(join(dir, 'assets'))
+      writeFileSync(join(dir, 'assets', 'main-1.js'), 'function dr(e,t){const n=Math.max(0,t.armor||0);return e*(100/(100+n*4))}')
+      const onlySnippets = planArmorOutput(dir, 'v-test')
+      expect(onlySnippets.doc).toBeNull()
+      expect(onlySnippets.candidates).toContain('100/(100+n*4)')
+      writeFileSync(join(dir, 'assets', 'stats-1.js'), code)
+      const withFormula = planArmorOutput(dir, 'v-test')
+      expect(withFormula.candidates).toBeNull()
+      expect(withFormula.doc).toContain('armatura / (armatura + 50)')
+      expect(withFormula.doc).not.toMatch(/Math\.|=>|function/)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })
 
@@ -306,5 +341,11 @@ describe('mosse costruite dal gioco', () => {
   })
   test('le fusioni registrate anche come mosse (arch fusion) non diventano MoveDef', () => {
     expect(ex.data.moves.some(m => m.key === 'fu-1')).toBe(false)
+  })
+  test('una mossa arch fusion senza FusionDef con la stessa chiave viene segnalata', () => {
+    expect(ex.warnings).toContain('mosse: 1 mosse con arch "fusion" senza una fusione con la stessa chiave (scartate): fu-1')
+    const fusion = { key: 'fu-1', kind: 'signature', moves: ['m-a', 'm-b'], type: 'grass', cls: 'special', cd: 3, power: 1, hits: 2 }
+    const ok = extractGameData({ 'registry-1.js': { f: [fusion] }, 'moves-1.js': { n: new Map([[50000, pseudo]]) } }, { version: 'v-test', extractedAt: 'x' })
+    expect(ok.warnings.some(w => w.includes('arch "fusion"'))).toBe(false)
   })
 })

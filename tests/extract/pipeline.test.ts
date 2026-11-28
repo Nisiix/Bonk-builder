@@ -1,4 +1,4 @@
-import { describe, test, expect, afterAll } from 'vitest'
+import { describe, test, expect, afterAll, vi } from 'vitest'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { openGame, CHROMIUM_PATH, type GameSession } from '../../scripts/extract/serve-and-load'
@@ -60,5 +60,22 @@ describe.skipIf(!hasChromium)('pipeline di estrazione sulle fixture', () => {
         .rejects.toThrow(/Soglie non raggiunte.*1 bundle non importati \(moves-D1\.js\).*non dai detector/)
       expect(readdirSync(root)).toEqual([])
     } finally { rmSync(root, { recursive: true, force: true }) }
+  }, 90_000)
+
+  test('main: le mosse costruite riportano errori e scarti tra gli avvisi, e la diagnosi delle soglie arriva comunque', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'bonk-main-'))
+    const out: string[] = []
+    const warn = vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => { out.push(a.join(' ')) })
+    const log = vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => { out.push(a.join(' ')) })
+    try {
+      await expect(main(root, { download: async () => ({ version: 'v0.10.41', dir: resolve(__dirname, 'fixtures/moves-builder') }) }))
+        .rejects.toThrow(/Soglie non raggiunte.*1 bundle non importati \(registry-B4\.js\)/)
+      const text = out.join('\n')
+      expect(text).toMatch(/Mosse costruite dal gioco: 7/)
+      expect(text).toMatch(/Avvisi[\s\S]*1 chiamat[ae] al costruttore in errore/)
+      expect(text).toMatch(/2 risultati senza key/)
+      expect(text).toMatch(/essenzial.*pokemon\.json/)
+      expect(readdirSync(root)).toEqual([])
+    } finally { warn.mockRestore(); log.mockRestore(); rmSync(root, { recursive: true, force: true }) }
   }, 90_000)
 })
