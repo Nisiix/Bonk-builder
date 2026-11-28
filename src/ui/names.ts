@@ -18,7 +18,14 @@ export function makeNames(data: GameData) {
     const m = new Map(list.map(x => [x.key, x]))
     return (key: string) => { const x = m.get(key); return x ? tr(x.name) : key }
   }
-  const mon = by(data.mons)
+  // I nomi dei Pokémon sono nomi propri (uguali in italiano e spagnolo): mai il marcatore ·ES.
+  const monByKey = new Map(data.mons.map(m => [m.key, m]))
+  const mon = (key: string) => {
+    const m = monByKey.get(key)
+    if (!m) return key
+    const t = translate(m.name, dict)
+    return t.missing ? m.name : t.text
+  }
   const move = by(data.moves)
   const item = by(data.items)
   const relic = by(data.relics)

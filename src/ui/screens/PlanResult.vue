@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { OBJECTIVE_LABEL } from '../../engine/optimizer'
+import { OBJECTIVE_LABEL, fmtPct } from '../../engine/optimizer'
 import type { ScoreBreakdown } from '../../engine/objectives'
 import type { Build } from '../../engine/types'
 import type { Store } from '../../store'
 import { formatIt } from '../format'
 import type { Names } from '../names'
 import Contribution from '../components/Contribution.vue'
+import type { ContributionTone } from '../components/Contribution.vue'
 import Panel from '../components/Panel.vue'
 import PillButton from '../components/PillButton.vue'
 import ScoreBars from '../components/ScoreBars.vue'
@@ -15,13 +16,41 @@ const props = defineProps<{ store: Store; names: Names }>()
 
 const TOP = 3
 const s = props.store.state
-const result = computed(() => s.lastResult)
-const objective = computed(() => s.planObjective ?? s.objective)
+// Un piano si mostra solo con l'obiettivo con cui è stato calcolato.
+const plan = computed(() => (s.lastResult && s.planObjective ? { result: s.lastResult, objective: s.planObjective } : null))
+const result = computed(() => plan.value?.result ?? null)
+const objective = computed(() => plan.value?.objective ?? s.objective)
 
 /** Le etichette delle vitamine del motore usano la chiave della statistica: qui il nome italiano. */
 const contribLabel = (c: ScoreBreakdown['contributions'][number]) =>
   c.source.startsWith('vitamin:') ? `Vitamina: ${props.names.vitamin(c.source)}` : c.label
-const contributions = computed(() => (result.value?.score.contributions ?? []).map(c => ({ ...c, label: contribLabel(c) })))
+
+/** Tono dal testo mostrato (arrotondato): "+0%"/"+0,0%" è neutro. */
+const toneOf = (pct: string): ContributionTone =>
+  /^[+−]0(,0)?%$/.test(pct) ? 'zero' : pct.startsWith('−') ? 'neg' : 'pos'
+
+/**
+ * Contributi in parole semplici, come i passi del piano: e^Δ − 1 in percentuale del punteggio
+ * dell'obiettivo. Se l'effetto non è modellato e il Δ è nullo → "non valutato: …", mai "+0%".
+ */
+const contributions = computed(() => {
+  const r = result.value
+  if (!r) return []
+  const reasons = new Map<string, string[]>()
+  for (const u of r.score.unmodeled) {
+    const list = reasons.get(u.source) ?? []
+    if (!list.includes(u.reason)) list.push(u.reason)
+    reasons.set(u.source, list)
+  }
+  const label = OBJECTIVE_LABEL[objective.value]
+  return r.score.contributions.map(c => {
+    const why = reasons.get(c.source)
+    if (why && Math.abs(c.delta) < 1e-9) return { ...c, label: contribLabel(c), text: `non valutato: ${why.join('; ')}`, tone: 'na' as const }
+    const pct = fmtPct(c.delta)
+    const text = `${pct} punteggio ${label}${why ? ' · parte non valutata' : ''}`
+    return { ...c, label: contribLabel(c), text, tone: toneOf(pct) }
+  })
+})
 const top = computed(() => contributions.value.slice(0, TOP))
 const rest = computed(() => contributions.value.slice(TOP))
 
@@ -34,6 +63,14 @@ const unmodeled = computed(() => {
   }
   return out
 })
+
+const altNote = (score: ScoreBreakdown) => {
+  const parts = [`${fmtPct(score.total - (result.value?.score.total ?? score.total))} rispetto al piano`]
+  const n = new Set(score.unmodeled.map(u => `${u.source}\u0000${u.reason}`)).size
+  if (n) parts.push(`${n} ${n === 1 ? 'effetto non valutato' : 'effetti non valutati'}`)
+  if (score.estimated) parts.push('stima')
+  return parts.join(' · ')
+}
 
 const summary = (b: Build) => {
   const parts = [b.moves.map(props.names.move).join(', ')]
@@ -54,7 +91,10 @@ const summary = (b: Build) => {
     <template v-else>
       <Panel :title="`${names.mon(result.build.monKey)} · ${OBJECTIVE_LABEL[objective]}`">
         <ScoreBars :axes="result.score.axes" :objective="objective" />
-        <p class="score-total">Punteggio totale: <strong>{{ formatIt(result.score.total, 2) }}</strong></p>
+        <p class="score-total">
+          Indice complessivo <strong>{{ formatIt(result.score.total, 2) }}</strong>
+          <span class="hint">(scala logaritmica: +0,1 ≈ +10%; serve solo a confrontare build con lo stesso obiettivo)</span>
+        </p>
         <p v-if="result.score.estimated" class="note">
           Resistenza stimata: la formula dell'armatura e delle fusioni non è ancora verificata con il gioco.
         </p>
@@ -71,13 +111,12 @@ const summary = (b: Build) => {
 
       <Panel title="Contributi principali">
         <div class="top-contributions">
-          <Contribution v-for="c in top" :key="c.source" :label="c.label" :delta="c.delta" />
+          <Contribution v-for="c in top" :key="c.source" :label="c.label" :delta="c.delta" :text="c.text" :tone="c.tone" />
         </div>
-        <p class="hint">Variazione del punteggio togliendo l'elemento dalla build.</p>
         <details v-if="rest.length" class="more">
           <summary>Tutti i contributi ({{ contributions.length }})</summary>
           <div class="contrib-list">
-            <Contribution v-for="c in rest" :key="c.source" :label="c.label" :delta="c.delta" />
+            <Contribution v-for="c in rest" :key="c.source" :label="c.label" :delta="c.delta" :text="c.text" :tone="c.tone" />
           </div>
         </details>
       </Panel>
@@ -95,7 +134,7 @@ const summary = (b: Build) => {
         <ul class="alt-list">
           <li v-for="(a, i) in result.alternatives" :key="i">
             <span>{{ summary(a.build) }}</span>
-            <span class="alt-list__score">Punteggio {{ formatIt(a.score.total, 2) }}</span>
+            <span class="alt-list__score">{{ altNote(a.score) }}</span>
           </li>
         </ul>
       </details>

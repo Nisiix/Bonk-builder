@@ -145,3 +145,7 @@ details > summary { min-height: 44px; display: flex; align-items: center; cursor
   .mode-pills { grid-template-columns: repeat(3, 1fr); }
   .app-footer { font-size: .8rem; }
 }
+
+/* Contributi in parole semplici: etichetta e percentuale vanno a capo su schermi stretti */
+.top-contributions .contribution, .contrib-list .contribution { flex-wrap: wrap; row-gap: 0; }
+.contribution__delta { text-align: right; margin-left: auto; }

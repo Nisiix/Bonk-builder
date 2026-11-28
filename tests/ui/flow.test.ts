@@ -92,6 +92,7 @@ describe('flusso principale', () => {
     const { wrapper: w, store } = setup()
     const r = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
     store.state.monKey = 'bulbasaur'
+    store.state.planObjective = 'damage'
     store.state.lastResult = {
       ...r,
       steps: [
@@ -119,6 +120,8 @@ describe('flusso principale', () => {
     expect(w.findAll('.mon-row')).toHaveLength(fixtureData.mons.length)
     await w.find('.pick-mon input').setValue('squir')
     expect(w.findAll('.mon-row').map(r => r.text())).toEqual([expect.stringContaining('Squirtle')])
+    // i nomi dei Pokémon sono nomi propri: mai il marcatore ·ES
+    expect(w.find('.mon-list').text()).not.toContain('·ES')
     await w.find('.pick-mon input').setValue('')
     await byText(w, '.type-filter button', 'Lotta').trigger('click')
     const rows = w.findAll('.mon-row')
@@ -144,6 +147,22 @@ describe('flusso principale', () => {
     await flushPromises()
     expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: 55, fourthSlot: true }])
     expect(w.findAll('.plan-step').filter(s => s.text().includes('Mossa:'))).toHaveLength(4)
+  })
+
+  it('il livello è limitato a 1–100 e vuoto vale 40', async () => {
+    const seen: number[] = []
+    const runner: Runner = async req => { seen.push(req.level); return optimize(fixtureData, req) }
+    const { wrapper: w, store } = setup({ runner })
+    for (const v of ['', '250', '0', '12.6']) {
+      store.go('pickMon')
+      await flushPromises()
+      await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
+      await w.find('input[type="number"]').setValue(v)
+      await byText(w, 'button', 'Calcola').trigger('click')
+      await flushPromises()
+    }
+    expect(seen).toEqual([40, 100, 1, 13])
+    expect(store.state.level).toBe(13)
   })
 
   it('durante il calcolo il bottone mostra "Calcolo…" ed è disabilitato', async () => {
@@ -181,6 +200,7 @@ describe('risultato', () => {
     const s = setup()
     s.store.state.monKey = 'bulbasaur'
     s.store.state.lastResult = result
+    s.store.state.planObjective = 'damage'
     s.store.go('plan')
     await flushPromises()
     return s
@@ -216,6 +236,74 @@ describe('risultato', () => {
     expect(store.state.currentBuild).toEqual(base.build)
     expect(store.state.currentBuild).not.toBe(base.build)
     expect(store.state.screen).toBe('advisor')
+  })
+
+  it('i contributi sono in parole semplici: percentuale del punteggio dell\'obiettivo', async () => {
+    const { wrapper: w } = await showPlan(withScore({
+      contributions: [
+        { source: 'scope-lens', label: 'Strumento: Lente Mirino', delta: Math.log(1.18) },
+        { source: 'muscle-band', label: 'Strumento: Cinta Fuerte', delta: Math.log(1.05) },
+        { source: 'oran-berry', label: 'Strumento: Bacca Arancia', delta: Math.log(0.85) },
+      ],
+      unmodeled: [],
+    }))
+    const rows = w.findAll('.top-contributions .contribution')
+    expect(rows[0].text()).toContain('+18% punteggio Danno massimo')
+    expect(rows[0].classes()).toContain('contribution--pos')
+    expect(rows[1].text()).toContain('+5,0% punteggio Danno massimo')
+    expect(rows[2].text()).toContain('−15% punteggio Danno massimo')
+    expect(rows[2].classes()).toContain('contribution--neg')
+    expect(w.text()).not.toContain('Variazione del punteggio togliendo')
+  })
+
+  it('un contributo nullo ma non modellato è "non valutato", mai +0', async () => {
+    const { wrapper: w } = await showPlan(withScore({
+      contributions: [
+        { source: 'rage-candy-bar', label: 'Strumento: Caramelo Furia', delta: 0 },
+        { source: 'ancient-amber', label: 'Reliquia: Ámbar Antiguo', delta: Math.log(1.02) },
+      ],
+      unmodeled: [
+        { source: 'rage-candy-bar', reason: 'effetto condizionale' },
+        { source: 'ancient-amber', reason: 'passiva non modellata' },
+      ],
+    }))
+    const rows = w.findAll('.top-contributions .contribution')
+    expect(rows[0].text()).toContain('non valutato: effetto condizionale')
+    expect(rows[0].text()).not.toMatch(/\+0/)
+    expect(rows[0].classes()).toContain('contribution--na')
+    expect(rows[1].text()).toContain('+2,0% punteggio Danno massimo · parte non valutata')
+  })
+
+  it('il totale è presentato come indice in scala logaritmica', async () => {
+    const t = (await showPlan(base)).wrapper.find('.score-total').text()
+    expect(t).toContain('scala logaritmica')
+  })
+
+  it('le alternative mostrano lo scarto dal piano, gli effetti non valutati e la stima', async () => {
+    const alt = base.alternatives[0]
+    const { wrapper: w } = await showPlan({
+      ...base,
+      alternatives: [{
+        build: alt.build,
+        score: { ...alt.score, total: base.score.total - Math.log(1.25), estimated: true, unmodeled: [{ source: 'a', reason: 'x' }, { source: 'b', reason: 'y' }] },
+      }],
+    })
+    const t = w.find('details.alternatives').text()
+    expect(t).toContain('−20% rispetto al piano')
+    expect(t).toContain('2 effetti non valutati')
+    expect(t).toContain('stima')
+  })
+
+  it('un piano senza il suo obiettivo non viene etichettato con l\'obiettivo attuale', async () => {
+    const s = setup()
+    s.store.state.monKey = 'bulbasaur'
+    s.store.state.objective = 'survival'
+    s.store.state.lastResult = base
+    s.store.go('plan')
+    await flushPromises()
+    expect(s.wrapper.text()).not.toContain('Sopravvivenza')
+    expect(s.wrapper.findAll('.plan-step')).toHaveLength(0)
+    expect(s.wrapper.text()).toContain('Nessun piano')
   })
 
   it('le etichette delle vitamine nei contributi non mostrano la chiave della statistica', async () => {
@@ -377,6 +465,7 @@ describe('salvataggio', () => {
     expect(again.state.monKey).toBe('bulbasaur')
     expect(again.state.objective).toBe('damage')
     expect(again.state.lastResult?.steps.length).toBeGreaterThanOrEqual(3)
+    expect(again.state.planObjective).toBe('damage')
   })
 
   it('un salvataggio corrotto o di un\'altra versione dei dati non rompe nulla', () => {
@@ -392,6 +481,10 @@ describe('salvataggio', () => {
     expect(s2.monKey).toBe('bulbasaur')
     expect(s2.lastResult).toBeNull()
     expect(s2.currentBuild).toEqual(r.build)
+    storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'fixture', monKey: 'bulbasaur', lastResult: r }))
+    expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.lastResult).toBeNull()
+    storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'fixture', monKey: 'bulbasaur', lastResult: r, planObjective: 'damage' }))
+    expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.lastResult).toEqual(r)
   })
 
   it('se lo storage lancia eccezioni l\'app funziona lo stesso', async () => {

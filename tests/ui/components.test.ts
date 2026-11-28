@@ -112,6 +112,16 @@ describe('Contribution', () => {
     expect(w.classes()).toContain('contribution--neg')
     expect(w.text()).toContain('−3,3')
   })
+  it('il colore segue il valore arrotondato mostrato', () => {
+    const w = mount(Contribution, { props: { label: 'x', delta: 0.04 } })
+    expect(w.text()).toContain('0,0')
+    expect(w.classes()).toContain('contribution--zero')
+  })
+  it('testo e tono espliciti', () => {
+    const w = mount(Contribution, { props: { label: 'x', delta: 0, text: 'non valutato: boh', tone: 'na' } })
+    expect(w.text()).toContain('non valutato: boh')
+    expect(w.classes()).toContain('contribution--na')
+  })
   it('zero neutro', () => {
     const w = mount(Contribution, { props: { label: 'x', delta: 0 } })
     expect(w.classes()).toContain('contribution--zero')

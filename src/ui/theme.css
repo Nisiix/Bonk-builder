@@ -64,3 +64,4 @@ h1, h2, h3 { font-weight: 700; margin: 0 0 .5em; }
 .contribution--pos .contribution__delta { color: var(--green); }
 .contribution--neg .contribution__delta { color: var(--red); }
 .contribution--zero .contribution__delta { color: var(--ink); opacity: .8; }
+.contribution--na .contribution__delta { color: var(--yellow); }

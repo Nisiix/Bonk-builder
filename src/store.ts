@@ -9,6 +9,14 @@ import type { Build, GameData, Objective, StatKey } from './engine/types'
 
 export const STORAGE_KEY = 'bonk-builder:v1'
 export const DEFAULT_LEVEL = 40
+export const MIN_LEVEL = 1
+export const MAX_LEVEL = 100
+
+/** Livello valido: intero in [1, 100]; vuoto o non numerico → 40. */
+export function normalizeLevel(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return DEFAULT_LEVEL
+  return Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.round(v)))
+}
 
 export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'advisor' | 'about'
 
@@ -97,15 +105,16 @@ function load(storage: StorageLike | null, data: GameData): Partial<Persisted> {
   const out: Partial<Persisted> = {}
   if (monExists(r.monKey)) out.monKey = r.monKey
   if (OBJECTIVES.includes(r.objective as Objective)) out.objective = r.objective as Objective
-  if (typeof r.level === 'number' && Number.isFinite(r.level) && r.level >= 1) out.level = Math.round(r.level)
+  if (typeof r.level === 'number' && Number.isFinite(r.level)) out.level = normalizeLevel(r.level)
   if (typeof r.fourthSlot === 'boolean') out.fourthSlot = r.fourthSlot
   const build = buildSchema.safeParse(r.currentBuild)
   if (build.success && monExists(build.data.monKey)) out.currentBuild = build.data as Build
-  // Un piano calcolato con un'altra versione dei dati potrebbe essere superato: si scarta.
+  // Un piano calcolato con un'altra versione dei dati, o senza il suo obiettivo, si scarta.
   const result = resultSchema.safeParse(r.lastResult)
-  if (result.success && r.dataVersion === data.version && monExists(result.data.build.monKey)) {
+  const planObjective = OBJECTIVES.includes(r.planObjective as Objective) ? r.planObjective as Objective : null
+  if (result.success && planObjective && r.dataVersion === data.version && monExists(result.data.build.monKey)) {
     out.lastResult = result.data as OptimizeResult
-    if (OBJECTIVES.includes(r.planObjective as Objective)) out.planObjective = r.planObjective as Objective
+    out.planObjective = planObjective
   }
   return out
 }
@@ -163,7 +172,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     },
     async calculate() {
       if (state.computing || !state.monKey) return
-      const level = Number.isFinite(state.level) && state.level >= 1 ? Math.round(state.level) : DEFAULT_LEVEL
+      const level = normalizeLevel(state.level)
       state.level = level
       const req: OptimizeRequest = { monKey: state.monKey, objective: state.objective, level, fourthSlot: state.fourthSlot }
       state.computing = true
@@ -186,7 +195,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     },
     startEmptyBuild() {
       if (!state.monKey) return
-      state.currentBuild = { monKey: state.monKey, level: state.level, moves: [], unions: [], items: {}, relics: [], vitamins: {} }
+      state.currentBuild = { monKey: state.monKey, level: normalizeLevel(state.level), moves: [], unions: [], items: {}, relics: [], vitamins: {} }
     },
     removeMove(key: string) {
       editBuild(b => ({ ...b, moves: b.moves.filter(m => m !== key), unions: b.unions.filter(u => !u.includes(key)) }))
