@@ -1,0 +1,202 @@
+[
+  {
+    "a": "razor-leaf",
+    "b": "solar-beam",
+    "fusionKey": "fu-1"
+  },
+  {
+    "a": "wring-out",
+    "b": "heavy-slam",
+    "fusionKey": "fu-108"
+  },
+  {
+    "a": "smart-strike",
+    "b": "fishious-rend",
+    "fusionKey": "fu-118"
+  },
+  {
+    "a": "raging-bull",
+    "b": "headlong-rush",
+    "fusionKey": "fu-128"
+  },
+  {
+    "a": "water-spout",
+    "b": "meteor-beam",
+    "fusionKey": "fu-138"
+  },
+  {
+    "a": "dragon-pulse",
+    "b": "draco-meteor",
+    "fusionKey": "fu-147"
+  },
+  {
+    "a": "follow-me",
+    "b": "sucker-punch",
+    "fusionKey": "fu-161"
+  },
+  {
+    "a": "sing",
+    "b": "relic-song",
+    "fusionKey": "fu-174"
+  },
+  {
+    "a": "double-slap",
+    "b": "fling",
+    "fusionKey": "fu-190"
+  },
+  {
+    "a": "counter",
+    "b": "destiny-bond",
+    "fusionKey": "fu-202"
+  },
+  {
+    "a": "barb-barrage",
+    "b": "spit-up",
+    "fusionKey": "fu-211"
+  },
+  {
+    "a": "power-gem",
+    "b": "salt-cure",
+    "fusionKey": "fu-222"
+  },
+  {
+    "a": "mist-ball",
+    "b": "head-charge",
+    "fusionKey": "fu-234"
+  },
+  {
+    "a": "wake-up-slap",
+    "b": "steel-roller",
+    "fusionKey": "fu-241"
+  },
+  {
+    "a": "beak-blast",
+    "b": "burn-up",
+    "fusionKey": "fu-250"
+  },
+  {
+    "a": "sing",
+    "b": "hyper-voice",
+    "fusionKey": "fu-39"
+  },
+  {
+    "a": "pay-day",
+    "b": "play-rough",
+    "fusionKey": "fu-52"
+  },
+  {
+    "a": "rapid-spin",
+    "b": "hydro-pump",
+    "fusionKey": "fu-7"
+  },
+  {
+    "a": "pluck",
+    "b": "uproar",
+    "fusionKey": "fu-84"
+  },
+  {
+    "a": "liquidation",
+    "b": "crabhammer",
+    "fusionKey": "fu-98"
+  },
+  {
+    "a": "brutal-swing",
+    "b": "natures-madness",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "autotomize",
+    "b": "thunderbolt",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "bullet-punch",
+    "b": "thunder-cage",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "hidden-power",
+    "b": "thunder",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "blast-burn",
+    "b": "hex",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "force-palm",
+    "b": "freezing-glare",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "breakneck-blitz--special",
+    "b": "fairy-wind",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "phantom-force",
+    "b": "psychic-noise",
+    "fusionKey": "fu-r-nightmare"
+  },
+  {
+    "a": "freezy-frost",
+    "b": "oceanic-operetta",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "diamond-storm",
+    "b": "thunder-wave",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "bitter-blade",
+    "b": "fickle-beam",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "dragon-tail",
+    "b": "follow-me",
+    "fusionKey": "fu-r-charmbreath"
+  },
+  {
+    "a": "blood-moon",
+    "b": "confusion",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "bestow",
+    "b": "megahorn",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "chloroblast",
+    "b": "sparkly-swirl",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "fire-punch",
+    "b": "trick-room",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "bullet-seed",
+    "b": "grass-pledge",
+    "fusionKey": "fu-t-grass"
+  },
+  {
+    "a": "acid-spray",
+    "b": "lumina-crash",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "gunk-shot",
+    "b": "peck",
+    "fusionKey": "fu-missingno"
+  },
+  {
+    "a": "bullet-punch",
+    "b": "infestation",
+    "fusionKey": "fu-missingno"
+  }
+]
