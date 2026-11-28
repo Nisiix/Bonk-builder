@@ -1,6 +1,6 @@
 {
   "version": "v0.10.42",
-  "extractedAt": "2026-11-28T13:34:51.093Z",
+  "extractedAt": "2026-11-28T15:18:42.939Z",
   "mons": [
     {
       "key": "bulbasaur",
@@ -32,7 +32,8 @@
         "sweet-scent",
         "worry-seed",
         "power-whip"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "ivysaur",
@@ -64,7 +65,8 @@
         "sweet-scent",
         "worry-seed",
         "power-whip"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "venusaur",
@@ -98,7 +100,8 @@
         "sweet-scent",
         "worry-seed",
         "power-whip"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "charmander",
@@ -127,7 +130,8 @@
         "scary-face",
         "inferno",
         "flare-blitz"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "charmeleon",
@@ -156,7 +160,8 @@
         "scary-face",
         "inferno",
         "flare-blitz"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "charizard",
@@ -189,7 +194,8 @@
         "scary-face",
         "inferno",
         "flare-blitz"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "squirtle",
@@ -218,7 +224,8 @@
         "aqua-tail",
         "shell-smash",
         "wave-crash"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "wartortle",
@@ -247,7 +254,8 @@
         "aqua-tail",
         "shell-smash",
         "wave-crash"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "blastoise",
@@ -277,7 +285,8 @@
         "aqua-tail",
         "shell-smash",
         "wave-crash"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "caterpie",
@@ -300,7 +309,8 @@
         "gust",
         "bug-buzz",
         "tackle"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "metapod",
@@ -323,7 +333,8 @@
         "gust",
         "bug-buzz",
         "tackle"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "butterfree",
@@ -359,7 +370,8 @@
         "tailwind",
         "rage-powder",
         "quiver-dance"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "weedle",
@@ -384,7 +396,8 @@
         "poison-jab",
         "string-shot",
         "bug-bite"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "kakuna",
@@ -409,7 +422,8 @@
         "poison-jab",
         "string-shot",
         "bug-bite"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "beedrill",
@@ -442,7 +456,8 @@
         "agility",
         "endeavor",
         "fell-stinger"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "pidgey",
@@ -473,7 +488,8 @@
         "tailwind",
         "aerial-ace",
         "air-slash"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "pidgeotto",
@@ -504,7 +520,8 @@
         "tailwind",
         "aerial-ace",
         "air-slash"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "pidgeot",
@@ -535,7 +552,8 @@
         "tailwind",
         "aerial-ace",
         "air-slash"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "rattata",
@@ -565,7 +583,8 @@
         "crunch",
         "sucker-punch",
         "endeavor"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "raticate",
@@ -597,7 +616,8 @@
         "crunch",
         "sucker-punch",
         "endeavor"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "spearow",
@@ -625,7 +645,8 @@
         "wing-attack",
         "take-down",
         "agility"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "fearow",
@@ -654,7 +675,8 @@
         "wing-attack",
         "take-down",
         "agility"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "ekans",
@@ -686,7 +708,8 @@
         "gastro-acid",
         "belch",
         "coil"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "arbok",
@@ -722,7 +745,8 @@
         "gastro-acid",
         "belch",
         "coil"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "pikachu",
@@ -757,7 +781,8 @@
         "iron-tail",
         "discharge",
         "light-screen"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "raichu",
@@ -793,7 +818,8 @@
         "discharge",
         "play-nice",
         "nuzzle"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "sandshrew",
@@ -827,7 +853,8 @@
         "swords-dance",
         "sandstorm",
         "earthquake"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "sandslash",
@@ -862,7 +889,8 @@
         "sandstorm",
         "earthquake",
         "agility"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "nidoran-f",
@@ -891,7 +919,8 @@
         "bite",
         "crunch",
         "earth-power"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "nidorina",
@@ -920,7 +949,8 @@
         "bite",
         "crunch",
         "earth-power"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "nidoqueen",
@@ -951,7 +981,8 @@
         "crunch",
         "toxic-spikes",
         "earth-power"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "nidoran-m",
@@ -980,7 +1011,8 @@
         "double-kick",
         "toxic",
         "poison-jab"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "nidorino",
@@ -1009,7 +1041,8 @@
         "double-kick",
         "toxic",
         "poison-jab"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "nidoking",
@@ -1041,7 +1074,8 @@
         "toxic-spikes",
         "poison-jab",
         "sludge-wave"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "clefairy",
@@ -1076,7 +1110,8 @@
         "meteor-mash",
         "follow-me",
         "cosmic-power"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "clefable",
@@ -1111,7 +1146,8 @@
         "moonlight",
         "follow-me",
         "cosmic-power"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "vulpix",
@@ -1143,7 +1179,8 @@
         "safeguard",
         "inferno",
         "fire-blast"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "ninetales",
@@ -1175,7 +1212,8 @@
         "safeguard",
         "inferno",
         "fire-blast"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "jigglypuff",
@@ -1211,7 +1249,8 @@
         "mimic",
         "gyro-ball",
         "double-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "wigglytuff",
@@ -1248,7 +1287,8 @@
         "echoed-voice",
         "disarming-voice",
         "play-rough"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "zubat",
@@ -1276,7 +1316,8 @@
         "bite",
         "cross-poison",
         "air-slash"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "golbat",
@@ -1304,7 +1345,8 @@
         "bite",
         "cross-poison",
         "air-slash"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "oddish",
@@ -1337,7 +1379,8 @@
         "toxic",
         "moonblast",
         "moonlight"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "gloom",
@@ -1370,7 +1413,8 @@
         "toxic",
         "moonblast",
         "moonlight"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "vileplume",
@@ -1403,7 +1447,8 @@
         "sweet-scent",
         "moonlight",
         "moonblast"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "paras",
@@ -1430,7 +1475,8 @@
         "poison-powder",
         "venoshock",
         "x-scissor"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "parasect",
@@ -1457,7 +1503,8 @@
         "poison-powder",
         "venoshock",
         "x-scissor"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "venonat",
@@ -1492,7 +1539,8 @@
         "zen-headbutt",
         "poison-fang",
         "psychic"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "venomoth",
@@ -1529,7 +1577,8 @@
         "zen-headbutt",
         "poison-fang",
         "psychic"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "diglett",
@@ -1560,7 +1609,8 @@
         "dig",
         "earth-power",
         "earthquake"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "dugtrio",
@@ -1593,7 +1643,8 @@
         "dig",
         "earth-power",
         "earthquake"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "meowth",
@@ -1622,7 +1673,8 @@
         "screech",
         "slash",
         "nasty-plot"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "persian",
@@ -1652,7 +1704,8 @@
         "screech",
         "slash",
         "nasty-plot"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "psyduck",
@@ -1681,7 +1734,8 @@
         "water-pulse",
         "disable",
         "screech"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "golduck",
@@ -1712,7 +1766,8 @@
         "disable",
         "screech",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "mankey",
@@ -1744,7 +1799,8 @@
         "close-combat",
         "screech",
         "outrage"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "primeape",
@@ -1777,7 +1833,8 @@
         "screech",
         "outrage",
         "covet"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "growlithe",
@@ -1809,7 +1866,8 @@
         "roar",
         "play-rough",
         "reversal"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "arcanine",
@@ -1841,7 +1899,8 @@
         "retaliate",
         "play-rough",
         "flamethrower"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "poliwag",
@@ -1872,7 +1931,8 @@
         "hydro-pump",
         "belly-drum",
         "double-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "poliwhirl",
@@ -1903,7 +1963,8 @@
         "hydro-pump",
         "belly-drum",
         "double-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "poliwrath",
@@ -1936,7 +1997,8 @@
         "hydro-pump",
         "belly-drum",
         "double-edge"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "abra",
@@ -1958,7 +2020,8 @@
         "psybeam",
         "psychic",
         "future-sight"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "kadabra",
@@ -1984,7 +2047,8 @@
         "calm-mind",
         "psycho-cut",
         "zen-headbutt"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "alakazam",
@@ -2010,7 +2074,8 @@
         "calm-mind",
         "psycho-cut",
         "zen-headbutt"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "machop",
@@ -2040,7 +2105,8 @@
         "bulk-up",
         "double-edge",
         "close-combat"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "machoke",
@@ -2070,7 +2136,8 @@
         "bulk-up",
         "double-edge",
         "close-combat"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "machamp",
@@ -2101,7 +2168,8 @@
         "drain-punch",
         "double-edge",
         "close-combat"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "bellsprout",
@@ -2134,7 +2202,8 @@
         "sweet-scent",
         "razor-leaf",
         "poison-jab"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "weepinbell",
@@ -2167,7 +2236,8 @@
         "sweet-scent",
         "razor-leaf",
         "poison-jab"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "victreebel",
@@ -2202,7 +2272,8 @@
         "stun-spore",
         "acid",
         "poison-jab"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "tentacool",
@@ -2239,7 +2310,8 @@
         "surf",
         "sludge-wave",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "tentacruel",
@@ -2276,7 +2348,8 @@
         "surf",
         "sludge-wave",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "geodude",
@@ -2310,7 +2383,8 @@
         "explosion",
         "double-edge",
         "stone-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "graveler",
@@ -2344,7 +2418,8 @@
         "explosion",
         "double-edge",
         "stone-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "golem",
@@ -2379,7 +2454,8 @@
         "explosion",
         "double-edge",
         "stone-edge"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "ponyta",
@@ -2409,7 +2485,8 @@
         "fire-blast",
         "double-edge",
         "flare-blitz"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "rapidash",
@@ -2439,7 +2516,8 @@
         "fire-blast",
         "double-edge",
         "flare-blitz"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "slowpoke",
@@ -2472,7 +2550,8 @@
         "surf",
         "psychic",
         "rain-dance"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "slowbro",
@@ -2505,7 +2584,8 @@
         "surf",
         "psychic",
         "rain-dance"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "magnemite",
@@ -2539,7 +2619,8 @@
         "light-screen",
         "lock-on",
         "zap-cannon"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "magneton",
@@ -2575,7 +2656,8 @@
         "light-screen",
         "lock-on",
         "zap-cannon"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "farfetchd",
@@ -2608,7 +2690,8 @@
         "air-slash",
         "leaf-blade",
         "agility"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "doduo",
@@ -2639,7 +2722,8 @@
         "drill-peck",
         "endeavor",
         "thrash"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "dodrio",
@@ -2671,7 +2755,8 @@
         "drill-peck",
         "endeavor",
         "thrash"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "seel",
@@ -2705,7 +2790,8 @@
         "ice-beam",
         "safeguard",
         "snowscape"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "dewgong",
@@ -2740,7 +2826,8 @@
         "safeguard",
         "snowscape",
         "charm"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "grimer",
@@ -2772,7 +2859,8 @@
         "screech",
         "gunk-shot",
         "acid-armor"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "muk",
@@ -2804,7 +2892,8 @@
         "screech",
         "gunk-shot",
         "acid-armor"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "shellder",
@@ -2836,7 +2925,8 @@
         "ice-beam",
         "shell-smash",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "cloyster",
@@ -2871,7 +2961,8 @@
         "ice-shard",
         "shell-smash",
         "razor-shell"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "gastly",
@@ -2902,7 +2993,8 @@
         "dark-pulse",
         "destiny-bond",
         "dream-eater"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "haunter",
@@ -2934,7 +3026,8 @@
         "dark-pulse",
         "destiny-bond",
         "dream-eater"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "gengar",
@@ -2967,7 +3060,8 @@
         "dark-pulse",
         "destiny-bond",
         "dream-eater"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "onix",
@@ -2995,7 +3089,8 @@
         "bulldoze",
         "rock-slide",
         "high-horsepower"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "drowzee",
@@ -3029,7 +3124,8 @@
         "nasty-plot",
         "psyshock",
         "future-sight"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "hypno",
@@ -3063,7 +3159,8 @@
         "nasty-plot",
         "psyshock",
         "future-sight"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "krabby",
@@ -3094,7 +3191,8 @@
         "razor-shell",
         "slam",
         "swords-dance"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "kingler",
@@ -3127,7 +3225,8 @@
         "razor-shell",
         "slam",
         "swords-dance"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "voltorb",
@@ -3163,7 +3262,8 @@
         "explosion",
         "gyro-ball",
         "mirror-coat"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "electrode",
@@ -3199,7 +3299,8 @@
         "explosion",
         "gyro-ball",
         "mirror-coat"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "exeggcute",
@@ -3232,7 +3333,8 @@
         "uproar",
         "worry-seed",
         "solar-beam"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "exeggutor",
@@ -3268,7 +3370,8 @@
         "worry-seed",
         "leaf-storm",
         "psyshock"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "cubone",
@@ -3299,7 +3402,8 @@
         "endeavor",
         "thrash",
         "double-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "marowak",
@@ -3330,7 +3434,8 @@
         "endeavor",
         "thrash",
         "double-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "hitmonlee",
@@ -3365,7 +3470,8 @@
         "close-combat",
         "reversal",
         "axe-kick"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "hitmonchan",
@@ -3399,7 +3505,8 @@
         "mega-punch",
         "close-combat",
         "counter"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "lickitung",
@@ -3427,7 +3534,8 @@
         "double-edge",
         "rollout",
         "giga-impact"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "koffing",
@@ -3457,7 +3565,8 @@
         "toxic",
         "belch",
         "destiny-bond"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "weezing",
@@ -3489,7 +3598,8 @@
         "toxic",
         "belch",
         "destiny-bond"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "rhyhorn",
@@ -3523,7 +3633,8 @@
         "stone-edge",
         "megahorn",
         "horn-drill"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "rhydon",
@@ -3558,7 +3669,8 @@
         "stone-edge",
         "megahorn",
         "horn-drill"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "chansey",
@@ -3592,7 +3704,8 @@
         "light-screen",
         "double-edge",
         "last-resort"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "tangela",
@@ -3622,7 +3735,8 @@
         "energy-ball",
         "ancient-power",
         "sleep-powder"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "kangaskhan",
@@ -3654,7 +3768,8 @@
         "crunch",
         "outrage",
         "last-resort"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "horsea",
@@ -3686,7 +3801,8 @@
         "hydro-pump",
         "dragon-dance",
         "rain-dance"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "seadra",
@@ -3718,7 +3834,8 @@
         "hydro-pump",
         "dragon-dance",
         "rain-dance"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "goldeen",
@@ -3751,7 +3868,8 @@
         "soak",
         "megahorn",
         "horn-drill"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "seaking",
@@ -3784,7 +3902,8 @@
         "soak",
         "megahorn",
         "horn-drill"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "staryu",
@@ -3818,7 +3937,8 @@
         "surf",
         "cosmic-power",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "starmie",
@@ -3853,7 +3973,8 @@
         "cosmic-power",
         "brine",
         "power-gem"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "mr-mime",
@@ -3883,7 +4004,8 @@
         "psychic",
         "calm-mind",
         "dazzling-gleam"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "scyther",
@@ -3913,7 +4035,8 @@
         "slash",
         "agility",
         "swords-dance"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "jynx",
@@ -3948,7 +4071,8 @@
         "psychic",
         "mean-look",
         "blizzard"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "electabuzz",
@@ -3983,7 +4107,8 @@
         "light-screen",
         "thunder",
         "giga-impact"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "magmar",
@@ -4016,7 +4141,8 @@
         "sunny-day",
         "fire-blast",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "pinsir",
@@ -4048,7 +4174,8 @@
         "swords-dance",
         "submission",
         "guillotine"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "tauros",
@@ -4079,7 +4206,8 @@
         "thrash",
         "double-edge",
         "giga-impact"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "magikarp",
@@ -4101,7 +4229,8 @@
         "flail",
         "waterfall",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "gyarados",
@@ -4137,7 +4266,8 @@
         "hydro-pump",
         "hurricane",
         "thrash"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "lapras",
@@ -4172,7 +4302,8 @@
         "hydro-pump",
         "perish-song",
         "sheer-cold"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "ditto",
@@ -4194,7 +4325,8 @@
         "mimic",
         "copycat",
         "sketch"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "eevee",
@@ -4223,7 +4355,8 @@
         "take-down",
         "charm",
         "double-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "vaporeon",
@@ -4259,7 +4392,8 @@
         "muddy-water",
         "acid-armor",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "jolteon",
@@ -4296,7 +4430,8 @@
         "discharge",
         "agility",
         "thunder"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "flareon",
@@ -4332,7 +4467,8 @@
         "lava-plume",
         "scary-face",
         "flare-blitz"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "porygon",
@@ -4362,7 +4498,8 @@
         "tri-attack",
         "double-edge",
         "zap-cannon"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "omanyte",
@@ -4395,7 +4532,8 @@
         "surf",
         "shell-smash",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "omastar",
@@ -4429,7 +4567,8 @@
         "surf",
         "shell-smash",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "kabuto",
@@ -4461,7 +4600,8 @@
         "liquidation",
         "metal-sound",
         "stone-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "kabutops",
@@ -4496,7 +4636,8 @@
         "liquidation",
         "metal-sound",
         "stone-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "aerodactyl",
@@ -4532,7 +4673,8 @@
         "agility",
         "hyper-beam",
         "giga-impact"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "snorlax",
@@ -4572,7 +4714,8 @@
         "hammer-arm",
         "belly-drum",
         "belch"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "articuno",
@@ -4606,7 +4749,8 @@
         "hurricane",
         "blizzard",
         "sheer-cold"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "zapdos",
@@ -4642,7 +4786,8 @@
         "rain-dance",
         "thunder",
         "zap-cannon"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "moltres",
@@ -4676,7 +4821,8 @@
         "sunny-day",
         "hurricane",
         "sky-attack"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "dratini",
@@ -4710,7 +4856,8 @@
         "dragon-dance",
         "outrage",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "dragonair",
@@ -4744,7 +4891,8 @@
         "dragon-dance",
         "outrage",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "dragonite",
@@ -4784,7 +4932,8 @@
         "rain-dance",
         "dragon-dance",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "mewtwo",
@@ -4816,7 +4965,8 @@
         "psychic",
         "mist",
         "future-sight"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "mew",
@@ -4843,7 +4993,8 @@
         "nasty-plot",
         "metronome",
         "transform"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "chikorita",
@@ -4875,7 +5026,8 @@
         "safeguard",
         "giga-drain",
         "solar-beam"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "bayleef",
@@ -4907,7 +5059,8 @@
         "safeguard",
         "giga-drain",
         "solar-beam"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "meganium",
@@ -4941,7 +5094,8 @@
         "safeguard",
         "giga-drain",
         "solar-beam"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "cyndaquil",
@@ -4976,7 +5130,8 @@
         "double-edge",
         "overheat",
         "eruption"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "quilava",
@@ -5011,7 +5166,8 @@
         "double-edge",
         "overheat",
         "eruption"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "typhlosion",
@@ -5047,7 +5203,8 @@
         "inferno",
         "rollout",
         "overheat"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "totodile",
@@ -5081,7 +5238,8 @@
         "aqua-tail",
         "superpower",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "croconaw",
@@ -5115,7 +5273,8 @@
         "aqua-tail",
         "superpower",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "feraligatr",
@@ -5150,7 +5309,8 @@
         "aqua-tail",
         "superpower",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "sentret",
@@ -5178,7 +5338,8 @@
         "slam",
         "double-edge",
         "hyper-voice"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "furret",
@@ -5208,7 +5369,8 @@
         "slam",
         "double-edge",
         "hyper-voice"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "hoothoot",
@@ -5242,7 +5404,8 @@
         "moonblast",
         "hypnosis",
         "dream-eater"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "noctowl",
@@ -5276,7 +5439,8 @@
         "moonblast",
         "hypnosis",
         "dream-eater"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "ledyba",
@@ -5308,7 +5472,8 @@
         "bug-buzz",
         "air-slash",
         "double-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "ledian",
@@ -5340,7 +5505,8 @@
         "bug-buzz",
         "air-slash",
         "double-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "spinarak",
@@ -5377,7 +5543,8 @@
         "psychic",
         "poison-jab",
         "sticky-web"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "ariados",
@@ -5416,7 +5583,8 @@
         "psychic",
         "poison-jab",
         "sticky-web"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "crobat",
@@ -5444,7 +5612,8 @@
         "bite",
         "cross-poison",
         "air-slash"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "chinchou",
@@ -5479,7 +5648,8 @@
         "flail",
         "take-down",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "lanturn",
@@ -5517,7 +5687,8 @@
         "flail",
         "take-down",
         "hydro-pump"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "pichu",
@@ -5543,7 +5714,8 @@
         "sweet-kiss",
         "nasty-plot",
         "charm"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "cleffa",
@@ -5571,7 +5743,8 @@
         "sweet-kiss",
         "encore",
         "charm"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "igglybuff",
@@ -5600,7 +5773,8 @@
         "disarming-voice",
         "disable",
         "charm"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "togepi",
@@ -5628,7 +5802,8 @@
         "baby-doll-eyes",
         "extrasensory",
         "moonblast"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "togetic",
@@ -5659,7 +5834,8 @@
         "baby-doll-eyes",
         "extrasensory",
         "moonblast"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "natu",
@@ -5688,7 +5864,8 @@
         "night-shade",
         "psychic",
         "future-sight"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "xatu",
@@ -5719,7 +5896,8 @@
         "night-shade",
         "psychic",
         "future-sight"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "mareep",
@@ -5753,7 +5931,8 @@
         "dazzling-gleam",
         "light-screen",
         "thunder"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "flaaffy",
@@ -5787,7 +5966,8 @@
         "dazzling-gleam",
         "light-screen",
         "thunder"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "ampharos",
@@ -5825,7 +6005,8 @@
         "dazzling-gleam",
         "light-screen",
         "thunder"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "bellossom",
@@ -5858,7 +6039,8 @@
         "moonlight",
         "quiver-dance",
         "moonblast"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "marill",
@@ -5895,7 +6077,8 @@
         "hydro-pump",
         "double-edge",
         "superpower"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "azumarill",
@@ -5932,7 +6115,8 @@
         "hydro-pump",
         "double-edge",
         "superpower"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "sudowoodo",
@@ -5968,7 +6152,8 @@
         "counter",
         "double-edge",
         "head-smash"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "politoed",
@@ -6000,7 +6185,8 @@
         "body-slam",
         "earth-power",
         "double-edge"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "hoppip",
@@ -6037,7 +6223,8 @@
         "u-turn",
         "giga-drain",
         "bounce"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "skiploom",
@@ -6074,7 +6261,8 @@
         "u-turn",
         "giga-drain",
         "bounce"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "jumpluff",
@@ -6111,7 +6299,8 @@
         "u-turn",
         "giga-drain",
         "bounce"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "aipom",
@@ -6142,7 +6331,8 @@
         "double-hit",
         "nasty-plot",
         "last-resort"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "sunkern",
@@ -6175,7 +6365,8 @@
         "solar-beam",
         "double-edge",
         "seed-bomb"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "sunflora",
@@ -6214,7 +6405,8 @@
         "petal-blizzard",
         "endeavor",
         "seed-bomb"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "yanma",
@@ -6249,7 +6441,8 @@
         "u-turn",
         "air-slash",
         "bug-buzz"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "wooper",
@@ -6280,7 +6473,8 @@
         "aqua-tail",
         "muddy-water",
         "toxic"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "quagsire",
@@ -6311,7 +6505,8 @@
         "aqua-tail",
         "muddy-water",
         "toxic"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "espeon",
@@ -6344,7 +6539,8 @@
         "psybeam",
         "psychic",
         "future-sight"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "umbreon",
@@ -6380,7 +6576,8 @@
         "dark-pulse",
         "screech",
         "mean-look"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "murkrow",
@@ -6411,7 +6608,8 @@
         "assurance",
         "mean-look",
         "sucker-punch"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "slowking",
@@ -6446,7 +6644,8 @@
         "psychic",
         "rain-dance",
         "zen-headbutt"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "misdreavus",
@@ -6478,7 +6677,8 @@
         "shadow-ball",
         "perish-song",
         "power-gem"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "unown",
@@ -6500,7 +6700,8 @@
         "mystical-power",
         "eerie-spell",
         "hyperspace-hole"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "wobbuffet",
@@ -6524,7 +6725,8 @@
         "destiny-bond",
         "safeguard",
         "charm"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "girafarig",
@@ -6558,7 +6760,8 @@
         "crunch",
         "nasty-plot",
         "psychic"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "pineco",
@@ -6590,7 +6793,8 @@
         "explosion",
         "gyro-ball",
         "double-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "forretress",
@@ -6626,7 +6830,8 @@
         "explosion",
         "gyro-ball",
         "double-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "dunsparce",
@@ -6658,7 +6863,8 @@
         "coil",
         "double-edge",
         "endeavor"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "gligar",
@@ -6692,7 +6898,8 @@
         "x-scissor",
         "crabhammer",
         "swords-dance"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "steelix",
@@ -6720,7 +6927,8 @@
         "bulldoze",
         "rock-slide",
         "high-horsepower"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "snubbull",
@@ -6755,7 +6963,8 @@
         "play-rough",
         "payback",
         "crunch"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "granbull",
@@ -6791,7 +7000,8 @@
         "play-rough",
         "payback",
         "crunch"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "qwilfish",
@@ -6826,7 +7036,8 @@
         "toxic",
         "aqua-tail",
         "destiny-bond"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "scizor",
@@ -6859,7 +7070,8 @@
         "slash",
         "iron-head",
         "swords-dance"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "shuckle",
@@ -6891,7 +7103,8 @@
         "rock-slide",
         "gastro-acid",
         "stone-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "heracross",
@@ -6923,7 +7136,8 @@
         "thrash",
         "swords-dance",
         "close-combat"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "sneasel",
@@ -6955,7 +7169,8 @@
         "agility",
         "screech",
         "slash"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "teddiursa",
@@ -6990,7 +7205,8 @@
         "charm",
         "snore",
         "thrash"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "ursaring",
@@ -7028,7 +7244,8 @@
         "fling",
         "baby-doll-eyes",
         "charm"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "slugma",
@@ -7062,7 +7279,8 @@
         "body-slam",
         "flamethrower",
         "earth-power"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "magcargo",
@@ -7098,7 +7316,8 @@
         "lava-plume",
         "body-slam",
         "flamethrower"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "swinub",
@@ -7130,7 +7349,8 @@
         "take-down",
         "earthquake",
         "blizzard"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "piloswine",
@@ -7165,7 +7385,8 @@
         "earthquake",
         "blizzard",
         "thrash"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "corsola",
@@ -7195,7 +7416,8 @@
         "flail",
         "earth-power",
         "mirror-coat"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "remoraid",
@@ -7224,7 +7446,8 @@
         "ice-beam",
         "hydro-pump",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "octillery",
@@ -7254,7 +7477,8 @@
         "ice-beam",
         "hydro-pump",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "delibird",
@@ -7278,7 +7502,8 @@
         "aurora-veil",
         "avalanche",
         "drill-peck"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "mantine",
@@ -7308,7 +7533,8 @@
         "air-slash",
         "hydro-pump",
         "double-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "skarmory",
@@ -7341,7 +7567,8 @@
         "drill-peck",
         "spikes",
         "brave-bird"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "houndour",
@@ -7377,7 +7604,8 @@
         "crunch",
         "nasty-plot",
         "inferno"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "houndoom",
@@ -7414,7 +7642,8 @@
         "flamethrower",
         "crunch",
         "inferno"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "kingdra",
@@ -7450,7 +7679,8 @@
         "dragon-dance",
         "rain-dance",
         "wave-crash"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "phanpy",
@@ -7481,7 +7711,8 @@
         "charm",
         "last-resort",
         "double-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "donphan",
@@ -7523,7 +7754,8 @@
         "charm",
         "last-resort",
         "double-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "porygon2",
@@ -7554,7 +7786,8 @@
         "zap-cannon",
         "hyper-beam",
         "double-edge"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "stantler",
@@ -7585,7 +7818,8 @@
         "calm-mind",
         "zen-headbutt",
         "double-edge"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "smeargle",
@@ -7608,7 +7842,8 @@
         "trump-card",
         "judgment",
         "sketch"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "tyrogue",
@@ -7632,7 +7867,8 @@
         "flying-press",
         "tackle",
         "fake-out"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "hitmontop",
@@ -7667,7 +7903,8 @@
         "close-combat",
         "counter",
         "endeavor"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "smoochum",
@@ -7702,7 +7939,8 @@
         "mean-look",
         "perish-song",
         "blizzard"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "elekid",
@@ -7736,7 +7974,8 @@
         "thunderbolt",
         "light-screen",
         "thunder"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "magby",
@@ -7769,7 +8008,8 @@
         "flamethrower",
         "sunny-day",
         "fire-blast"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "miltank",
@@ -7800,7 +8040,8 @@
         "play-rough",
         "charm",
         "high-horsepower"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "blissey",
@@ -7834,7 +8075,8 @@
         "light-screen",
         "double-edge",
         "last-resort"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "raikou",
@@ -7870,7 +8112,8 @@
         "rain-dance",
         "thunder",
         "zap-cannon"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "entei",
@@ -7906,7 +8149,8 @@
         "sunny-day",
         "fire-blast",
         "eruption"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "suicune",
@@ -7943,7 +8187,8 @@
         "rain-dance",
         "hydro-pump",
         "blizzard"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "larvitar",
@@ -7978,7 +8223,8 @@
         "earthquake",
         "thrash",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "pupitar",
@@ -8013,7 +8259,8 @@
         "earthquake",
         "thrash",
         "hyper-beam"
-      ]
+      ],
+      "evoStage": 1
     },
     {
       "key": "tyranitar",
@@ -8053,7 +8300,8 @@
         "thrash",
         "hyper-beam",
         "giga-impact"
-      ]
+      ],
+      "evoStage": 2
     },
     {
       "key": "lugia",
@@ -8085,7 +8333,8 @@
         "hydro-pump",
         "future-sight",
         "sky-attack"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "ho-oh",
@@ -8121,7 +8370,8 @@
         "future-sight",
         "sky-attack",
         "overheat"
-      ]
+      ],
+      "evoStage": 0
     },
     {
       "key": "celebi",
@@ -8151,7 +8401,8 @@
         "leech-seed",
         "future-sight",
         "perish-song"
-      ]
+      ],
+      "evoStage": 0
     }
   ],
   "moves": [
@@ -31830,6 +32081,2364 @@
       "fairy": 1
     }
   },
+  "maps": [
+    {
+      "key": "forest",
+      "name": "Bosque Verde",
+      "desc": "Un bosque frondoso lleno de vida. Y de Pokémon que no quieren compartirlo.",
+      "types": [
+        "grass",
+        "bug",
+        "normal",
+        "flying"
+      ],
+      "late": [
+        "fairy",
+        "poison"
+      ],
+      "enemies": [
+        {
+          "mon": "poliwag",
+          "w": 1
+        },
+        {
+          "mon": "psyduck",
+          "w": 1
+        },
+        {
+          "mon": "slowpoke",
+          "w": 1
+        },
+        {
+          "mon": "goldeen",
+          "w": 1
+        },
+        {
+          "mon": "pikachu",
+          "w": 1
+        },
+        {
+          "mon": "voltorb",
+          "w": 1
+        },
+        {
+          "mon": "magnemite",
+          "w": 1
+        },
+        {
+          "mon": "geodude",
+          "w": 1
+        },
+        {
+          "mon": "diglett",
+          "w": 1
+        },
+        {
+          "mon": "sandshrew",
+          "w": 1
+        },
+        {
+          "mon": "drowzee",
+          "w": 1
+        },
+        {
+          "mon": "abra",
+          "w": 1
+        },
+        {
+          "mon": "ponyta",
+          "w": 1
+        },
+        {
+          "mon": "growlithe",
+          "w": 1
+        },
+        {
+          "mon": "vulpix",
+          "w": 1
+        },
+        {
+          "mon": "mankey",
+          "w": 1
+        },
+        {
+          "mon": "gastly",
+          "w": 1
+        },
+        {
+          "mon": "scyther",
+          "w": 0.5
+        },
+        {
+          "mon": "pinsir",
+          "w": 0.5
+        },
+        {
+          "mon": "nidoking",
+          "w": 0.5
+        },
+        {
+          "mon": "raichu",
+          "w": 0.5
+        },
+        {
+          "mon": "golduck",
+          "w": 0.5
+        },
+        {
+          "mon": "poliwrath",
+          "w": 0.5
+        },
+        {
+          "mon": "persian",
+          "w": 0.5
+        },
+        {
+          "mon": "golem",
+          "w": 0.5
+        },
+        {
+          "mon": "arcanine",
+          "w": 0.5
+        },
+        {
+          "mon": "raticate",
+          "w": 0.5
+        },
+        {
+          "mon": "parasect",
+          "w": 0.5
+        },
+        {
+          "mon": "arbok",
+          "w": 0.5
+        },
+        {
+          "mon": "pidgeotto",
+          "w": 0.5
+        },
+        {
+          "mon": "victreebel",
+          "w": 0.5
+        },
+        {
+          "mon": "pidgeot",
+          "w": 0.5
+        },
+        {
+          "mon": "venomoth",
+          "w": 0.5
+        },
+        {
+          "mon": "kangaskhan",
+          "w": 0.5
+        },
+        {
+          "mon": "fearow",
+          "w": 0.5
+        },
+        {
+          "mon": "clefable",
+          "w": 0.5
+        },
+        {
+          "mon": "weezing",
+          "w": 0.5
+        },
+        {
+          "mon": "tangela",
+          "w": 0.5
+        },
+        {
+          "mon": "butterfree",
+          "w": 0.5
+        },
+        {
+          "mon": "beedrill",
+          "w": 0.5
+        },
+        {
+          "mon": "nidorina",
+          "w": 0.5
+        },
+        {
+          "mon": "nidorino",
+          "w": 0.5
+        },
+        {
+          "mon": "exeggutor",
+          "w": 0.5
+        },
+        {
+          "mon": "vileplume",
+          "w": 0.5
+        },
+        {
+          "mon": "dunsparce",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        },
+        {
+          "mon": "phanpy",
+          "w": 0.25
+        },
+        {
+          "mon": "donphan",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "scyther",
+        "pinsir",
+        "nidoking"
+      ],
+      "legendaries": [
+        "mew"
+      ],
+      "weather": [
+        "clear",
+        "clear",
+        "rain"
+      ]
+    },
+    {
+      "key": "desert",
+      "name": "Desierto Rocoso",
+      "desc": "Arena ardiente, cañones de roca y tormentas que ciegan.",
+      "types": [
+        "ground",
+        "rock",
+        "fighting"
+      ],
+      "late": [
+        "steel",
+        "fire"
+      ],
+      "enemies": [
+        {
+          "mon": "ekans",
+          "w": 1
+        },
+        {
+          "mon": "spearow",
+          "w": 1
+        },
+        {
+          "mon": "doduo",
+          "w": 1
+        },
+        {
+          "mon": "tauros",
+          "w": 1
+        },
+        {
+          "mon": "kangaskhan",
+          "w": 1
+        },
+        {
+          "mon": "ponyta",
+          "w": 1
+        },
+        {
+          "mon": "meowth",
+          "w": 1
+        },
+        {
+          "mon": "rattata",
+          "w": 1
+        },
+        {
+          "mon": "zubat",
+          "w": 1
+        },
+        {
+          "mon": "vulpix",
+          "w": 1
+        },
+        {
+          "mon": "growlithe",
+          "w": 1
+        },
+        {
+          "mon": "exeggcute",
+          "w": 1
+        },
+        {
+          "mon": "psyduck",
+          "w": 1
+        },
+        {
+          "mon": "nidoran-f",
+          "w": 1
+        },
+        {
+          "mon": "nidoran-m",
+          "w": 1
+        },
+        {
+          "mon": "sandslash",
+          "w": 0.5
+        },
+        {
+          "mon": "marowak",
+          "w": 0.5
+        },
+        {
+          "mon": "dragonite",
+          "w": 0.5
+        },
+        {
+          "mon": "hitmonlee",
+          "w": 0.5
+        },
+        {
+          "mon": "dodrio",
+          "w": 0.5
+        },
+        {
+          "mon": "machamp",
+          "w": 0.5
+        },
+        {
+          "mon": "rhydon",
+          "w": 0.5
+        },
+        {
+          "mon": "nidoqueen",
+          "w": 0.5
+        },
+        {
+          "mon": "aerodactyl",
+          "w": 0.5
+        },
+        {
+          "mon": "primeape",
+          "w": 0.5
+        },
+        {
+          "mon": "onix",
+          "w": 0.5
+        },
+        {
+          "mon": "graveler",
+          "w": 0.5
+        },
+        {
+          "mon": "hitmonchan",
+          "w": 0.5
+        },
+        {
+          "mon": "rhyhorn",
+          "w": 0.5
+        },
+        {
+          "mon": "kabutops",
+          "w": 0.5
+        },
+        {
+          "mon": "rapidash",
+          "w": 0.5
+        },
+        {
+          "mon": "omastar",
+          "w": 0.5
+        },
+        {
+          "mon": "dugtrio",
+          "w": 0.5
+        },
+        {
+          "mon": "nidoking",
+          "w": 0.5
+        },
+        {
+          "mon": "golem",
+          "w": 0.5
+        },
+        {
+          "mon": "phanpy",
+          "w": 0.25
+        },
+        {
+          "mon": "donphan",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        },
+        {
+          "mon": "steelix",
+          "w": 0.25
+        },
+        {
+          "mon": "dunsparce",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "sandslash",
+        "marowak",
+        "dragonite"
+      ],
+      "legendaries": [
+        "moltres"
+      ],
+      "weather": [
+        "clear",
+        "sand",
+        "sun"
+      ]
+    },
+    {
+      "key": "coast",
+      "name": "Costa Tormenta",
+      "desc": "Playas, arrecifes y tormentas eléctricas sobre el mar. Cuidado con la marea.",
+      "types": [
+        "water",
+        "electric",
+        "flying"
+      ],
+      "late": [
+        "dragon",
+        "steel"
+      ],
+      "enemies": [
+        {
+          "mon": "exeggcute",
+          "w": 1
+        },
+        {
+          "mon": "meowth",
+          "w": 1
+        },
+        {
+          "mon": "diglett",
+          "w": 1
+        },
+        {
+          "mon": "geodude",
+          "w": 1
+        },
+        {
+          "mon": "sandshrew",
+          "w": 1
+        },
+        {
+          "mon": "omanyte",
+          "w": 1
+        },
+        {
+          "mon": "kabuto",
+          "w": 1
+        },
+        {
+          "mon": "chansey",
+          "w": 1
+        },
+        {
+          "mon": "lickitung",
+          "w": 1
+        },
+        {
+          "mon": "tauros",
+          "w": 1
+        },
+        {
+          "mon": "kingler",
+          "w": 0.5
+        },
+        {
+          "mon": "gyarados",
+          "w": 0.5
+        },
+        {
+          "mon": "starmie",
+          "w": 0.5
+        },
+        {
+          "mon": "electrode",
+          "w": 0.5
+        },
+        {
+          "mon": "tentacruel",
+          "w": 0.5
+        },
+        {
+          "mon": "electabuzz",
+          "w": 0.5
+        },
+        {
+          "mon": "golduck",
+          "w": 0.5
+        },
+        {
+          "mon": "fearow",
+          "w": 0.5
+        },
+        {
+          "mon": "seadra",
+          "w": 0.5
+        },
+        {
+          "mon": "raichu",
+          "w": 0.5
+        },
+        {
+          "mon": "magneton",
+          "w": 0.5
+        },
+        {
+          "mon": "seaking",
+          "w": 0.5
+        },
+        {
+          "mon": "dodrio",
+          "w": 0.5
+        },
+        {
+          "mon": "poliwrath",
+          "w": 0.5
+        },
+        {
+          "mon": "dragonair",
+          "w": 0.5
+        },
+        {
+          "mon": "kabutops",
+          "w": 0.5
+        },
+        {
+          "mon": "omastar",
+          "w": 0.5
+        },
+        {
+          "mon": "jolteon",
+          "w": 0.5
+        },
+        {
+          "mon": "poliwhirl",
+          "w": 0.5
+        },
+        {
+          "mon": "qwilfish",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "kingler",
+        "gyarados",
+        "starmie"
+      ],
+      "legendaries": [
+        "zapdos"
+      ],
+      "weather": [
+        "clear",
+        "rain",
+        "clear"
+      ]
+    },
+    {
+      "key": "glacier",
+      "name": "Glaciar Celeste",
+      "desc": "Hielo eterno bajo auroras. Los lagos helados resbalan y el frío congela hasta los ataques.",
+      "types": [
+        "ice",
+        "water",
+        "psychic"
+      ],
+      "late": [
+        "fairy",
+        "dragon"
+      ],
+      "enemies": [
+        {
+          "mon": "zubat",
+          "w": 1
+        },
+        {
+          "mon": "geodude",
+          "w": 1
+        },
+        {
+          "mon": "onix",
+          "w": 1
+        },
+        {
+          "mon": "clefairy",
+          "w": 1
+        },
+        {
+          "mon": "jigglypuff",
+          "w": 1
+        },
+        {
+          "mon": "eevee",
+          "w": 1
+        },
+        {
+          "mon": "snorlax",
+          "w": 1
+        },
+        {
+          "mon": "dratini",
+          "w": 1
+        },
+        {
+          "mon": "dewgong",
+          "w": 0.5
+        },
+        {
+          "mon": "cloyster",
+          "w": 0.5
+        },
+        {
+          "mon": "lapras",
+          "w": 0.5
+        },
+        {
+          "mon": "hypno",
+          "w": 0.5
+        },
+        {
+          "mon": "jynx",
+          "w": 0.5
+        },
+        {
+          "mon": "alakazam",
+          "w": 0.5
+        },
+        {
+          "mon": "slowbro",
+          "w": 0.5
+        },
+        {
+          "mon": "kadabra",
+          "w": 0.5
+        },
+        {
+          "mon": "wigglytuff",
+          "w": 0.5
+        },
+        {
+          "mon": "golbat",
+          "w": 0.5
+        },
+        {
+          "mon": "clefable",
+          "w": 0.5
+        },
+        {
+          "mon": "mr-mime",
+          "w": 0.5
+        },
+        {
+          "mon": "vaporeon",
+          "w": 0.5
+        },
+        {
+          "mon": "golem",
+          "w": 0.5
+        },
+        {
+          "mon": "dragonair",
+          "w": 0.5
+        },
+        {
+          "mon": "blastoise",
+          "w": 0.5
+        },
+        {
+          "mon": "poliwrath",
+          "w": 0.5
+        },
+        {
+          "mon": "dragonite",
+          "w": 0.5
+        },
+        {
+          "mon": "qwilfish",
+          "w": 0.25
+        },
+        {
+          "mon": "dunsparce",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "dewgong",
+        "cloyster",
+        "lapras"
+      ],
+      "legendaries": [
+        "articuno"
+      ],
+      "weather": [
+        "clear",
+        "hail",
+        "clear"
+      ]
+    },
+    {
+      "key": "canela",
+      "name": "Isla Canela",
+      "desc": "Un volcán humeante en mitad del mar, ríos de lava y aguas termales. En esta isla nació algo terrible.",
+      "types": [
+        "fire",
+        "poison",
+        "rock"
+      ],
+      "late": [
+        "psychic",
+        "water"
+      ],
+      "enemies": [
+        {
+          "mon": "rattata",
+          "w": 1
+        },
+        {
+          "mon": "tentacool",
+          "w": 1
+        },
+        {
+          "mon": "staryu",
+          "w": 1
+        },
+        {
+          "mon": "horsea",
+          "w": 1
+        },
+        {
+          "mon": "shellder",
+          "w": 1
+        },
+        {
+          "mon": "krabby",
+          "w": 1
+        },
+        {
+          "mon": "slowpoke",
+          "w": 1
+        },
+        {
+          "mon": "omanyte",
+          "w": 1
+        },
+        {
+          "mon": "kabuto",
+          "w": 1
+        },
+        {
+          "mon": "magmar",
+          "w": 1
+        },
+        {
+          "mon": "charmander",
+          "w": 1
+        },
+        {
+          "mon": "rapidash",
+          "w": 0.5
+        },
+        {
+          "mon": "flareon",
+          "w": 0.5
+        },
+        {
+          "mon": "ninetales",
+          "w": 0.5
+        },
+        {
+          "mon": "porygon",
+          "w": 0.5
+        },
+        {
+          "mon": "muk",
+          "w": 0.5
+        },
+        {
+          "mon": "raticate",
+          "w": 0.5
+        },
+        {
+          "mon": "seadra",
+          "w": 0.5
+        },
+        {
+          "mon": "charmeleon",
+          "w": 0.5
+        },
+        {
+          "mon": "weezing",
+          "w": 0.5
+        },
+        {
+          "mon": "arcanine",
+          "w": 0.5
+        },
+        {
+          "mon": "golbat",
+          "w": 0.5
+        },
+        {
+          "mon": "omastar",
+          "w": 0.5
+        },
+        {
+          "mon": "kabutops",
+          "w": 0.5
+        },
+        {
+          "mon": "aerodactyl",
+          "w": 0.5
+        },
+        {
+          "mon": "tentacruel",
+          "w": 0.5
+        },
+        {
+          "mon": "starmie",
+          "w": 0.5
+        },
+        {
+          "mon": "qwilfish",
+          "w": 0.25
+        },
+        {
+          "mon": "phanpy",
+          "w": 0.25
+        },
+        {
+          "mon": "donphan",
+          "w": 0.25
+        },
+        {
+          "mon": "steelix",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "rapidash",
+        "magmar",
+        "flareon"
+      ],
+      "legendaries": [
+        "charizard"
+      ],
+      "weather": [
+        "clear",
+        "ash",
+        "sun"
+      ]
+    },
+    {
+      "key": "cave",
+      "name": "Cueva Celeste",
+      "desc": "Una caverna de cristal bajo Ciudad Celeste. Aquí viven los Pokémon más fuertes de Kanto... y algo mucho peor.",
+      "types": [
+        "psychic",
+        "rock",
+        "ground"
+      ],
+      "late": [
+        "poison",
+        "electric"
+      ],
+      "enemies": [
+        {
+          "mon": "zubat",
+          "w": 1
+        },
+        {
+          "mon": "paras",
+          "w": 1
+        },
+        {
+          "mon": "abra",
+          "w": 1
+        },
+        {
+          "mon": "jigglypuff",
+          "w": 1
+        },
+        {
+          "mon": "voltorb",
+          "w": 1
+        },
+        {
+          "mon": "magnemite",
+          "w": 1
+        },
+        {
+          "mon": "doduo",
+          "w": 1
+        },
+        {
+          "mon": "venonat",
+          "w": 1
+        },
+        {
+          "mon": "machop",
+          "w": 1
+        },
+        {
+          "mon": "pikachu",
+          "w": 1
+        },
+        {
+          "mon": "sandshrew",
+          "w": 1
+        },
+        {
+          "mon": "ditto",
+          "w": 1
+        },
+        {
+          "mon": "chansey",
+          "w": 1
+        },
+        {
+          "mon": "lickitung",
+          "w": 1
+        },
+        {
+          "mon": "psyduck",
+          "w": 1
+        },
+        {
+          "mon": "mankey",
+          "w": 1
+        },
+        {
+          "mon": "slowpoke",
+          "w": 1
+        },
+        {
+          "mon": "ekans",
+          "w": 1
+        },
+        {
+          "mon": "rhyhorn",
+          "w": 1
+        },
+        {
+          "mon": "venusaur",
+          "w": 0.5
+        },
+        {
+          "mon": "blastoise",
+          "w": 0.5
+        },
+        {
+          "mon": "golbat",
+          "w": 0.5
+        },
+        {
+          "mon": "parasect",
+          "w": 0.5
+        },
+        {
+          "mon": "machoke",
+          "w": 0.5
+        },
+        {
+          "mon": "magneton",
+          "w": 0.5
+        },
+        {
+          "mon": "kadabra",
+          "w": 0.5
+        },
+        {
+          "mon": "venomoth",
+          "w": 0.5
+        },
+        {
+          "mon": "rhydon",
+          "w": 0.5
+        },
+        {
+          "mon": "dodrio",
+          "w": 0.5
+        },
+        {
+          "mon": "machamp",
+          "w": 0.5
+        },
+        {
+          "mon": "golem",
+          "w": 0.5
+        },
+        {
+          "mon": "raichu",
+          "w": 0.5
+        },
+        {
+          "mon": "marowak",
+          "w": 0.5
+        },
+        {
+          "mon": "graveler",
+          "w": 0.5
+        },
+        {
+          "mon": "dunsparce",
+          "w": 0.25
+        },
+        {
+          "mon": "steelix",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        },
+        {
+          "mon": "donphan",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "lickitung",
+        "chansey",
+        "venusaur"
+      ],
+      "legendaries": [
+        "mewtwo"
+      ],
+      "weather": [
+        "clear"
+      ]
+    },
+    {
+      "key": "encina",
+      "name": "Bosque Encina",
+      "desc": "Árboles milenarios y un santuario de madera. Dicen que aquí el tiempo no siempre avanza en la misma dirección.",
+      "types": [
+        "bug",
+        "fairy",
+        "psychic"
+      ],
+      "late": [
+        "grass",
+        "dark"
+      ],
+      "enemies": [
+        {
+          "mon": "oddish",
+          "w": 1
+        },
+        {
+          "mon": "paras",
+          "w": 1
+        },
+        {
+          "mon": "caterpie",
+          "w": 1
+        },
+        {
+          "mon": "weedle",
+          "w": 1
+        },
+        {
+          "mon": "zubat",
+          "w": 1
+        },
+        {
+          "mon": "hoothoot",
+          "w": 1
+        },
+        {
+          "mon": "farfetchd",
+          "w": 1
+        },
+        {
+          "mon": "psyduck",
+          "w": 1
+        },
+        {
+          "mon": "slowpoke",
+          "w": 1
+        },
+        {
+          "mon": "exeggcute",
+          "w": 1
+        },
+        {
+          "mon": "pineco",
+          "w": 1
+        },
+        {
+          "mon": "hoppip",
+          "w": 1
+        },
+        {
+          "mon": "spinarak",
+          "w": 1
+        },
+        {
+          "mon": "ledyba",
+          "w": 1
+        },
+        {
+          "mon": "natu",
+          "w": 1
+        },
+        {
+          "mon": "ariados",
+          "w": 0.5
+        },
+        {
+          "mon": "heracross",
+          "w": 0.5
+        },
+        {
+          "mon": "forretress",
+          "w": 0.5
+        },
+        {
+          "mon": "jumpluff",
+          "w": 0.5
+        },
+        {
+          "mon": "togetic",
+          "w": 0.5
+        },
+        {
+          "mon": "wobbuffet",
+          "w": 0.5
+        },
+        {
+          "mon": "ledian",
+          "w": 0.5
+        },
+        {
+          "mon": "furret",
+          "w": 0.5
+        },
+        {
+          "mon": "politoed",
+          "w": 0.5
+        },
+        {
+          "mon": "slowking",
+          "w": 0.5
+        },
+        {
+          "mon": "bellossom",
+          "w": 0.5
+        },
+        {
+          "mon": "granbull",
+          "w": 0.5
+        },
+        {
+          "mon": "noctowl",
+          "w": 0.5
+        },
+        {
+          "mon": "girafarig",
+          "w": 0.5
+        },
+        {
+          "mon": "xatu",
+          "w": 0.5
+        },
+        {
+          "mon": "scizor",
+          "w": 0.5
+        },
+        {
+          "mon": "ampharos",
+          "w": 0.5
+        },
+        {
+          "mon": "hitmontop",
+          "w": 0.5
+        },
+        {
+          "mon": "azumarill",
+          "w": 0.5
+        },
+        {
+          "mon": "quagsire",
+          "w": 0.5
+        },
+        {
+          "mon": "dunsparce",
+          "w": 0.25
+        },
+        {
+          "mon": "qwilfish",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "ariados",
+        "heracross",
+        "forretress"
+      ],
+      "legendaries": [
+        "celebi"
+      ],
+      "weather": [
+        "clear",
+        "clear",
+        "rain"
+      ]
+    },
+    {
+      "key": "iris",
+      "name": "Ciudad Iris",
+      "desc": "Arces rojos, la Torre Quemada en ruinas y, en el horizonte, la Torre Hojalata. Por aquí corren las bestias legendarias.",
+      "types": [
+        "ghost",
+        "fire",
+        "normal"
+      ],
+      "late": [
+        "dark",
+        "psychic"
+      ],
+      "enemies": [
+        {
+          "mon": "hoothoot",
+          "w": 1
+        },
+        {
+          "mon": "spinarak",
+          "w": 1
+        },
+        {
+          "mon": "sentret",
+          "w": 1
+        },
+        {
+          "mon": "natu",
+          "w": 1
+        },
+        {
+          "mon": "snubbull",
+          "w": 1
+        },
+        {
+          "mon": "teddiursa",
+          "w": 1
+        },
+        {
+          "mon": "stantler",
+          "w": 1
+        },
+        {
+          "mon": "girafarig",
+          "w": 1
+        },
+        {
+          "mon": "eevee",
+          "w": 1
+        },
+        {
+          "mon": "ponyta",
+          "w": 1
+        },
+        {
+          "mon": "growlithe",
+          "w": 1
+        },
+        {
+          "mon": "vulpix",
+          "w": 1
+        },
+        {
+          "mon": "magmar",
+          "w": 1
+        },
+        {
+          "mon": "gastly",
+          "w": 1
+        },
+        {
+          "mon": "drowzee",
+          "w": 1
+        },
+        {
+          "mon": "smeargle",
+          "w": 1
+        },
+        {
+          "mon": "ursaring",
+          "w": 0.5
+        },
+        {
+          "mon": "houndoom",
+          "w": 0.5
+        },
+        {
+          "mon": "xatu",
+          "w": 0.5
+        },
+        {
+          "mon": "misdreavus",
+          "w": 0.5
+        },
+        {
+          "mon": "umbreon",
+          "w": 0.5
+        },
+        {
+          "mon": "ariados",
+          "w": 0.5
+        },
+        {
+          "mon": "granbull",
+          "w": 0.5
+        },
+        {
+          "mon": "sudowoodo",
+          "w": 0.5
+        },
+        {
+          "mon": "magcargo",
+          "w": 0.5
+        },
+        {
+          "mon": "murkrow",
+          "w": 0.5
+        },
+        {
+          "mon": "ledian",
+          "w": 0.5
+        },
+        {
+          "mon": "hitmontop",
+          "w": 0.5
+        },
+        {
+          "mon": "ampharos",
+          "w": 0.5
+        },
+        {
+          "mon": "togetic",
+          "w": 0.5
+        },
+        {
+          "mon": "espeon",
+          "w": 0.5
+        },
+        {
+          "mon": "furret",
+          "w": 0.5
+        },
+        {
+          "mon": "noctowl",
+          "w": 0.5
+        },
+        {
+          "mon": "jumpluff",
+          "w": 0.5
+        },
+        {
+          "mon": "dunsparce",
+          "w": 0.25
+        },
+        {
+          "mon": "phanpy",
+          "w": 0.25
+        },
+        {
+          "mon": "donphan",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "ursaring",
+        "houndoom",
+        "xatu"
+      ],
+      "legendaries": [
+        "ho-oh"
+      ],
+      "weather": [
+        "clear",
+        "clear",
+        "fog"
+      ]
+    },
+    {
+      "key": "furia",
+      "name": "Lago de la Furia",
+      "desc": "Un lago enorme bajo la tormenta. Una señal extraña enfurece a sus Pokémon... y algo rojo nada en el fondo.",
+      "types": [
+        "water",
+        "dragon",
+        "poison"
+      ],
+      "late": [
+        "dark",
+        "flying"
+      ],
+      "enemies": [
+        {
+          "mon": "magikarp",
+          "w": 1
+        },
+        {
+          "mon": "poliwag",
+          "w": 1
+        },
+        {
+          "mon": "goldeen",
+          "w": 1
+        },
+        {
+          "mon": "wooper",
+          "w": 1
+        },
+        {
+          "mon": "marill",
+          "w": 1
+        },
+        {
+          "mon": "dratini",
+          "w": 1
+        },
+        {
+          "mon": "horsea",
+          "w": 1
+        },
+        {
+          "mon": "remoraid",
+          "w": 1
+        },
+        {
+          "mon": "chinchou",
+          "w": 1
+        },
+        {
+          "mon": "koffing",
+          "w": 1
+        },
+        {
+          "mon": "grimer",
+          "w": 1
+        },
+        {
+          "mon": "rattata",
+          "w": 1
+        },
+        {
+          "mon": "zubat",
+          "w": 1
+        },
+        {
+          "mon": "murkrow",
+          "w": 1
+        },
+        {
+          "mon": "houndour",
+          "w": 1
+        },
+        {
+          "mon": "spearow",
+          "w": 1
+        },
+        {
+          "mon": "psyduck",
+          "w": 1
+        },
+        {
+          "mon": "quagsire",
+          "w": 0.5
+        },
+        {
+          "mon": "lanturn",
+          "w": 0.5
+        },
+        {
+          "mon": "kingdra",
+          "w": 0.5
+        },
+        {
+          "mon": "octillery",
+          "w": 0.5
+        },
+        {
+          "mon": "mantine",
+          "w": 0.5
+        },
+        {
+          "mon": "gyarados",
+          "w": 0.5
+        },
+        {
+          "mon": "crobat",
+          "w": 0.5
+        },
+        {
+          "mon": "azumarill",
+          "w": 0.5
+        },
+        {
+          "mon": "politoed",
+          "w": 0.5
+        },
+        {
+          "mon": "seaking",
+          "w": 0.5
+        },
+        {
+          "mon": "houndoom",
+          "w": 0.5
+        },
+        {
+          "mon": "dragonair",
+          "w": 0.5
+        },
+        {
+          "mon": "slowking",
+          "w": 0.5
+        },
+        {
+          "mon": "weezing",
+          "w": 0.5
+        },
+        {
+          "mon": "qwilfish",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "quagsire",
+        "lanturn",
+        "kingdra"
+      ],
+      "legendaries": [
+        "suicune"
+      ],
+      "weather": [
+        "rain",
+        "clear",
+        "rain"
+      ]
+    },
+    {
+      "key": "plateado",
+      "name": "Monte Plateado",
+      "desc": "La montaña más alta de Johto. Solo los más fuertes llegan a la cumbre, y las rocas sueltas no perdonan a nadie.",
+      "types": [
+        "rock",
+        "dark",
+        "steel"
+      ],
+      "late": [
+        "ice",
+        "fighting"
+      ],
+      "enemies": [
+        {
+          "mon": "larvitar",
+          "w": 1
+        },
+        {
+          "mon": "sneasel",
+          "w": 1
+        },
+        {
+          "mon": "phanpy",
+          "w": 1
+        },
+        {
+          "mon": "teddiursa",
+          "w": 1
+        },
+        {
+          "mon": "misdreavus",
+          "w": 1
+        },
+        {
+          "mon": "geodude",
+          "w": 1
+        },
+        {
+          "mon": "onix",
+          "w": 1
+        },
+        {
+          "mon": "machop",
+          "w": 1
+        },
+        {
+          "mon": "zubat",
+          "w": 1
+        },
+        {
+          "mon": "swinub",
+          "w": 1
+        },
+        {
+          "mon": "delibird",
+          "w": 1
+        },
+        {
+          "mon": "skarmory",
+          "w": 1
+        },
+        {
+          "mon": "magnemite",
+          "w": 1
+        },
+        {
+          "mon": "ponyta",
+          "w": 1
+        },
+        {
+          "mon": "doduo",
+          "w": 1
+        },
+        {
+          "mon": "houndour",
+          "w": 1
+        },
+        {
+          "mon": "murkrow",
+          "w": 1
+        },
+        {
+          "mon": "tyrogue",
+          "w": 1
+        },
+        {
+          "mon": "scizor",
+          "w": 0.5
+        },
+        {
+          "mon": "piloswine",
+          "w": 0.5
+        },
+        {
+          "mon": "steelix",
+          "w": 0.5
+        },
+        {
+          "mon": "tyranitar",
+          "w": 0.5
+        },
+        {
+          "mon": "pupitar",
+          "w": 0.5
+        },
+        {
+          "mon": "ursaring",
+          "w": 0.5
+        },
+        {
+          "mon": "donphan",
+          "w": 0.5
+        },
+        {
+          "mon": "golem",
+          "w": 0.5
+        },
+        {
+          "mon": "houndoom",
+          "w": 0.5
+        },
+        {
+          "mon": "magneton",
+          "w": 0.5
+        },
+        {
+          "mon": "machamp",
+          "w": 0.5
+        },
+        {
+          "mon": "sudowoodo",
+          "w": 0.5
+        },
+        {
+          "mon": "hitmontop",
+          "w": 0.5
+        },
+        {
+          "mon": "golbat",
+          "w": 0.5
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "sneasel",
+        "skarmory",
+        "scizor"
+      ],
+      "legendaries": [
+        "entei"
+      ],
+      "weather": [
+        "clear",
+        "hail",
+        "sand"
+      ]
+    },
+    {
+      "key": "graveyard",
+      "name": "Torre Lavanda",
+      "desc": "Niebla, lápidas y susurros. Aquí los fantasmas no descansan.",
+      "types": [
+        "ghost",
+        "poison",
+        "dark"
+      ],
+      "late": [
+        "psychic"
+      ],
+      "enemies": [
+        {
+          "mon": "gengar",
+          "w": 0.5
+        },
+        {
+          "mon": "weezing",
+          "w": 0.5
+        },
+        {
+          "mon": "hypno",
+          "w": 0.5
+        }
+      ],
+      "bosses": [
+        "gengar",
+        "weezing",
+        "hypno"
+      ],
+      "legendaries": [
+        "mewtwo"
+      ],
+      "weather": [
+        "fog",
+        "clear",
+        "rain"
+      ]
+    },
+    {
+      "key": "wilds",
+      "name": "Valle Salvaje",
+      "desc": "Montañas, ríos y bosques sin fin. Entra, saquea y sal a tiempo.",
+      "types": [
+        "normal",
+        "grass",
+        "bug",
+        "flying",
+        "water",
+        "ground",
+        "rock",
+        "fighting",
+        "poison",
+        "electric",
+        "fire",
+        "psychic",
+        "ice"
+      ],
+      "late": [
+        "dragon",
+        "ghost"
+      ],
+      "enemies": [
+        {
+          "mon": "pikachu",
+          "w": 1
+        },
+        {
+          "mon": "psyduck",
+          "w": 1
+        },
+        {
+          "mon": "poliwag",
+          "w": 1
+        },
+        {
+          "mon": "geodude",
+          "w": 1
+        },
+        {
+          "mon": "ponyta",
+          "w": 1
+        },
+        {
+          "mon": "slowpoke",
+          "w": 1
+        },
+        {
+          "mon": "gastly",
+          "w": 1
+        },
+        {
+          "mon": "drowzee",
+          "w": 1
+        },
+        {
+          "mon": "cubone",
+          "w": 1
+        },
+        {
+          "mon": "rhyhorn",
+          "w": 1
+        },
+        {
+          "mon": "kangaskhan",
+          "w": 1
+        },
+        {
+          "mon": "scyther",
+          "w": 1
+        },
+        {
+          "mon": "pinsir",
+          "w": 1
+        },
+        {
+          "mon": "tauros",
+          "w": 1
+        },
+        {
+          "mon": "magikarp",
+          "w": 1
+        },
+        {
+          "mon": "lapras",
+          "w": 1
+        },
+        {
+          "mon": "eevee",
+          "w": 1
+        },
+        {
+          "mon": "snorlax",
+          "w": 1
+        },
+        {
+          "mon": "nidoking",
+          "w": 0.5
+        },
+        {
+          "mon": "raticate",
+          "w": 0.5
+        },
+        {
+          "mon": "parasect",
+          "w": 0.5
+        },
+        {
+          "mon": "arbok",
+          "w": 0.5
+        },
+        {
+          "mon": "pidgeotto",
+          "w": 0.5
+        },
+        {
+          "mon": "fearow",
+          "w": 0.5
+        },
+        {
+          "mon": "victreebel",
+          "w": 0.5
+        },
+        {
+          "mon": "pidgeot",
+          "w": 0.5
+        },
+        {
+          "mon": "venomoth",
+          "w": 0.5
+        },
+        {
+          "mon": "primeape",
+          "w": 0.5
+        },
+        {
+          "mon": "onix",
+          "w": 0.5
+        },
+        {
+          "mon": "rapidash",
+          "w": 0.5
+        },
+        {
+          "mon": "omastar",
+          "w": 0.5
+        },
+        {
+          "mon": "kabutops",
+          "w": 0.5
+        },
+        {
+          "mon": "gyarados",
+          "w": 0.5
+        },
+        {
+          "mon": "rhydon",
+          "w": 0.5
+        },
+        {
+          "mon": "butterfree",
+          "w": 0.5
+        },
+        {
+          "mon": "beedrill",
+          "w": 0.5
+        },
+        {
+          "mon": "nidorina",
+          "w": 0.5
+        },
+        {
+          "mon": "nidorino",
+          "w": 0.5
+        },
+        {
+          "mon": "exeggutor",
+          "w": 0.5
+        },
+        {
+          "mon": "golem",
+          "w": 0.5
+        },
+        {
+          "mon": "vileplume",
+          "w": 0.5
+        },
+        {
+          "mon": "nidoqueen",
+          "w": 0.5
+        },
+        {
+          "mon": "dunsparce",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        },
+        {
+          "mon": "steelix",
+          "w": 0.25
+        },
+        {
+          "mon": "qwilfish",
+          "w": 0.25
+        },
+        {
+          "mon": "phanpy",
+          "w": 0.25
+        },
+        {
+          "mon": "donphan",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "scyther",
+        "pinsir",
+        "nidoking"
+      ],
+      "legendaries": [],
+      "weather": [
+        "clear",
+        "clear",
+        "rain",
+        "fog"
+      ]
+    },
+    {
+      "key": "safari",
+      "name": "Zona Safari",
+      "desc": "Áreas cerradas por puertas, casas de descanso con llave y Pokémon que no se ven en ningún otro sitio.",
+      "types": [
+        "normal",
+        "grass",
+        "bug",
+        "poison",
+        "ground",
+        "rock",
+        "water",
+        "psychic",
+        "dragon"
+      ],
+      "late": [
+        "dragon",
+        "ground"
+      ],
+      "enemies": [
+        {
+          "mon": "nidoran-f",
+          "w": 1
+        },
+        {
+          "mon": "nidoran-m",
+          "w": 1
+        },
+        {
+          "mon": "paras",
+          "w": 1
+        },
+        {
+          "mon": "venonat",
+          "w": 1
+        },
+        {
+          "mon": "exeggcute",
+          "w": 1
+        },
+        {
+          "mon": "doduo",
+          "w": 1
+        },
+        {
+          "mon": "rhyhorn",
+          "w": 1
+        },
+        {
+          "mon": "kangaskhan",
+          "w": 1
+        },
+        {
+          "mon": "scyther",
+          "w": 1
+        },
+        {
+          "mon": "pinsir",
+          "w": 1
+        },
+        {
+          "mon": "tauros",
+          "w": 1
+        },
+        {
+          "mon": "chansey",
+          "w": 1
+        },
+        {
+          "mon": "dratini",
+          "w": 1
+        },
+        {
+          "mon": "rhydon",
+          "w": 0.5
+        },
+        {
+          "mon": "dragonite",
+          "w": 0.5
+        },
+        {
+          "mon": "gyarados",
+          "w": 0.5
+        },
+        {
+          "mon": "dragonair",
+          "w": 0.5
+        },
+        {
+          "mon": "lapras",
+          "w": 0.5
+        },
+        {
+          "mon": "dunsparce",
+          "w": 0.25
+        },
+        {
+          "mon": "gligar",
+          "w": 0.25
+        },
+        {
+          "mon": "steelix",
+          "w": 0.25
+        }
+      ],
+      "bosses": [
+        "rhyhorn",
+        "kangaskhan",
+        "tauros"
+      ],
+      "legendaries": [],
+      "weather": [
+        "clear",
+        "clear",
+        "fog",
+        "rain"
+      ]
+    },
+    {
+      "key": "newisland",
+      "name": "Isla Nueva",
+      "desc": "La isla de Mewtwo, entre tormentas. Sus clones de los jefes más fuertes de cada región te esperan sala a sala.",
+      "types": [
+        "psychic",
+        "normal",
+        "poison",
+        "electric",
+        "water"
+      ],
+      "late": [
+        "ghost",
+        "dark"
+      ],
+      "enemies": [
+        {
+          "mon": "ditto",
+          "w": 1
+        },
+        {
+          "mon": "porygon",
+          "w": 1
+        },
+        {
+          "mon": "magnemite",
+          "w": 1
+        },
+        {
+          "mon": "abra",
+          "w": 1
+        },
+        {
+          "mon": "drowzee",
+          "w": 1
+        },
+        {
+          "mon": "voltorb",
+          "w": 1
+        },
+        {
+          "mon": "gastly",
+          "w": 1
+        },
+        {
+          "mon": "zubat",
+          "w": 1
+        },
+        {
+          "mon": "tentacool",
+          "w": 1
+        },
+        {
+          "mon": "koffing",
+          "w": 1
+        },
+        {
+          "mon": "mewtwo",
+          "w": 0.5
+        }
+      ],
+      "bosses": [
+        "mewtwo"
+      ],
+      "legendaries": [
+        "mewtwo"
+      ],
+      "weather": [
+        "clear"
+      ]
+    }
+  ],
+  "lab": [
+    {
+      "key": "slot-move",
+      "name": "4.º movimiento",
+      "desc": "Desbloquea el cuarto hueco de movimiento.",
+      "max": 1
+    },
+    {
+      "key": "slot-vit",
+      "name": "Huecos de vitamina",
+      "desc": "+1 hueco de vitamina por nivel.",
+      "max": 2
+    },
+    {
+      "key": "reroll",
+      "name": "Refrescar",
+      "desc": "+1 uso de Refrescar ofertas por partida.",
+      "max": 6
+    },
+    {
+      "key": "skip",
+      "name": "Saltar",
+      "desc": "+1 uso de Saltar mejora por partida (te da Pokédólares).",
+      "max": 6
+    },
+    {
+      "key": "banish",
+      "name": "Desterrar",
+      "desc": "+1 uso de Desterrar: elimina una opción del resto de la partida.",
+      "max": 6
+    },
+    {
+      "key": "choice4",
+      "name": "Cuarta opción",
+      "desc": "Las subidas de nivel ofrecen 4 opciones.",
+      "max": 1
+    },
+    {
+      "key": "dmg",
+      "name": "Entrenamiento",
+      "desc": "+4% daño por nivel.",
+      "max": 8,
+      "stat": "damage",
+      "per": 0.04
+    },
+    {
+      "key": "hp",
+      "name": "Resistencia",
+      "desc": "+8 PS máx. por nivel.",
+      "max": 8,
+      "stat": "maxHp",
+      "per": 8
+    },
+    {
+      "key": "spd",
+      "name": "Agilidad",
+      "desc": "+2,5% velocidad por nivel.",
+      "max": 6,
+      "stat": "moveSpeed",
+      "per": 0.025
+    },
+    {
+      "key": "xp",
+      "name": "Estudio",
+      "desc": "+5% experiencia por nivel.",
+      "max": 6,
+      "stat": "xpGain",
+      "per": 0.05
+    },
+    {
+      "key": "gold",
+      "name": "Comercio",
+      "desc": "+8% Pokédólares por nivel.",
+      "max": 6,
+      "stat": "gold",
+      "per": 0.08
+    },
+    {
+      "key": "luck",
+      "name": "Fortuna",
+      "desc": "+5 suerte por nivel.",
+      "max": 6,
+      "stat": "luck",
+      "per": 5
+    },
+    {
+      "key": "magnet",
+      "name": "Magnetismo",
+      "desc": "+0,6 recogida por nivel.",
+      "max": 5,
+      "stat": "pickupRange",
+      "per": 0.6
+    },
+    {
+      "key": "regen",
+      "name": "Restos",
+      "desc": "+0,2 regeneración por nivel.",
+      "max": 5,
+      "stat": "regen",
+      "per": 0.2
+    },
+    {
+      "key": "armor",
+      "name": "Coraza",
+      "desc": "+2 armadura por nivel.",
+      "max": 6,
+      "stat": "armor",
+      "per": 2
+    },
+    {
+      "key": "revive",
+      "name": "Revivir",
+      "desc": "Empiezas con un Revivir Máximo.",
+      "max": 1
+    },
+    {
+      "key": "research",
+      "name": "Investigación",
+      "desc": "+25% progreso de investigación por nivel.",
+      "max": 4
+    },
+    {
+      "key": "party",
+      "name": "Equipo de apoyo",
+      "desc": "+1 hueco para Alfas capturados (de 2 a 3).",
+      "max": 1
+    },
+    {
+      "key": "archive",
+      "name": "Archivo",
+      "desc": "+5 huecos del Archivo por nivel. Además, cada objeto que desbloquees te da 1 hueco más. Los objetos archivados no salen en las Poké Balls ni en la tienda.",
+      "max": 6
+    },
+    {
+      "key": "crit",
+      "name": "Precisión",
+      "desc": "+1% crítico por nivel.",
+      "max": 5,
+      "stat": "critChance",
+      "per": 0.01
+    },
+    {
+      "key": "atkspd",
+      "name": "Celeridad",
+      "desc": "+2% velocidad de ataque por nivel.",
+      "max": 5,
+      "stat": "attackSpeed",
+      "per": 0.02
+    },
+    {
+      "key": "area",
+      "name": "Expansión",
+      "desc": "+3% área por nivel.",
+      "max": 5,
+      "stat": "area",
+      "per": 0.03
+    },
+    {
+      "key": "ult",
+      "name": "Sintonía",
+      "desc": "La Ultimate se carga un 4% más rápido por nivel.",
+      "max": 5
+    },
+    {
+      "key": "bag",
+      "name": "Mochila grande",
+      "desc": "Puedes llevarte 3 objetos de la Mochila a cada partida (en vez de 2).",
+      "max": 1
+    },
+    {
+      "key": "affinity",
+      "name": "Afinidad",
+      "desc": "Mejora los huecos de tus ataques favoritos: cuanto más rara es su rareza, más a menudo salen.",
+      "max": 18
+    }
+  ],
   "dict": {
     " · {w}/3 oleadas": " · {w}/3 ondate",
     " · empezó como {name}": " · è partito come {name}",

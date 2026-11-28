@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'vitest'
 import {
+  isMapDef, isMapList, isLabUpgrade, isLabList,
   isMoveDef, isFusionDef, isItemDef, isRelicDef, isMon, isPassiveMap, isDict, isTypeChart,
   isStatsFn, isClassFn, isFusionResolver, findBaseStats, withBase, monTypes,
   isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
@@ -199,5 +200,30 @@ describe('file di /data/, roster e stagione (forme sintetiche)', () => {
     expect(isStatsFn(statsFn, mon)).toBe(true)
     expect(isClassFn(clsFn, mon)).toBe(true)
     expect(statsCallArgs(mon, 5)[3]).toEqual([base, 5, {}])
+  })
+})
+
+describe('mappe e Laboratorio', () => {
+  const map = { id: 'forest', name: 'Bosque', desc: 'd', size: 360, types: ['grass'], residents: [1, 2], weather: ['clear'] }
+  const up = (id: string, stat?: string) => ({ id, name: id, desc: 'd', icon: 'i', max: 3, ...(stat ? { stat, per: 0.1 } : {}) })
+  test('isMapDef riconosce la forma e rifiuta tipi o abitanti non validi', () => {
+    expect(isMapDef(map)).toBe(true)
+    expect(isMapDef({ ...map, types: ['erba'] })).toBe(false)
+    expect(isMapDef({ ...map, residents: ['x'] })).toBe(false)
+    expect(isMapDef({ ...map, key: 'k' })).toBe(false)
+    expect(isMapDef({ ...map, weather: undefined })).toBe(false)
+    expect(isMapDef({ ...map, size: undefined, residents: undefined })).toBe(true)
+  })
+  test('isMapList vuole almeno 4 mappe', () => {
+    expect(isMapList([map, map, map, map])).toBe(true)
+    expect(isMapList([map, map, map])).toBe(false)
+  })
+  test('isLabList vuole almeno 8 voci e 3 con statistica', () => {
+    const list = [up('a'), up('b'), up('c'), up('d'), up('e'), up('f', 'damage'), up('g', 'maxHp'), up('h', 'armor')]
+    expect(list.every(isLabUpgrade)).toBe(true)
+    expect(isLabList(list)).toBe(true)
+    expect(isLabList(list.slice(0, 7))).toBe(false)
+    expect(isLabList(list.map(u => ({ ...u, stat: undefined, per: undefined })))).toBe(false)
+    expect(isLabUpgrade({ ...up('x'), rarity: 1 })).toBe(false)
   })
 })

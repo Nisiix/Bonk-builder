@@ -9,12 +9,12 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PK_TYPES, STAT_KEYS, MOVE_CLASSES, gameDataSchema } from '../../src/engine/schema'
-import type { FusionDef, GameData, ItemDef, Mod, Mon, MoveDef, PassiveDef, PkType, RelicDef, StatKey } from '../../src/engine/types'
+import type { FusionDef, GameData, ItemDef, LabUpgrade, MapDef, Mod, Mon, MoveDef, PassiveDef, PkType, RelicDef, StatKey } from '../../src/engine/types'
 import {
   isObj, isPkType, entriesOf, isMoveDef, isFusionDef, isItemDef, isRelicDef, isMon, isPassiveMap, isDict, isTypeChart,
   findBaseStats, monTypes, monKey, relicParams,
   isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
-  isRosterEntry, isSeasonConfig,
+  isRosterEntry, isSeasonConfig, isMapList, isLabList,
 } from './detectors'
 import { FnHandle, openGame, type BuiltMoves } from './serve-and-load'
 import { downloadAssets } from './download'
@@ -66,6 +66,9 @@ interface Candidates {
   roster: Map<number, Obj>
   /** ultima specie usata dal gioco in questa stagione (`maxDex`), se trovata */
   maxDex: number | null
+  /** elenco delle mappe e del Laboratorio, come nei bundle (il primo trovato) */
+  maps: Obj[] | null
+  lab: Obj[] | null
 }
 
 const toObj = (x: unknown): Obj => (x instanceof Map ? Object.fromEntries(x) : (x as Obj))
@@ -92,6 +95,7 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
   const c: Candidates = {
     mons: new Map(), moves: new Map(), fusions: new Map(), items: new Map(), relics: new Map(), passives: new Map(),
     typeChart: null, dict: Object.create(null) as Record<string, string>, functions: [], roster: new Map(), maxDex: null,
+    maps: null, lab: null,
   }
   const origin = new Map<string, string>() // "categoria:chiave" → file
   const fusionMoves = new Set<string>() // mosse con arch "fusion": devono avere una FusionDef con la stessa chiave
@@ -112,6 +116,16 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
     }
     walk(ns, (v, path) => {
       if (v instanceof FnHandle) { c.functions.push({ file, path: path.join('.'), fn: v }); return }
+      if (isMapList(v)) {
+        if (!c.maps) c.maps = (v as unknown[]).filter(isObj)
+        else if (fingerprint(c.maps) !== fingerprint((v as unknown[]).filter(isObj))) w.add(`mappe: un secondo elenco diverso in ${file} (tengo il primo)`)
+        return false
+      }
+      if (isLabList(v)) {
+        if (!c.lab) c.lab = (v as unknown[]).filter(isObj)
+        else if (fingerprint(c.lab) !== fingerprint((v as unknown[]).filter(isObj))) w.add(`laboratorio: un secondo elenco diverso in ${file} (tengo il primo)`)
+        return false
+      }
       if (isFusionDef(v)) { putFirst('fusions', (v as Obj).key as string, v as Obj); return false }
       if (isMoveDef(v)) {
         // le fusioni compaiono anche come "mosse" (arch fusion, id 50000+): restano solo come FusionDef
@@ -185,8 +199,12 @@ function normMon(raw: Obj, w: Warnings): Mon {
   if (!learnSrc) w.add('mons: nessun elenco di mosse apprendibili')
   const learnable = (learnSrc ?? []).map(x => (typeof x === 'string' ? x : isObj(x) && typeof x.key === 'string' ? x.key : null)).filter((x): x is string => !!x)
   const passive = [raw.passive, raw.passiveKey, raw.ability].find(x => typeof x === 'string' && x.length) as string | undefined
-  return { key, name: str(raw.name, key), types, base: findBaseStats(raw)!, ...(passive ? { passive } : {}), learnable }
+  return { key, name: str(raw.name, key), types, base: findBaseStats(raw)!, ...(passive ? { passive } : {}), learnable, ...evoStageOf(raw) }
 }
+
+/** Stadio evolutivo della specie (0 base, 1 prima evoluzione, 2 seconda), se il dato c'è. */
+const evoStageOf = (raw: Obj): { evoStage?: number } =>
+  Number.isInteger(raw.evoStage) && (raw.evoStage as number) >= 0 ? { evoStage: raw.evoStage as number } : {}
 
 const MOVE_NUM_DEFAULTS: [keyof MoveDef, number][] = [
   ['dmg', 0], ['cd', 0], ['count', 1], ['area', 0], ['speed', 0], ['dur', 0], ['pierce', 0], ['statusChance', 0],
@@ -300,6 +318,61 @@ function normTypeChart(raw: Obj | null): GameData['typeChart'] {
   return out as GameData['typeChart']
 }
 
+/**
+ * Pesi dei nemici di una mappa nella stima dell'efficacia dei tipi. Sono una stima, non un dato del
+ * gioco: gli abitanti compaiono sempre, boss, guardiani, totem ed evocatori meno spesso, gli speciali di rado.
+ */
+export const MAP_ENEMY_WEIGHTS = { residents: 1, bosses: 0.5, guardians: 0.5, totems: 0.5, summoners: 0.5, specials: 0.25 } as const
+
+const flatInts = (x: unknown): number[] => (Array.isArray(x) ? x.flat(2).filter((n): n is number => Number.isInteger(n)) : [])
+
+/** Mappe con i nemici risolti da id di specie a chiave; i Pokémon che non sono tra i `mons` si scartano. */
+function normMaps(raw: Obj[] | null, species: Obj[] | null, mons: Mon[], w: Warnings): MapDef[] {
+  if (!raw) { w.add('mappe non trovate nei bundle: niente scelta della mappa'); return [] }
+  const known = new Set(mons.map(m => m.key))
+  const keyById = new Map((species ?? []).filter(isObj).map(s => [s.id as number, monKey(s)]))
+  const missing = new Set<number>()
+  const keys = (ids: number[]) => {
+    const out: string[] = []
+    for (const id of ids) {
+      const k = keyById.get(id)
+      if (k && known.has(k)) { if (!out.includes(k)) out.push(k) } else missing.add(id)
+    }
+    return out
+  }
+  const out = raw.map((m): MapDef => {
+    const weight = new Map<string, number>()
+    for (const [field, wt] of Object.entries(MAP_ENEMY_WEIGHTS)) {
+      for (const k of keys(flatInts(m[field]))) weight.set(k, Math.max(weight.get(k) ?? 0, wt))
+    }
+    const types = (Array.isArray(m.types) ? m.types : []).filter(isPkType)
+    return {
+      key: m.id as string, name: str(m.name, m.id as string), desc: str(m.desc, ''), types,
+      late: (Array.isArray(m.late) ? m.late : []).filter(isPkType),
+      enemies: [...weight].map(([mon, wt]) => ({ mon, w: wt })),
+      bosses: keys(flatInts(m.bosses)), legendaries: keys(flatInts(m.legendaries)),
+      weather: (Array.isArray(m.weather) ? m.weather : []).filter((x): x is string => typeof x === 'string'),
+    }
+  })
+  if (missing.size) w.add(`mappe: ${missing.size} specie nemiche non presenti tra i Pokémon estratti (scartate): ${sample([...missing].map(String))}`)
+  const empty = out.filter(m => !m.enemies.length).map(m => m.key)
+  if (empty.length) w.add(`mappe senza nemici tra i Pokémon estratti (scartate): ${sample(empty)}`)
+  return out.filter(m => m.enemies.length)
+}
+
+function normLab(raw: Obj[] | null, w: Warnings): LabUpgrade[] {
+  if (!raw) { w.add('Laboratorio non trovato nei bundle: niente opzione "Laboratorio al massimo"'); return [] }
+  return raw.map((u): LabUpgrade => {
+    const key = u.id as string
+    const out: LabUpgrade = { key, name: str(u.name, key), desc: str(u.desc, ''), max: u.max as number }
+    if (u.stat !== undefined) {
+      if (isStatKey(u.stat) && num(u.per) !== undefined) { out.stat = u.stat; out.per = u.per as number }
+      else w.add(`laboratorio/${key}: statistica sconosciuta "${String(u.stat)}" scartata`)
+    }
+    return out
+  })
+}
+
 // ---------------------------------------------------------------- file di /data/
 
 /** I JSON di /data/ che il registro del gioco carica all'avvio, riconosciuti per forma. */
@@ -375,7 +448,7 @@ function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: War
     if (!passive) noPassive.push(key)
     if (!learn.size) noMoves.push(key)
     c.mons.set(key, s)
-    out.push({ key, name: str(s.name, key), types: monTypes(s)! as Mon['types'], base: findBaseStats(s)!, ...(passive ? { passive } : {}), learnable: [...learn] })
+    out.push({ key, name: str(s.name, key), types: monTypes(s)! as Mon['types'], base: findBaseStats(s)!, ...(passive ? { passive } : {}), learnable: [...learn], ...evoStageOf(s) })
   }
   if (kitMissing.length) w.add(`mons: ${kitMissing.length} mosse del kit del roster non trovate tra le mosse del gioco (scartate): ${sample(kitMissing)}`)
   if (noPassive.length) w.add(`mons: ${noPassive.length} senza passiva (né dal roster né da abilities.json): ${sample(noPassive)}`)
@@ -431,6 +504,11 @@ export function extractGameData(
     passives: [...c.passives].map(([k, p]) => normPassive(k, p, w, abilityByKey)),
     typeChart: normTypeChart(typeChart),
   }
+  const allMons = [...bundleMons, ...fromData.mons]
+  const maps = normMaps(c.maps, d.species, allMons, w)
+  if (maps.length) data.maps = maps
+  const lab = normLab(c.lab, w)
+  if (lab.length) data.lab = lab
   if (Object.keys(c.dict).length) data.dict = c.dict
   else w.add('dizionario ES→IT non trovato nel bundle it-*')
   const extra = localeDict(d, fromData.mons, c.mons, gameMoves)
@@ -554,7 +632,7 @@ export function planArmorOutput(dir: string, version: string): { doc: string | n
 export function formatSummary(data: GameData, warnings: string[]): string {
   const lines = [
     `Versione ${data.version} (${data.extractedAt})`,
-    `  mons ${data.mons.length}, moves ${data.moves.length}, fusions ${data.fusions.length}, items ${data.items.length}, relics ${data.relics.length}, passives ${data.passives.length}, typeChart ${Object.keys(data.typeChart).length} tipi, dict ${Object.keys(data.dict ?? {}).length} voci`,
+    `  mons ${data.mons.length}, moves ${data.moves.length}, fusions ${data.fusions.length}, items ${data.items.length}, relics ${data.relics.length}, passives ${data.passives.length}, typeChart ${Object.keys(data.typeChart).length} tipi, dict ${Object.keys(data.dict ?? {}).length} voci, maps ${data.maps?.length ?? 0}, lab ${data.lab?.length ?? 0}`,
   ]
   if (warnings.length) lines.push(`Avvisi (${warnings.length}):`, ...warnings.map(w => `  - ${w}`))
   return lines.join('\n')

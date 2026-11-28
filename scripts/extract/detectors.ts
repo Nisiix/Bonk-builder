@@ -231,6 +231,25 @@ export const isRosterEntry = (x: unknown): boolean =>
 export const isSeasonConfig = (x: unknown): boolean =>
   isObj(x) && isInt(x.maxDex) && (x.maxDex as number) > 0 && has(x, 'season')
 
+/** Mappa del gioco: `{id, name, types, weather, residents?: [id di specie], …}` (non tutte hanno `size` o abitanti). */
+export const isMapDef = (x: unknown): boolean =>
+  isObj(x) && isStr(x.id) && isStr(x.name) && !has(x, 'key')
+  && Array.isArray(x.types) && x.types.length > 0 && x.types.every(isPkType)
+  && Array.isArray(x.weather) && x.weather.every(isStr)
+  && (x.residents === undefined || (Array.isArray(x.residents) && x.residents.every(isInt)))
+
+/** Elenco delle mappe: almeno 4 voci, quasi tutte mappe. */
+export const isMapList = (x: unknown): boolean => Array.isArray(x) && x.length >= 4 && mostly(x, isMapDef)
+
+/** Potenziamento del Laboratorio: `{id, name, desc, icon, max, stat?, per?}`. */
+export const isLabUpgrade = (x: unknown): boolean =>
+  isObj(x) && isStr(x.id) && isStr(x.name) && typeof x.desc === 'string' && isStr(x.icon) && isInt(x.max) && (x.max as number) > 0
+  && !has(x, 'key') && !has(x, 'rarity') && (x.stat === undefined || (isStr(x.stat) && typeof x.per === 'number'))
+
+/** Elenco del Laboratorio: almeno 8 voci, quasi tutte potenziamenti, e almeno 3 con una statistica. */
+export const isLabList = (x: unknown): boolean =>
+  Array.isArray(x) && x.length >= 8 && mostly(x, isLabUpgrade) && x.filter(u => isObj(u) && isStr(u.stat)).length >= 3
+
 // ---------------------------------------------------------------- funzioni
 
 /** Pokémon finto usato per provare le funzioni quando non se ne ha uno vero. */

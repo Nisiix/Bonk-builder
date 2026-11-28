@@ -349,3 +349,71 @@ describe('mosse costruite dal gioco', () => {
     expect(ok.warnings.some(w => w.includes('arch "fusion"'))).toBe(false)
   })
 })
+
+describe('extractGameData: mappe, Laboratorio e stadio evolutivo', () => {
+  const base = (n: number) => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n })
+  const species = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, key: `sp-${i + 1}`, name: `Esp ${i + 1}`, types: ['grass'], stats: base(40 + i), evoFrom: null as number | null, evoStage: i % 3, abilities: [] }))
+  const map = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, name: `Mapa ${id}`, desc: 'd', size: 360, types: ['grass', 'bug'], late: ['fairy'], residents: [1, 2, 3], specials: [4],
+    weather: ['clear', 'rain'], bosses: [5], legendaries: [6], guardians: [[5, 1, 7]], totems: [[8, 9]], summoners: [[10]], sky: [1, 2], ...extra,
+  })
+  const lab = [
+    { id: 'slot-move', name: 'Cuarto', desc: 'x', icon: 'tm-case', max: 1 },
+    { id: 'slot-vit', name: 'Vit', desc: 'x', icon: 'protein', max: 2 },
+    { id: 'reroll', name: 'R', desc: 'x', icon: 'rope', max: 6 },
+    { id: 'skip', name: 'S', desc: 'x', icon: 'x', max: 6 },
+    { id: 'dmg', name: 'Entrenamiento', desc: '+4%', icon: 'protein', max: 8, stat: 'damage', per: 0.04 },
+    { id: 'hp', name: 'Resistencia', desc: '+8', icon: 'hp-up', max: 8, stat: 'maxHp', per: 8 },
+    { id: 'atkspd', name: 'Ritmo', desc: '+2%', icon: 'x', max: 5, stat: 'attackSpeed', per: 0.02 },
+    { id: 'weird', name: 'Raro', desc: 'x', icon: 'x', max: 3, stat: 'nonEsiste', per: 1 },
+  ]
+  const modules = {
+    'assets-1.js': {
+      season: { season: 4, maxDex: 19 }, lab,
+      maps: [map('forest'), map('desert', { residents: [1, 20] }), map('coast'), map('cave'), { id: 'vuota', name: 'V', desc: '', types: ['ghost'], weather: [] }],
+    },
+  }
+  const files = { 'pokemon.json': species }
+  const ex = extractGameData(modules, { version: 'v-test', extractedAt: '2026-11-28T00:00:00.000Z' }, files)
+  const d = ex.data
+
+  test('mappe: specie risolte in chiavi, pesi per ruolo (il ruolo più frequente vince)', () => {
+    expect(d.maps).toHaveLength(4)
+    const f = d.maps!.find(m => m.key === 'forest')!
+    expect(f).toMatchObject({ name: 'Mapa forest', types: ['grass', 'bug'], late: ['fairy'], bosses: ['sp-5'], legendaries: ['sp-6'], weather: ['clear', 'rain'] })
+    const w = Object.fromEntries(f.enemies.map(e => [e.mon, e.w]))
+    expect(w).toEqual({ 'sp-1': 1, 'sp-2': 1, 'sp-3': 1, 'sp-4': 0.25, 'sp-5': 0.5, 'sp-7': 0.5, 'sp-8': 0.5, 'sp-9': 0.5, 'sp-10': 0.5 })
+  })
+  test('mappe: specie oltre maxDex scartate con un avviso', () => {
+    const desert = d.maps!.find(m => m.key === 'desert')!
+    expect(desert.enemies.map(e => e.mon)).not.toContain('sp-20')
+    expect(ex.warnings).toContain('mappe: 1 specie nemiche non presenti tra i Pokémon estratti (scartate): 20')
+  })
+  test('mappe senza nemici noti: scartate con un avviso', () => {
+    expect(d.maps!.map(m => m.key)).not.toContain('vuota')
+    expect(ex.warnings).toContain('mappe senza nemici tra i Pokémon estratti (scartate): vuota')
+  })
+  test('Laboratorio: chiave da id, statistica solo se nota', () => {
+    expect(d.lab).toHaveLength(8)
+    expect(d.lab!.find(u => u.key === 'dmg')).toEqual({ key: 'dmg', name: 'Entrenamiento', desc: '+4%', max: 8, stat: 'damage', per: 0.04 })
+    expect(d.lab!.find(u => u.key === 'slot-vit')).toEqual({ key: 'slot-vit', name: 'Vit', desc: 'x', max: 2 })
+    expect(d.lab!.find(u => u.key === 'weird')!.stat).toBeUndefined()
+    expect(ex.warnings).toContain('laboratorio/weird: statistica sconosciuta "nonEsiste" scartata')
+  })
+  test('stadio evolutivo dalle specie', () => {
+    expect(d.mons.find(m => m.key === 'sp-1')!.evoStage).toBe(0)
+    expect(d.mons.find(m => m.key === 'sp-3')!.evoStage).toBe(2)
+  })
+  test('mappe, Laboratorio e Pokémon rispettano lo schema', () => {
+    expect(() => gameDataSchema.shape.maps.parse(d.maps)).not.toThrow()
+    expect(() => gameDataSchema.shape.lab.parse(d.lab)).not.toThrow()
+    expect(() => gameDataSchema.shape.mons.parse(d.mons)).not.toThrow()
+  })
+  test('senza mappe né Laboratorio: un avviso per ciascuno e nessun campo', () => {
+    const ex2 = extractGameData({ 'a.js': { season: { season: 4, maxDex: 19 } } }, { version: 'v', extractedAt: 'x' }, files)
+    expect(ex2.data.maps).toBeUndefined()
+    expect(ex2.data.lab).toBeUndefined()
+    expect(ex2.warnings).toContain('mappe non trovate nei bundle: niente scelta della mappa')
+    expect(ex2.warnings).toContain('Laboratorio non trovato nei bundle: niente opzione "Laboratorio al massimo"')
+  })
+})
