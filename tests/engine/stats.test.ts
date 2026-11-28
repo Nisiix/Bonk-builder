@@ -1,0 +1,22 @@
+import { test, expect } from 'vitest'
+import { computeBaseStats, classBias } from '../../src/engine/stats'
+import type { Mon } from '../../src/engine/types'
+
+const flat: Mon = { key:'t', name:'T', types:['normal'], base:{hp:50,atk:50,def:50,spa:50,spd:50,spe:50}, learnable:[] };
+test('livello 0, statistiche uguali', () => {
+  const s = computeBaseStats(flat, 0);
+  expect(s.maxHp).toBe(115); expect(s.regen).toBeCloseTo(0.5); expect(s.armor).toBeCloseTo(9);
+  expect(s.evasion).toBeCloseTo(0.04); expect(s.moveSpeed).toBeCloseTo(1.04);
+  expect(s.physical).toBeCloseTo(1.02); expect(s.special).toBeCloseTo(1.02); expect(s.damage).toBe(1);
+  expect(s.critChance).toBe(0.05); expect(s.critDamage).toBe(1.75); expect(s.pickupRange).toBe(6);
+});
+test('livello 10 scala PS e danno', () => {
+  const s = computeBaseStats(flat, 10);
+  expect(s.maxHp).toBe(253); expect(s.damage).toBeCloseTo(2.2);
+});
+test('extra si somma', () => { expect(computeBaseStats(flat, 0, { armor: 5 }).armor).toBeCloseTo(14); });
+test('classBias', () => {
+  expect(classBias(flat)).toBeNull();
+  expect(classBias({ ...flat, base: { ...flat.base, atk: 100 } })).toBe('physical');
+  expect(classBias({ ...flat, base: { ...flat.base, spa: 100 } })).toBe('special');
+});
