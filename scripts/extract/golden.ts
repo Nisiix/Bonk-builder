@@ -4,7 +4,7 @@
  */
 import type { GameData, Mon, MoveClass } from '../../src/engine/types'
 import {
-  statsCallArgs, looksLikeStatBlock, classCases, fusionCallArgs, fusionResultKey, FAKE_MON, isObj,
+  statsCallArgs, looksLikeStatBlock, classCases, classCallArgs, fusionCallArgs, fusionResultKey, FAKE_MON, isObj,
 } from './detectors'
 import type { FnHandle } from './serve-and-load'
 import type { Extraction, FnRef } from './extract'
@@ -83,13 +83,15 @@ export async function findStatsFn(call: Caller, refs: FnRef[], mon: unknown, log
   return null
 }
 
-export async function findClassFn(call: Caller, refs: FnRef[], mon: unknown, log: Log = console.warn): Promise<FnRef | null> {
-  outer: for (const ref of ordered(refs, 'stats-')) {
-    for (const c of classCases(mon)) {
-      const r = await tryCall(call, ref, [c.mon], log)
-      if (!r.ok || r.v !== c.expect) continue outer
+export async function findClassFn(call: Caller, refs: FnRef[], mon: unknown, log: Log = console.warn): Promise<{ ref: FnRef; form: number } | null> {
+  for (const ref of ordered(refs, 'stats-')) {
+    forms: for (let form = 0; form < classCallArgs(mon).length; form++) {
+      for (const c of classCases(mon)) {
+        const r = await tryCall(call, ref, classCallArgs(c.mon)[form]!, log)
+        if (!r.ok || r.v !== c.expect) continue forms
+      }
+      return { ref, form }
     }
-    return ref
   }
   return null
 }
@@ -137,7 +139,7 @@ export async function generateGolden(call: Caller, ex: Extraction, opts: GoldenO
   const stats: StatsGoldenCase[] = []
   for (const mon of mons) {
     const raw = rawOf(mon)
-    const cls = classFn ? ((await call(classFn.fn, [raw])) as MoveClass | null) : undefined
+    const cls = classFn ? ((await call(classFn.ref.fn, classCallArgs(raw)[classFn.form]!)) as MoveClass | null) : undefined
     for (const level of GOLDEN_LEVELS) {
       const out = numericOnly(await call(statsFn.ref.fn, statsCallArgs(raw, level)[statsFn.form]!))
       stats.push(cls === undefined ? { mon, level, out } : { mon, level, out, cls })

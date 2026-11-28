@@ -16,7 +16,10 @@ export const STAT_KEYS = [
 ] as const satisfies readonly StatKey[]
 
 export const MOVE_CLASSES = ['physical', 'special'] as const
-export const MOVE_ARCHS = ['strike', 'lob', 'wave', 'fusion', 'weather', 'buff'] as const
+export const MOVE_ARCHS = [
+  'strike', 'lob', 'wave', 'fusion', 'weather', 'buff', 'barrage', 'meteor', 'vortex', 'boomerang', 'cone', 'dash', 'nova',
+  'spin', 'bolt', 'homing', 'aura', 'beam', 'smite', 'drain', 'orbit', 'chain', 'random', 'orb', 'trail', 'trap',
+] as const
 export const FUSION_KINDS = ['signature', 'reaction', 'type', 'glitch'] as const
 
 const pkType = z.enum(PK_TYPES)

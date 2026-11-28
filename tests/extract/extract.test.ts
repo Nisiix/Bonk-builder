@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { walk, extractGameData, checkThresholds, THRESHOLDS, findArmorSnippets } from '../../scripts/extract/extract'
+import { walk, extractGameData, checkThresholds, THRESHOLDS, findArmorSnippets, findArmorFormula, describeArmor } from '../../scripts/extract/extract'
 import { FnHandle } from '../../scripts/extract/serve-and-load'
 import { gameDataSchema } from '../../src/engine/schema'
 import { fixtureData } from '../fixtures/game-data.fixture'
@@ -124,10 +124,11 @@ describe('extractGameData', () => {
   })
   test('normalizza strumenti, scarta i mod sconosciuti con avviso', () => {
     expect(d.items.map(i => i.key)).toEqual(['oran-berry', 'thick-club', 'odd-charm'])
-    expect(d.items[1]).toMatchObject({ name: 'thick-club', mods: [], max: 1 })
+    // senza max vale il predefinito del gioco (max ?? 10), senza avviso
+    expect(d.items[1]).toMatchObject({ name: 'thick-club', mods: [], max: 10 })
     expect(d.items[2]!.mods).toEqual([])
     expect(ex.warnings.some(w => w.includes('typeBoost'))).toBe(true)
-    expect(ex.warnings.some(w => /strumenti.*max/.test(w))).toBe(true)
+    expect(ex.warnings.some(w => /strumenti.*max/.test(w))).toBe(false)
   })
   test('normalizza reliquie piatte e annidate, tiene solo params numerici', () => {
     expect(d.relics).toEqual([
@@ -186,4 +187,124 @@ describe('findArmorSnippets', () => {
     expect(s[0]).toContain('100/(100+n*4)')
   })
   test('nessun risultato se non c\'è armor', () => expect(findArmorSnippets('function f(){return 1}')).toEqual([]))
+})
+
+describe('extractGameData sulle forme reali di reliquie e passive', () => {
+  const ex = extractGameData({
+    'assets-1.js': {
+      relics: [
+        { key: 'r-a', rarity: 0, name: 'Reliquia A', mods: [{ stat: 'damage', mul: 1.05 }], passive: 'Cacciatore', desc: 'Più danno', v: { elite: 0.12 } },
+        { key: 'r-b', rarity: 1, name: 'Reliquia B', mods: [], passive: 'Marea', desc: 'Cura', v: {} },
+      ],
+      relicMap: new Map([['r-a', { key: 'r-a', rarity: 0, name: 'Reliquia A', mods: [{ stat: 'damage', mul: 1.05 }], passive: 'Cacciatore', desc: 'Più danno', v: { elite: 0.12 } }]]),
+      items: [{ key: 'it-a', rarity: 0, desc: 'x', mods: [], tags: ['type:fire'] }],
+    },
+    'buildplan-1.js': {
+      passives: { p1: { name: 'Uno', desc: 'a', mods: [] }, p2: { name: 'Due', desc: 'b' }, p3: { desc: 'c', mods: [] } },
+    },
+  }, { version: 'v-test', extractedAt: '2026-11-28T00:00:00.000Z' })
+  const d = ex.data
+  test('reliquie: passive → passiveName, desc → passiveDesc, v → params; niente doppioni tra array e Map', () => {
+    expect(d.relics).toEqual([
+      { key: 'r-a', name: 'Reliquia A', rarity: 0, mods: [{ stat: 'damage', mul: 1.05 }], passiveName: 'Cacciatore', passiveDesc: 'Più danno', params: { elite: 0.12 } },
+      { key: 'r-b', name: 'Reliquia B', rarity: 1, mods: [], passiveName: 'Marea', passiveDesc: 'Cura', params: {} },
+    ])
+    expect(ex.warnings.some(w => w.includes('duplicat'))).toBe(false)
+  })
+  test('le reliquie non finiscono tra gli strumenti', () => expect(d.items.map(i => i.key)).toEqual(['it-a']))
+  test('passive senza nome: si tengono, con la chiave come nome e un avviso', () => {
+    expect(d.passives.map(p => [p.key, p.name])).toEqual([['p1', 'Uno'], ['p2', 'Due'], ['p3', 'p3']])
+    expect(ex.warnings.some(w => /passive.*nome mancante/.test(w))).toBe(true)
+  })
+})
+
+describe('extractGameData con i file di /data/ (forme sintetiche)', () => {
+  const base = (n: number) => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n })
+  // 20 specie: 1 → 2 (evoluzione), 3 fuori dal limite della stagione e altre di riempimento
+  const species = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, key: `sp-${i + 1}`, name: `Esp ${i + 1}`, types: ['grass'], stats: base(40 + i), evoFrom: null as number | null, abilities: [i + 1] }))
+  species[1]!.evoFrom = 1
+  const ids = <T>(f: (i: number) => T) => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [String(i + 1), f(i)]))
+  const gameMove = (key: string) => ({ key, name: key, type: 'grass', cls: 'special', arch: 'strike', dmg: 10, cd: 1 })
+  const files = {
+    'pokemon.json': species,
+    'learnsets.json': ids(i => (i === 0 ? [[101, 1], [999, 5]] : i === 1 ? [[102, 20]] : [])),
+    'abilities.json': ids(i => ({ key: `ab-${i + 1}`, name: `Abilidad ${i + 1}`, desc: `Desc ${i + 1}` })),
+    'moves.json': Array.from({ length: 20 }, (_, i) => ({ id: 101 + i, key: `m${101 + i}`, name: `Mov ${101 + i}`, type: 'grass', cls: 'special' })),
+    'types.json': { types: ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'], chart: Array.from({ length: 18 }, (_, i) => Array.from({ length: 18 }, (_, j) => (i === 1 && j === 3 ? 2 : 1))), names: { fire: 'Fuego', grass: 'Planta' } },
+    'items.json': Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i === 0 ? 'it-a' : `x-${i}`, { id: i, name: i === 0 ? 'Objeto A' : `X ${i}`, desc: 'd' }])),
+    'i18n/it.json': { pokemon: ids(i => (i === 0 ? 'Specie 1' : `Esp ${i + 1}`)), abilities: ids(i => ({ name: `Abilità ${i + 1}`, desc: `Descr ${i + 1}` })), types: { fire: 'Fuoco', grass: 'Erba' }, moves: { 101: 'Mossa 101' }, items: { 'it-a': { name: 'Strumento A' } } },
+    'strano.json': { nulla: 1 },
+  }
+  const modules = {
+    'assets-1.js': {
+      season: { season: 4, maxDex: 19 },
+      roster: [{ id: 1, passive: 'p-roster', kit: ['m103', 'non-del-gioco'] }],
+      items: [{ key: 'it-a', rarity: 0, desc: 'x', mods: [] }],
+    },
+    'buildplan-1.js': { passives: { 'ab-5': { desc: 'senza nome' }, p2: { name: 'Due', desc: 'b' }, p3: { name: 'Tre', desc: 'c' } } },
+    'moves-1.js': { m: [gameMove('m101'), gameMove('m102'), gameMove('m103')] },
+  }
+  const ex = extractGameData(modules, { version: 'v-test', extractedAt: '2026-11-28T00:00:00.000Z' }, files)
+  const d = ex.data
+  const mon = (k: string) => d.mons.find(m => m.key === k)!
+  test('Pokémon dalle specie, solo fino a maxDex', () => {
+    expect(d.mons).toHaveLength(19)
+    expect(mon('sp-20')).toBeUndefined()
+    expect(ex.notes).toEqual({ speciesOutsideDex: 1, maxDex: 19 })
+    expect(mon('sp-1')).toMatchObject({ name: 'Esp 1', types: ['grass'], base: base(40) })
+  })
+  test('passiva dal roster della linea evolutiva, altrimenti la prima abilità', () => {
+    expect(mon('sp-1').passive).toBe('p-roster')
+    expect(mon('sp-2').passive).toBe('p-roster')
+    expect(mon('sp-3').passive).toBe('ab-3')
+  })
+  test('mosse apprendibili: kit + learnset della linea, solo mosse del gioco', () => {
+    expect(mon('sp-1').learnable.sort()).toEqual(['m101', 'm103'])
+    expect(mon('sp-2').learnable.sort()).toEqual(['m101', 'm102', 'm103'])
+  })
+  test('tabella dei tipi da types.json', () => {
+    expect(Object.keys(d.typeChart)).toHaveLength(18)
+    expect(d.typeChart.fire!.grass).toBe(2)
+  })
+  test('nomi mancanti presi da items.json e abilities.json', () => {
+    expect(d.items.find(i => i.key === 'it-a')!.name).toBe('Objeto A')
+    expect(d.passives.find(p => p.key === 'ab-5')!.name).toBe('Abilidad 5')
+    expect(ex.warnings.some(w => /nome mancante/.test(w))).toBe(false)
+  })
+  test('dizionario ES→IT dai file di /data/ (solo voci che cambiano)', () => {
+    expect(d.dict).toMatchObject({ 'Esp 1': 'Specie 1', 'Abilidad 3': 'Abilità 3', 'Desc 3': 'Descr 3', Fuego: 'Fuoco', Planta: 'Erba', 'Mov 101': 'Mossa 101', 'Objeto A': 'Strumento A' })
+    expect(Object.hasOwn(d.dict!, 'Esp 2')).toBe(false)
+  })
+  test('un file di dati sconosciuto è segnalato', () => {
+    expect(ex.warnings.some(w => w.includes('strano.json'))).toBe(true)
+  })
+})
+
+describe('formula dell\'armatura', () => {
+  const code = 'var r=(e,t)=>1;function a(e){let i=1,o=e=>e/i*6;return{maxHp:1,armor:6*o(e.def)+3*o(e.spd),evasion:.02}}var l=.99999,u=e=>e===e?e>=1e12?l:Math.min(l,e/(e+45)):0;export{u as i}'
+  test('trova costante, tetto e pesi di Def e Dif. Sp.', () => {
+    expect(findArmorFormula(code)).toEqual({ k: 45, cap: 0.99999, perDef: 6, perSpd: 3 })
+    expect(findArmorFormula('const x=1')).toBeNull()
+  })
+  test('descrizione testuale, senza codice', () => {
+    const txt = describeArmor(findArmorFormula(code)!, 'stats-1.js', 'v-test').join('\n')
+    expect(txt).toContain('armatura / (armatura + 45)')
+    expect(txt).toContain('0,99999')
+    expect(txt).toContain('45 armatura → -50%')
+    expect(txt).not.toContain('Math.min')
+  })
+})
+
+describe('mosse costruite dal gioco', () => {
+  const real = { key: 'm-a', name: 'Mov A', type: 'grass', cls: 'physical', arch: 'barrage', dmg: 4.6, cd: 1, count: 4, area: 0.35, speed: 30, dur: 0.6, pierce: 0, status: 'root', statusChance: 0.12, drain: 0, critBonus: 0.15, flinch: 0, power: 55, buff: null }
+  const pseudo = { id: 50000, key: 'fu-1', name: 'Fusione', type: 'grass', cls: 'special', arch: 'fusion', dmg: 19, cd: 2.9, count: 0, area: 5, speed: 1, dur: 1, pierce: 99, power: 100 }
+  const ex = extractGameData({ 'moves-1.js': { n: new Map([[50000, pseudo]]) }, 'moves-1.js#mosse-costruite': { moves: [real] } }, { version: 'v-test', extractedAt: '2026-11-28T00:00:00.000Z' })
+  test('archetipi reali accettati, campi extra ignorati', () => {
+    expect(ex.data.moves).toHaveLength(1)
+    expect(ex.data.moves[0]).toMatchObject({ key: 'm-a', arch: 'barrage', count: 4, status: 'root' })
+    expect(Object.hasOwn(ex.data.moves[0]!, 'buff')).toBe(false)
+  })
+  test('le fusioni registrate anche come mosse (arch fusion) non diventano MoveDef', () => {
+    expect(ex.data.moves.some(m => m.key === 'fu-1')).toBe(false)
+  })
 })

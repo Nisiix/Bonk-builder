@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
   isAllowedUrl, assertAllowedUrl, parseVersion, versionFromAssets, parseIndexAssets, parseBundleRefs,
-  downloadAssets, USER_AGENT, type FetchLike,
+  downloadAssets, USER_AGENT, type FetchLike, buildIdFromAssets, versionFromBundles, parseDataRefs,
 } from '../../scripts/extract/download'
 
 const SITE = resolve(__dirname, 'fixtures/site')
@@ -242,5 +242,91 @@ describe('downloadAssets', () => {
   test('un errore di rete produce un messaggio chiaro', async () => {
     const offline: FetchLike = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: new Error('getaddrinfo ENOTFOUND pokebonk.com') }) }
     await expect(downloadAssets({ fetch: offline, cacheRoot: root, log: () => {} })).rejects.toThrow(/pokebonk\.com.*ENOTFOUND/)
+  })
+})
+
+describe('file JSON di /data/', () => {
+  test('consentiti: JSON in /data/ e sottocartelle, anche con ?v=', () => {
+    for (const u of [
+      'https://pokebonk.com/data/pokemon.json', 'https://pokebonk.com/data/types.json?v=AbC_1-2',
+      'https://pokebonk.com/data/i18n/it.json?v=x',
+    ]) expect(isAllowedUrl(u), u).toBe(true)
+  })
+  test('rifiutati: altri host, risalite, altri tipi di file', () => {
+    for (const u of [
+      'https://api.pokebonk.com/data/pokemon.json', 'https://www.pokebonk.com/data/pokemon.json', 'http://pokebonk.com/data/pokemon.json',
+      'https://pokebonk.com/data/../secret.json', 'https://pokebonk.com/data/%2e%2e/secret.json', 'https://pokebonk.com/data/a%2Fb.json',
+      'https://pokebonk.com/data/x.js', 'https://pokebonk.com/data/', 'https://pokebonk.com/data/x.json/', 'https://pokebonk.com/database/x.json',
+      'https://pokebonk.com/api/data/x.json',
+    ]) expect(isAllowedUrl(u), u).toBe(false)
+  })
+  test('parseDataRefs legge gli hash di versione dei file che servono', () => {
+    const code = 'Qs={cries:`k1`,"data/abilities.json":`h-ab`,"data/i18n/it.json":`h_it`,"data/sprites.json":`h-sp`,"data/pokemon.json":`h1`}'
+    expect([...parseDataRefs(code)]).toEqual([['pokemon.json', 'h1'], ['abilities.json', 'h-ab'], ['i18n/it.json', 'h_it']])
+    expect([...parseDataRefs('const f="data/types.json"')]).toEqual([['types.json', null]])
+    expect(parseDataRefs('nessuno').size).toBe(0)
+  })
+})
+
+describe('versione del gioco', () => {
+  test('parseVersion ignora commenti HTML e script', () => {
+    expect(parseVersion('<!-- la v0.8.85 aveva un bug --><p>ciao</p>')).toBeNull()
+    expect(parseVersion('<script>const old="v0.1.2"</script><span>v0.10.42</span>')).toBe('v0.10.42')
+  })
+  test('buildIdFromAssets: il suffisso comune dei bundle', () => {
+    expect(buildIdFromAssets([
+      'https://pokebonk.com/assets/main-AbC1-zz9yy8x7.js', 'https://pokebonk.com/assets/stats-Q_w-zz9yy8x7.js', 'https://pokebonk.com/assets/three-Abcdef12.js',
+    ])).toBe('zz9yy8x7')
+    expect(buildIdFromAssets(['https://pokebonk.com/assets/main-AbCd1234.js', 'https://pokebonk.com/assets/x-Qw34.js', 'https://pokebonk.com/assets/y-Zz99.js'])).toBeNull()
+  })
+  test('versionFromBundles: la voce del registro delle novità con la build corrente', () => {
+    const news = '[{version:`1.2.4`,build:`zz9yy8x7`,date:`x`},{version:`1.2.3`,build:`aa1bb2cc`}]'
+    expect(versionFromBundles(news, 'zz9yy8x7')).toBe('v1.2.4')
+    expect(versionFromBundles(news, 'aa1bb2cc')).toBe('v1.2.3')
+    expect(versionFromBundles(news, 'nope1234')).toBeNull()
+  })
+})
+
+describe('downloadAssets con /data/ e versione dalla build', () => {
+  let root: string
+  beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'bonk-dl-')) })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+  const A = 'https://pokebonk.com/assets/', D = 'https://pokebonk.com/data/'
+  const site = (): Record<string, string> => ({
+    'https://pokebonk.com/': '<!-- nota sulla v0.1.0 --><script type="module" src="/assets/main-Ab1-zz9yy8x7.js"></script>',
+    [`${A}main-Ab1-zz9yy8x7.js`]: 'import"./assets-Cd2-zz9yy8x7.js";import"./news-Ef3-zz9yy8x7.js"',
+    [`${A}assets-Cd2-zz9yy8x7.js`]: 'const Q={"data/pokemon.json":`hp1`,"data/types.json":`ht2`,"data/sprites.json":`hs3`}',
+    [`${A}news-Ef3-zz9yy8x7.js`]: 'export const n=[{version:`1.2.4`,build:`zz9yy8x7`}]',
+    [`${D}pokemon.json?v=hp1`]: '[{"id":1}]',
+  })
+
+  test('cartella build-<id>, versione dal registro, file di /data/ con il loro hash; un 404 è un avviso', async () => {
+    const calls: string[] = []
+    const res = await downloadAssets({ fetch: mapFetch(site(), calls), cacheRoot: root, log: () => {} })
+    expect(res.dir).toBe(join(root, 'build-zz9yy8x7'))
+    expect(res.version).toBe('v1.2.4')
+    expect(calls).toContain(`${D}pokemon.json?v=hp1`)
+    expect(calls).toContain(`${D}types.json?v=ht2`)
+    expect(calls.some(c => c.includes('sprites.json'))).toBe(false) // solo i file che servono
+    expect(calls.every(c => isAllowedUrl(c))).toBe(true)
+    expect(readFileSync(join(res.dir, 'data', 'pokemon.json'), 'utf8')).toBe('[{"id":1}]')
+    expect(res.warnings).toEqual([`404 su ${D}types.json?v=ht2 (citato in ${A}assets-Cd2-zz9yy8x7.js): saltato`])
+  })
+
+  test('cache esistente: scarica solo i file di /data/ mancanti', async () => {
+    const files = site(); files[`${D}types.json?v=ht2`] = '{"types":[]}'
+    await downloadAssets({ fetch: mapFetch(files, []), cacheRoot: root, log: () => {} })
+    rmSync(join(root, 'build-zz9yy8x7', 'data', 'types.json'))
+    const calls: string[] = []
+    const again = await downloadAssets({ fetch: mapFetch(files, calls), cacheRoot: root, log: () => {} })
+    expect(calls).toEqual(['https://pokebonk.com/', `${D}types.json?v=ht2`])
+    expect(again.version).toBe('v1.2.4')
+    expect(existsSync(join(again.dir, 'data', 'types.json'))).toBe(true)
+  })
+
+  test('un JSON non valido in /data/ è fatale', async () => {
+    const files = site(); files[`${D}pokemon.json?v=hp1`] = '<html>'
+    await expect(downloadAssets({ fetch: mapFetch(files, []), cacheRoot: root, log: () => {} })).rejects.toThrow(/JSON non valido.*pokemon\.json/)
+    expect(readdirSync(root)).toEqual([])
   })
 })

@@ -4,7 +4,7 @@
  * api.pokebonk.com) fa lanciare un errore prima di qualunque richiesta.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 export const ORIGIN = 'https://pokebonk.com'
@@ -19,25 +19,68 @@ export interface FetchResponseLike {
 /** I redirect non vengono mai seguiti: si chiede `redirect: 'manual'` e ogni 3xx è un errore. */
 export type FetchLike = (url: string, init?: { headers?: Record<string, string>; redirect?: 'manual' }) => Promise<FetchResponseLike>
 
+/** File JSON statici in /data/: solo nomi semplici, eventualmente in sottocartelle (`i18n/it.json`). */
+const DATA_PATH = /^\/data\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.json$/
+
 export function isAllowedUrl(raw: string): boolean {
   let u: URL
   try { u = new URL(raw) } catch { return false }
   if (u.protocol !== 'https:' || u.hostname !== 'pokebonk.com' || u.port !== '') return false
   if (u.username || u.password) return false
-  return u.pathname === '/' || u.pathname.startsWith('/assets/')
+  return u.pathname === '/' || u.pathname.startsWith('/assets/') || DATA_PATH.test(u.pathname)
 }
 
 export function assertAllowedUrl(raw: string): URL {
   if (!isAllowedUrl(raw)) {
-    throw new Error(`URL non consentito: ${raw}. L'estrattore scarica solo da ${ORIGIN}/ e ${ORIGIN}/assets/ (mai api.pokebonk.com).`)
+    throw new Error(`URL non consentito: ${raw}. L'estrattore scarica solo da ${ORIGIN}/, ${ORIGIN}/assets/ e i JSON di ${ORIGIN}/data/ (mai api.pokebonk.com).`)
   }
   return new URL(raw)
 }
 
-/** Versione mostrata nella pagina, per esempio `v0.10.41`. */
+/** Versione mostrata nella pagina, per esempio `v0.10.41`. Commenti HTML e script non contano. */
 export function parseVersion(html: string): string | null {
-  const m = /\bv(\d+\.\d+\.\d+)\b/.exec(html)
+  const visible = html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+  const m = /\bv(\d+\.\d+\.\d+)\b/.exec(visible)
   return m ? `v${m[1]}` : null
+}
+
+/**
+ * Build di Vite comune ai nomi dei bundle (`main-CUOIDW9v-mx0co102.js` → `mx0co102`):
+ * il suffisso che compare in almeno metà dei file.
+ */
+export function buildIdFromAssets(urls: string[]): string | null {
+  const counts = new Map<string, number>()
+  for (const u of urls) {
+    const m = /-([a-z0-9]{6,12})\.js(?:\?|$)/.exec(u)
+    if (m && /\d/.test(m[1]!)) counts.set(m[1]!, (counts.get(m[1]!) ?? 0) + 1)
+  }
+  const best = [...counts].sort((a, b) => b[1] - a[1])[0]
+  return best && best[1] * 2 >= urls.length ? best[0] : null
+}
+
+/** Versione del gioco dal registro delle novità: la voce `{version:"0.10.42",build:"<build>"}` della build corrente. */
+export function versionFromBundles(code: string, build: string): string | null {
+  const q = '["\'`]'
+  const esc = build.replace(/[^A-Za-z0-9]/g, '\\$&')
+  const m = new RegExp(String.raw`\bversion\s*:\s*${q}(\d+\.\d+\.\d+)${q}\s*,\s*build\s*:\s*${q}${esc}${q}`).exec(code)
+  return m ? `v${m[1]}` : null
+}
+
+/** File di /data/ che il registro del gioco carica e che servono all'estrazione. */
+export const DATA_FILES = ['pokemon.json', 'types.json', 'learnsets.json', 'abilities.json', 'moves.json', 'items.json', 'i18n/it.json'] as const
+
+/**
+ * Hash di versione dei file di /data/ citati nei bundle (`{"data/pokemon.json":"<hash>"}`), solo per i
+ * file di `DATA_FILES`. Un file citato senza hash ha valore null.
+ */
+export function parseDataRefs(code: string): Map<string, string | null> {
+  const out = new Map<string, string | null>()
+  for (const f of DATA_FILES) {
+    const esc = f.replace(/[^A-Za-z0-9]/g, '\\$&')
+    const m = new RegExp(String.raw`["'\`]data\/${esc}["'\`]\s*(?::\s*["'\`]([A-Za-z0-9_-]+)["'\`])?`).exec(code)
+    if (m) out.set(f, m[1] ?? null)
+  }
+  return out
 }
 
 /** Ripiego quando la pagina non riporta la versione: hash stabile dei nomi dei bundle (che contengono l'hash di Vite). */
@@ -107,7 +150,7 @@ const WARNINGS_FILE = 'download-warnings.json'
 function localPath(u: URL): string {
   if (u.pathname === '/') return 'index.html'
   const rel = decodeURIComponent(u.pathname.slice(1))
-  if (!/^assets(\/[A-Za-z0-9._-]+)+$/.test(rel) || rel.split('/').some(s => s === '..' || s === '.')) {
+  if (!/^(assets|data)(\/[A-Za-z0-9._-]+)+$/.test(rel) || rel.split('/').some(s => s === '..' || s === '.')) {
     throw new Error(`Nome di file inatteso, non salvato: ${u.href}`)
   }
   return rel
@@ -157,18 +200,85 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<Downlo
     log(`  salto (fuori dalla lista consentita): ${u}`)
     return false
   })
-  const version = parseVersion(html) ?? versionFromAssets(entry)
-  const dir = join(cacheRoot, version)
+  // La cartella della cache prende il nome dalla versione nella pagina, altrimenti dalla build di Vite.
+  const pageVersion = parseVersion(html)
+  const build = buildIdFromAssets(entry)
+  const cacheKey = pageVersion ?? (build ? `build-${build}` : versionFromAssets(entry))
+  const dir = join(cacheRoot, cacheKey)
+
+  /** Avviso per un 404 su un file citato in un bundle (che può essere un falso positivo). */
+  const skip404 = (e: unknown, url: string, from: string | null, warnings: string[]) => {
+    if (!(e instanceof HttpError && e.status === 404 && from !== null)) throw e
+    const w = `404 su ${url} (citato in ${from}): saltato`
+    warnings.push(w)
+    log(`  avviso: ${w}`)
+  }
+
+  /**
+   * Scarica in `root/data/` i file di DATA_FILES citati dai bundle in `root/assets/` e non ancora presenti,
+   * con l'hash di versione che usa il gioco (`?v=<hash>`, altrimenti la build).
+   */
+  const fetchData = async (root: string, warnings: string[]): Promise<number> => {
+    const assetsDir = join(root, 'assets')
+    if (!existsSync(assetsDir)) return 0
+    const refs = new Map<string, { hash: string | null; from: string }>()
+    for (const f of readdirSync(assetsDir).filter(f => f.endsWith('.js')).sort()) {
+      for (const [name, hash] of parseDataRefs(readFileSync(join(assetsDir, f), 'utf8'))) {
+        const prev = refs.get(name)
+        if (!prev || (prev.hash === null && hash !== null)) refs.set(name, { hash, from: `${ORIGIN}/assets/${f}` })
+      }
+    }
+    let n = 0
+    for (const [name, { hash, from }] of refs) {
+      const target = join(root, 'data', name)
+      if (existsSync(target)) continue
+      const v = hash ?? build
+      const url = `${ORIGIN}/data/${name}${v ? `?v=${encodeURIComponent(v)}` : ''}`
+      let body: string
+      try { body = await get(url) } catch (e) { skip404(e, url, from, warnings); continue }
+      try { JSON.parse(body) } catch { throw new Error(`JSON non valido scaricando ${url}`) }
+      const part = `${target}.partial-${process.pid}`
+      mkdirSync(dirname(target), { recursive: true })
+      writeFileSync(part, body)
+      renameSync(part, target)
+      log(`  /data/${name}`)
+      n++
+    }
+    return n
+  }
+
+  /** Versione del gioco: quella della pagina, altrimenti quella del registro delle novità per la build corrente. */
+  const resolveVersion = (root: string): string => {
+    if (pageVersion) return pageVersion
+    const assetsDir = join(root, 'assets')
+    if (build && existsSync(assetsDir)) {
+      for (const f of readdirSync(assetsDir).filter(f => f.endsWith('.js')).sort()) {
+        const v = versionFromBundles(readFileSync(join(assetsDir, f), 'utf8'), build)
+        if (v) return v
+      }
+    }
+    return cacheKey
+  }
+
+  const readWarnings = (root: string): string[] => {
+    try { return JSON.parse(readFileSync(join(root, WARNINGS_FILE), 'utf8')) as string[] } catch { return [] }
+  }
+
   if (existsSync(dir)) {
-    log(`Cache presente per ${version}: nessun download (${dir})`)
-    let warnings: string[] = []
-    try { warnings = JSON.parse(readFileSync(join(dir, WARNINGS_FILE), 'utf8')) as string[] } catch { /* nessun avviso salvato */ }
+    // cache di una versione precedente dell'estrattore: si scaricano solo i file di /data/ mancanti
+    const warnings = readWarnings(dir)
+    const before = warnings.length
+    const n = await fetchData(dir, warnings)
+    if (warnings.length !== before) writeFileSync(join(dir, WARNINGS_FILE), JSON.stringify(warnings, null, 2) + '\n')
+    const version = resolveVersion(dir)
+    log(n ? `Cache presente per ${version}: scaricati solo ${n} file di /data/ mancanti (${dir})` : `Cache presente per ${version}: nessun download (${dir})`)
     return { version, dir, warnings }
   }
   const warnings: string[] = []
 
   const tmp = `${dir}.partial-${process.pid}`
   rmSync(tmp, { recursive: true, force: true })
+  let version: string
   try {
     const save = (u: URL, body: string) => {
       const p = join(tmp, localPath(u))
@@ -190,10 +300,7 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<Downlo
         body = await get(url)
       } catch (e) {
         // un riferimento trovato dentro un bundle può essere un falso positivo: 404 → avviso, il resto resta fatale
-        if (!(e instanceof HttpError && e.status === 404 && from !== null)) throw e
-        const w = `404 su ${url} (citato in ${from}): saltato`
-        warnings.push(w)
-        log(`  avviso: ${w}`)
+        skip404(e, url, from, warnings)
         continue
       }
       save(u, body)
@@ -206,6 +313,8 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<Downlo
         else log(`  salto (fuori dalla lista consentita): ${ref}`)
       }
     }
+    await fetchData(tmp, warnings)
+    version = resolveVersion(tmp)
     writeFileSync(join(tmp, WARNINGS_FILE), JSON.stringify(warnings, null, 2) + '\n')
     renameSync(tmp, dir)
   } catch (e) {
