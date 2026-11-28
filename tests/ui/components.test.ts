@@ -1,0 +1,118 @@
+// @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import PillButton from '../../src/ui/components/PillButton.vue'
+import TypeChip from '../../src/ui/components/TypeChip.vue'
+import ScoreBars from '../../src/ui/components/ScoreBars.vue'
+import Contribution from '../../src/ui/components/Contribution.vue'
+import { INK, PANEL, PILL, TYPE_COLORS, contrast } from '../../src/ui/palette'
+import { TYPE_NAMES_IT } from '../../src/ui/typeNames'
+import type { PkType } from '../../src/engine/types'
+
+const css = readFileSync('src/ui/theme.css', 'utf8')
+const rule = (sel: string) => css.match(new RegExp(`${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+const resolve = (v: string) => {
+  const m = v.match(/^var\((--[\w-]+)\)$/)
+  return m ? css.match(new RegExp(`${m[1]}:\\s*([^;]+);`))![1].trim() : v
+}
+const ALL = Object.keys(TYPE_NAMES_IT) as PkType[]
+
+describe('PillButton', () => {
+  it('emette click', async () => {
+    const w = mount(PillButton, { props: { color: 'red' }, slots: { default: 'Vai' } })
+    await w.trigger('click')
+    expect(w.emitted('click')).toHaveLength(1)
+    expect(w.text()).toContain('Vai')
+  })
+  it('mostra icona e sotto-etichetta', () => {
+    const w = mount(PillButton, { props: { color: 'green', icon: '★', sub: 'extra' }, slots: { default: 'Ok' } })
+    expect(w.text()).toContain('★')
+    expect(w.text()).toContain('extra')
+    expect(w.classes()).toContain('pill-btn--green')
+  })
+  it('è alto almeno 48px (regola CSS)', () => {
+    expect(rule('.pill-btn')).toMatch(/min-height:\s*48px/)
+  })
+  it('il CSS spedito usa le coppie della palette e il contrasto è >= 4.5', () => {
+    for (const [name, { fill, text }] of Object.entries(PILL)) {
+      const r = rule(`.pill-btn--${name}`)
+      const bg = r.match(/background:\s*([^;]+);/)![1].trim()
+      expect(resolve(bg)).toBe(fill)
+      const textVar = text === INK ? 'var(--ink)' : 'var(--ink-dark)'
+      expect(r).toContain(`color: ${textVar}`)
+      expect(contrast(fill, text), name).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+describe('contrasto', () => {
+  it('testo --ink su --panel >= 4.5', () => {
+    expect(contrast(INK, PANEL)).toBeGreaterThanOrEqual(4.5)
+  })
+  it('delta verde/rosso leggibili su --panel', () => {
+    expect(contrast('#3ecf8e', PANEL)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#ff5a5f', PANEL)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('TypeChip', () => {
+  it.each(ALL)('%s: nome italiano e testo leggibile', (t) => {
+    const w = mount(TypeChip, { props: { type: t } })
+    expect(w.text()).toBe(TYPE_NAMES_IT[t])
+    expect(contrast(TYPE_COLORS[t].fill, TYPE_COLORS[t].text)).toBeGreaterThanOrEqual(4.5)
+  })
+  it('nomi italiani richiesti', () => {
+    expect(TYPE_NAMES_IT.fire).toBe('Fuoco')
+    expect(TYPE_NAMES_IT.bug).toBe('Coleottero')
+    expect(TYPE_NAMES_IT.fairy).toBe('Folletto')
+  })
+  it('un colore distinto per ognuno dei 18 tipi', () => {
+    expect(ALL).toHaveLength(18)
+    expect(new Set(ALL.map(t => TYPE_COLORS[t].fill)).size).toBe(18)
+  })
+})
+
+describe('ScoreBars', () => {
+  const axes = { dps: 120, ehp: 900, clear: 3 }
+  const cases: ['survival' | 'speed' | 'damage', string][] = [
+    ['survival', 'Resistenza'], ['speed', 'Pulizia'], ['damage', 'DPS'],
+  ]
+  it.each(cases)('obiettivo %s evidenzia %s', (objective, label) => {
+    const w = mount(ScoreBars, { props: { axes, objective } })
+    const bars = w.findAll('.score-bar')
+    expect(bars.map(b => b.find('.score-bar__name').text())).toEqual(['DPS', 'Resistenza', 'Pulizia'])
+    const main = w.findAll('.score-bar--main')
+    expect(main).toHaveLength(1)
+    expect(main[0].text()).toContain(label)
+    expect(main[0].attributes('aria-current')).toBe('true')
+  })
+  it('larghezze tra 0 e 100%', () => {
+    const w = mount(ScoreBars, { props: { axes, objective: 'damage' } })
+    for (const f of w.findAll('.score-bar__fill')) {
+      const p = parseFloat(f.attributes('style')!.match(/width:\s*([\d.]+)%/)![1])
+      expect(p).toBeGreaterThanOrEqual(0)
+      expect(p).toBeLessThanOrEqual(100)
+    }
+  })
+})
+
+describe('Contribution', () => {
+  it('positivo verde con virgola', () => {
+    const w = mount(Contribution, { props: { label: 'Oggetto', delta: 12.5 } })
+    expect(w.classes()).toContain('contribution--pos')
+    expect(w.text()).toContain('Oggetto')
+    expect(w.text()).toContain('+12,5')
+  })
+  it('negativo rosso', () => {
+    const w = mount(Contribution, { props: { label: 'x', delta: -3.25 } })
+    expect(w.classes()).toContain('contribution--neg')
+    expect(w.text()).toContain('−3,3')
+  })
+  it('zero neutro', () => {
+    const w = mount(Contribution, { props: { label: 'x', delta: 0 } })
+    expect(w.classes()).toContain('contribution--zero')
+    expect(rule('.contribution--pos .contribution__delta')).toContain('var(--green)')
+    expect(rule('.contribution--neg .contribution__delta')).toContain('var(--red)')
+  })
+})
