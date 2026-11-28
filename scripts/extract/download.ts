@@ -4,7 +4,7 @@
  * api.pokebonk.com) fa lanciare un errore prima di qualunque richiesta.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 export const ORIGIN = 'https://pokebonk.com'
@@ -72,16 +72,36 @@ export function parseIndexAssets(html: string, base = `${ORIGIN}/`): string[] {
  */
 export function parseBundleRefs(code: string, fileUrl: string): string[] {
   const out = new Set<string>()
-  const add = (spec: string, base: string) => { try { out.add(new URL(spec, base).href) } catch { /* ignora */ } }
+  /**
+   * Una stringa preceduta da `{` o `,` e seguita da `:` è la chiave di un oggetto (per esempio le mappe
+   * di import.meta.glob di Vite, `{"./de.json": () => import(`./de-<hash>.js`)}`): è il nome del file
+   * sorgente, che sul sito non esiste. Un `:` dopo `?` (ternario) invece lascia il riferimento.
+   */
+  const isObjectKey = (m: RegExpMatchArray) => {
+    const before = code.slice(0, m.index!).trimEnd().slice(-1)
+    const after = code.slice(m.index! + m[0].length).trimStart().charAt(0)
+    return after === ':' && (before === '{' || before === ',')
+  }
+  const add = (m: RegExpMatchArray, base: string) => {
+    if (isObjectKey(m)) return
+    try { out.add(new URL(m[1]!, base).href) } catch { /* ignora */ }
+  }
   const PATH = String.raw`[A-Za-z0-9._\/-]+`
-  // './x.js', '../x.json', '/assets/x.js'
-  for (const m of code.matchAll(new RegExp(String.raw`["'\`]((?:\.{1,2}\/|\/assets\/)${PATH}\.(?:js|json))["'\`]`, 'g'))) add(m[1]!, fileUrl)
+  // './x.js', '../x.json', '/assets/x.js' (anche dentro template literal: import(`./x.js`))
+  for (const m of code.matchAll(new RegExp(String.raw`["'\`]((?:\.{1,2}\/|\/assets\/)${PATH}\.(?:js|json))["'\`]`, 'g'))) add(m, fileUrl)
   // 'assets/x.js' (mapDeps di Vite, relativo alla radice)
-  for (const m of code.matchAll(new RegExp(String.raw`["'\`](assets\/${PATH}\.(?:js|json))["'\`]`, 'g'))) add(m[1]!, `${ORIGIN}/`)
+  for (const m of code.matchAll(new RegExp(String.raw`["'\`](assets\/${PATH}\.(?:js|json))["'\`]`, 'g'))) add(m, `${ORIGIN}/`)
   // 'atlas.json' nudo, risolto rispetto al file
-  for (const m of code.matchAll(/["'`]([A-Za-z0-9._-]*atlas[A-Za-z0-9._-]*\.json)["'`]/g)) add(m[1]!, fileUrl)
+  for (const m of code.matchAll(/["'`]([A-Za-z0-9._-]*atlas[A-Za-z0-9._-]*\.json)["'`]/g)) add(m, fileUrl)
   return [...out]
 }
+
+/** Errore HTTP con lo stato, per distinguere i 404 sui riferimenti interni. */
+export class HttpError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
+}
+
+const WARNINGS_FILE = 'download-warnings.json'
 
 /** Percorso locale (relativo a .cache/<versione>/) di un URL consentito. */
 function localPath(u: URL): string {
@@ -100,7 +120,14 @@ export interface DownloadOptions {
   log?: (msg: string) => void
 }
 
-export async function downloadAssets(opts: DownloadOptions = {}): Promise<{ version: string; dir: string }> {
+export interface DownloadResult {
+  version: string
+  dir: string
+  /** riferimenti interni ai bundle che hanno dato 404 e sono stati saltati (salvati anche nella cache) */
+  warnings: string[]
+}
+
+export async function downloadAssets(opts: DownloadOptions = {}): Promise<DownloadResult> {
   const doFetch: FetchLike = opts.fetch ?? ((url, init) => fetch(url, init))
   const cacheRoot = resolve(opts.cacheRoot ?? '.cache')
   const log = opts.log ?? ((m: string) => console.log(m))
@@ -119,7 +146,7 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<{ vers
       const loc = res.headers?.get('location')
       throw new Error(`Redirect HTTP ${res.status} rifiutato: ${u.href} → ${loc ? new URL(loc, u.href).href : '(nessuna Location)'}. L'estrattore non segue i redirect.`)
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''} scaricando ${u.href}`)
+    if (!res.ok) throw new HttpError(res.status, `HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''} scaricando ${u.href}`)
     return res.text()
   }
 
@@ -134,8 +161,11 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<{ vers
   const dir = join(cacheRoot, version)
   if (existsSync(dir)) {
     log(`Cache presente per ${version}: nessun download (${dir})`)
-    return { version, dir }
+    let warnings: string[] = []
+    try { warnings = JSON.parse(readFileSync(join(dir, WARNINGS_FILE), 'utf8')) as string[] } catch { /* nessun avviso salvato */ }
+    return { version, dir, warnings }
   }
+  const warnings: string[] = []
 
   const tmp = `${dir}.partial-${process.pid}`
   rmSync(tmp, { recursive: true, force: true })
@@ -147,29 +177,41 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<{ vers
     }
     save(new URL(indexUrl), html)
 
-    const queue = [...entry]
-    const seen = new Set(queue)
+    // `from` è il bundle che cita il file; null per index.html e i suoi script/modulepreload
+    const queue: { url: string; from: string | null }[] = entry.map(url => ({ url, from: null }))
+    const seen = new Set(entry)
     while (queue.length) {
       if (seen.size > MAX_FILES) throw new Error(`Troppi file (> ${MAX_FILES}): interrotto per sicurezza`)
-      const url = queue.shift()!
+      const { url, from } = queue.shift()!
       const u = new URL(url)
       if (!/\.(js|json)$/.test(u.pathname)) continue
-      const body = await get(url)
+      let body: string
+      try {
+        body = await get(url)
+      } catch (e) {
+        // un riferimento trovato dentro un bundle può essere un falso positivo: 404 → avviso, il resto resta fatale
+        if (!(e instanceof HttpError && e.status === 404 && from !== null)) throw e
+        const w = `404 su ${url} (citato in ${from}): saltato`
+        warnings.push(w)
+        log(`  avviso: ${w}`)
+        continue
+      }
       save(u, body)
       log(`  ${u.pathname}`)
       if (!u.pathname.endsWith('.js')) continue
       for (const ref of parseBundleRefs(body, url)) {
         if (seen.has(ref)) continue
         seen.add(ref)
-        if (isAllowedUrl(ref)) queue.push(ref)
+        if (isAllowedUrl(ref)) queue.push({ url: ref, from: url })
         else log(`  salto (fuori dalla lista consentita): ${ref}`)
       }
     }
+    writeFileSync(join(tmp, WARNINGS_FILE), JSON.stringify(warnings, null, 2) + '\n')
     renameSync(tmp, dir)
   } catch (e) {
     rmSync(tmp, { recursive: true, force: true })
     throw e
   }
-  log(`Scaricata la versione ${version} in ${dir}`)
-  return { version, dir }
+  log(`Scaricata la versione ${version} in ${dir}${warnings.length ? ` (${warnings.length} riferimenti interni non trovati, saltati)` : ''}`)
+  return { version, dir, warnings }
 }

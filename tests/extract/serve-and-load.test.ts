@@ -115,6 +115,28 @@ describe('scelta dei bundle', () => {
   })
 })
 
+describe('scelta dei bundle con i nomi reali (build mx0co102)', () => {
+  const real = [
+    'main-CUOIDW9v-mx0co102.js', 'modulepreload-polyfill-P2Xu9kJm-mx0co102.js', 'compat-lKMgL89Z-mx0co102.js', 'i18n-BhRUkmXW-mx0co102.js',
+    'gfx-CjZm_HHV-mx0co102.js', 'preload-helper-CRzLMJPS-mx0co102.js', 'main-VF71m3Gc-mx0co102.js', 'moves-Wyadj86b-mx0co102.js',
+    'assets-Cv81Nm0H-mx0co102.js', 'three-97uyoFhg.js', 'cosmetics-CwlF0lcE-mx0co102.js', 'registry-BU5_2ZVG-mx0co102.js',
+    'machine-DyV54ihO-mx0co102.js', 'boss-ByNVyEXC-mx0co102.js', 'stats-C0y9V65K-mx0co102.js', 'training-C8RKjuO1-mx0co102.js',
+    'dom-CPVjPs3Q-mx0co102.js', 'buildshare-B9EOVEWK-mx0co102.js', 'buildplan-DqYrfFL--mx0co102.js', 'expedition-BrrdzBJX-mx0co102.js',
+    'menus-R5qbNpD--mx0co102.js', 'news-Dcl7iaHE-mx0co102.js', 'relay-DjdwtYok-mx0co102.js', 'expteam-BrwEleQJ-mx0co102.js',
+    'services-CnNxrI1u-mx0co102.js', 'relay-B7UWr6Jq-mx0co102.js',
+    // chunk delle lingue raggiunti dalle mappe glob, più nomi che non devono passare per "it-"
+    'de-FP8cCCM_-mx0co102.js', 'de-9jOd5ifS-mx0co102.js', 'it-Xk_3-aB9-mx0co102.js', 'it-9jOd5ifS-mx0co102.js',
+    'items-AbCdEf12-mx0co102.js', 'italic-Q1-mx0co102.js', 'edit-Zz-mx0co102.js', 'unit-Aa-mx0co102.js', 'it.json', 'it-x.js.map',
+  ]
+  test('sceglie i bundle di dati, mai i due main-*.js, e "it-" non cattura altri nomi', () => {
+    expect(selectBundles(real)).toEqual([
+      'stats-C0y9V65K-mx0co102.js', 'registry-BU5_2ZVG-mx0co102.js', 'machine-DyV54ihO-mx0co102.js', 'assets-Cv81Nm0H-mx0co102.js',
+      'buildplan-DqYrfFL--mx0co102.js', 'moves-Wyadj86b-mx0co102.js', 'i18n-BhRUkmXW-mx0co102.js',
+      'it-9jOd5ifS-mx0co102.js', 'it-Xk_3-aB9-mx0co102.js',
+    ])
+  })
+})
+
 describe('chiave della lingua in localStorage', () => {
   test('trova la chiave letta con getItem', () => {
     expect(findLangStorageKeys('function g(){return localStorage.getItem("pkb-lang")||"es"}')).toEqual(['pkb-lang'])

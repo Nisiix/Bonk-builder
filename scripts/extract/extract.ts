@@ -341,7 +341,7 @@ export function formatSummary(data: GameData, warnings: string[]): string {
 const writeJson = (p: string, v: unknown) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, JSON.stringify(v, null, 2) + '\n') }
 
 export interface MainDeps {
-  download?: () => Promise<{ version: string; dir: string }>
+  download?: () => Promise<{ version: string; dir: string; warnings?: string[] }>
   open?: typeof openGame
   thresholds?: (data: GameData) => void
 }
@@ -351,7 +351,11 @@ export interface MainDeps {
  * dopo che soglie, schema e golden sono andati a buon fine.
  */
 export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<void> {
-  const { version, dir } = await (deps.download ?? (() => downloadAssets({ cacheRoot: join(root, '.cache') })))()
+  const { version, dir, warnings: dlWarnings = [] } = await (deps.download ?? (() => downloadAssets({ cacheRoot: join(root, '.cache') })))()
+  if (dlWarnings.length) {
+    console.warn(`Attenzione: ${dlWarnings.length} riferimenti interni ai bundle non trovati (404), saltati:`)
+    for (const w of dlWarnings) console.warn(`  - ${w}`)
+  }
   const session = await (deps.open ?? openGame)(dir, { log: m => console.log(m) })
   try {
     for (const [f, e] of Object.entries(session.errors)) console.warn(`Import fallito per ${f}: ${e.split('\n')[0]}`)
