@@ -74,6 +74,9 @@ describe('TypeChip', () => {
 })
 
 describe('ScoreBars', () => {
+  it('il riempimento è un blocco (la larghezza % di uno span inline sarebbe ignorata)', () => {
+    expect(rule('.score-bar__fill')).toMatch(/display:\s*block/)
+  })
   const axes = { dps: 120, ehp: 900, clear: 3 }
   const cases: ['survival' | 'speed' | 'damage', string][] = [
     ['survival', 'Resistenza'], ['speed', 'Pulizia'], ['damage', 'DPS'],

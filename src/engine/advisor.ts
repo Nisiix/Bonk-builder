@@ -67,6 +67,9 @@ function apply(data: GameData, current: Build, offer: Offer, fourthSlot: boolean
   }
 }
 
+/** Applica un'offerta a `current` (mai modificata): la build risultante, o il motivo per cui non è disponibile. */
+export { apply as applyOffer }
+
 /**
  * Valuta ogni offerta come aggiunta a `current` (mai modificata). gain = scoreTotal(dopo) − scoreTotal(ora),
  * stessa scala dei passi dell'ottimizzatore: `why` mostra e^gain − 1 come "+X% punteggio <obiettivo>".

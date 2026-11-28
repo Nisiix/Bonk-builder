@@ -1,0 +1,70 @@
+import { resolveFusion } from '../engine/combat'
+import { translate } from '../engine/i18n'
+import { VITAMINS } from '../engine/optimizer'
+import type { PlanStep } from '../engine/optimizer'
+import type { GameData } from '../engine/types'
+
+export type Names = ReturnType<typeof makeNames>
+
+/**
+ * Nomi italiani per le chiavi dei dati di gioco (traduzione mancante → spagnolo + " ·ES").
+ * Una chiave sconosciuta è mostrata così com'è.
+ */
+export function makeNames(data: GameData) {
+  const dict = data.dict ?? {}
+  const tr = (es: string) => translate(es, dict).text
+  const moves = new Map(data.moves.map(m => [m.key, m]))
+  const by = <T extends { key: string; name: string }>(list: T[]) => {
+    const m = new Map(list.map(x => [x.key, x]))
+    return (key: string) => { const x = m.get(key); return x ? tr(x.name) : key }
+  }
+  const mon = by(data.mons)
+  const move = by(data.moves)
+  const item = by(data.items)
+  const relic = by(data.relics)
+  const passive = by(data.passives)
+  /** Chiave della vitamina o sua statistica (come nei passi del piano). */
+  const vitamin = (keyOrStat: string) => {
+    const stat = keyOrStat.startsWith('vitamin:') ? keyOrStat.slice('vitamin:'.length) : keyOrStat
+    return VITAMINS.find(v => v.key === stat || v.stat === stat)?.name ?? stat
+  }
+  const pair = (key: string): [string, string] | null => {
+    const parts = key.split('+')
+    return parts.length === 2 ? [parts[0], parts[1]] : null
+  }
+  /** "A + B", senza la fusione. */
+  const unionPair = (key: string) => {
+    const p = pair(key)
+    return p ? `${move(p[0])} + ${move(p[1])}` : key
+  }
+  /** "A + B → Fusione" se entrambe le mosse sono note. */
+  const union = (key: string) => {
+    const p = pair(key)
+    if (!p) return key
+    const a = moves.get(p[0]), b = moves.get(p[1])
+    const base = unionPair(key)
+    return a && b ? `${base} → ${tr(resolveFusion(a, b, data.fusions).name)}` : base
+  }
+  const has = (list: { key: string }[], k: string) => list.some(x => x.key === k)
+  /** Nome di una sorgente di ScoreBreakdown (contributi / non valutati). */
+  const source = (src: string): string => {
+    if (src.startsWith('vitamin:')) return vitamin(src)
+    if (has(data.items, src)) return item(src)
+    if (has(data.relics, src)) return relic(src)
+    if (has(data.moves, src)) return move(src)
+    if (has(data.passives, src)) return passive(src)
+    if (has(data.mons, src)) return mon(src)
+    if (pair(src)) return unionPair(src)
+    return src
+  }
+  const step = (s: Pick<PlanStep, 'kind' | 'key'>): string => {
+    switch (s.kind) {
+      case 'move': return `Mossa: ${move(s.key)}`
+      case 'union': return `Unione: ${union(s.key)}`
+      case 'item': return `Strumento: ${item(s.key)}`
+      case 'relic': return `Reliquia: ${relic(s.key)}`
+      case 'vitamin': return `Vitamina: ${vitamin(s.key)}`
+    }
+  }
+  return { tr, mon, move, item, relic, passive, vitamin, union, unionPair, source, step }
+}

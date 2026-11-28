@@ -1,8 +1,64 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Boot } from './boot'
+import type { Screen } from './store'
+import { isStale } from './ui/dates'
+import { FOOTER_TEXT } from './ui/footer'
+import { makeNames } from './ui/names'
+import Panel from './ui/components/Panel.vue'
+import About from './ui/screens/About.vue'
+import Advisor from './ui/screens/Advisor.vue'
+import PickMode from './ui/screens/PickMode.vue'
+import PickMon from './ui/screens/PickMon.vue'
+import PlanResult from './ui/screens/PlanResult.vue'
+
+const props = defineProps<{ boot: Boot }>()
+
+const ok = computed(() => (props.boot.ok ? props.boot : null))
+const names = computed(() => (ok.value ? makeNames(ok.value.data) : null))
+const stale = computed(() => (ok.value ? isStale(ok.value.data.extractedAt, ok.value.now) : false))
+
+const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
+  { label: 'Piano', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan'] },
+  { label: 'Consigliere', screen: 'advisor', active: ['advisor'] },
+  { label: 'Info', screen: 'about', active: ['about'] },
+]
+</script>
 
 <template>
-  <main>
-    <h1>Bonk builder</h1>
-    <p>strumento non ufficiale per PokéBonk</p>
-  </main>
+  <div class="app">
+    <div v-if="ok?.isFixture" class="banner fixture-banner" role="status">DATI DI TEST: non sono dati del gioco</div>
+    <div v-if="stale" class="banner stale-banner" role="alert">Dati forse superati: rilancia <code>npm run extract</code></div>
+
+    <header class="top-bar">
+      <div class="brand">
+        <h1 class="brand__name">Bonk builder</h1>
+        <p class="brand__sub">strumento non ufficiale per PokéBonk</p>
+      </div>
+      <nav v-if="ok" class="top-nav" aria-label="Sezioni">
+        <button
+          v-for="n in NAV" :key="n.screen" type="button" class="top-nav__btn"
+          :aria-current="n.active.includes(ok.store.state.screen) ? 'page' : undefined"
+          @click="ok.store.go(n.screen)"
+        >{{ n.label }}</button>
+      </nav>
+    </header>
+
+    <main class="screen">
+      <Panel v-if="!ok" title="Dati di gioco non validi" class="data-error">
+        <p>I dati incorporati in questa pagina non rispettano il formato atteso, quindi i calcoli non sarebbero affidabili.</p>
+        <p>Rilancia <code>npm run extract</code> e poi <code>npm run build</code>.</p>
+        <p class="hint">Dettagli: {{ boot.ok ? '' : boot.error }}</p>
+      </Panel>
+      <template v-else-if="names">
+        <PickMon v-if="ok.store.state.screen === 'pickMon'" :store="ok.store" :names="names" />
+        <PickMode v-else-if="ok.store.state.screen === 'pickMode'" :store="ok.store" :names="names" />
+        <PlanResult v-else-if="ok.store.state.screen === 'plan'" :store="ok.store" :names="names" />
+        <Advisor v-else-if="ok.store.state.screen === 'advisor'" :store="ok.store" :names="names" />
+        <About v-else :data="ok.data" :now="ok.now" :is-fixture="ok.isFixture" />
+      </template>
+    </main>
+
+    <footer class="app-footer">{{ FOOTER_TEXT }}</footer>
+  </div>
 </template>

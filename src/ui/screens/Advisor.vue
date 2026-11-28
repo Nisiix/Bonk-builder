@@ -1,0 +1,208 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { adviseOffer } from '../../engine/advisor'
+import type { Offer } from '../../engine/advisor'
+import { normalize, searchIndex } from '../../engine/i18n'
+import { OBJECTIVE_LABEL, VITAMINS } from '../../engine/optimizer'
+import type { StatKey } from '../../engine/types'
+import type { Store } from '../../store'
+import type { Names } from '../names'
+import Panel from '../components/Panel.vue'
+import PillButton from '../components/PillButton.vue'
+
+const props = defineProps<{ store: Store; names: Names }>()
+
+const SLOTS = 3
+const LIST_LIMIT = 40
+type Kind = Offer['kind']
+const KINDS: { key: Kind; label: string }[] = [
+  { key: 'move', label: 'Mossa' },
+  { key: 'item', label: 'Strumento' },
+  { key: 'relic', label: 'Reliquia' },
+  { key: 'vitamin', label: 'Vitamina' },
+  { key: 'union', label: 'Unione' },
+]
+
+const s = props.store.state
+const data = props.store.data
+const build = computed(() => s.currentBuild)
+
+const offers = ref<(Offer | null)[]>(Array.from({ length: SLOTS }, () => null))
+const pickerSlot = ref<number | null>(null)
+const pickerKind = ref<Kind>('item')
+const pickerQuery = ref('')
+
+const offerName = (o: Offer): string => {
+  switch (o.kind) {
+    case 'move': return props.names.move(o.key)
+    case 'item': return props.names.item(o.key)
+    case 'relic': return props.names.relic(o.key)
+    case 'vitamin': return props.names.vitamin(o.key)
+    case 'union': return props.names.union(o.key)
+  }
+}
+
+const search = computed(() => searchIndex(data))
+const matches = (label: string, q: string) => !q || normalize(label).includes(q)
+
+const pickerResults = computed<{ key: string; label: string }[]>(() => {
+  const kind = pickerKind.value
+  const q = normalize(pickerQuery.value)
+  if (kind === 'move' || kind === 'item' || kind === 'relic') {
+    if (q) return search.value(pickerQuery.value).filter(r => r.kind === kind).slice(0, LIST_LIMIT)
+    const list = kind === 'move' ? data.moves : kind === 'item' ? data.items : data.relics
+    return list.slice(0, LIST_LIMIT).map(x => ({ key: x.key, label: offerName({ kind, key: x.key }) }))
+  }
+  if (kind === 'vitamin') return VITAMINS.filter(v => matches(v.name, q)).map(v => ({ key: v.key, label: v.name }))
+  const moves = build.value?.moves ?? []
+  const pairs: { key: string; label: string }[] = []
+  for (let i = 0; i < moves.length; i++) for (let j = i + 1; j < moves.length; j++) {
+    const key = `${moves[i]}+${moves[j]}`
+    pairs.push({ key, label: props.names.union(key) })
+  }
+  return pairs.filter(p => matches(p.label, q))
+})
+
+const openPicker = (slot: number) => {
+  pickerSlot.value = slot
+  pickerQuery.value = ''
+}
+const choose = (key: string) => {
+  if (pickerSlot.value === null) return
+  offers.value[pickerSlot.value] = { kind: pickerKind.value, key }
+  pickerSlot.value = null
+  pickerQuery.value = ''
+}
+const clearSlot = (i: number) => { offers.value[i] = null }
+
+const advice = computed(() => {
+  const b = build.value
+  const filled = offers.value.filter((o): o is Offer => o !== null)
+  if (!b || filled.length === 0) return []
+  return adviseOffer(data, JSON.parse(JSON.stringify(b)), filled, s.objective, s.fourthSlot)
+})
+
+const take = (o: Offer) => {
+  if (props.store.takeOffer(o)) offers.value = Array.from({ length: SLOTS }, () => null)
+}
+
+const items = computed(() => Object.entries(build.value?.items ?? {}).filter(([, n]) => n > 0))
+const vitamins = computed(() => VITAMINS
+  .map(v => ({ v, amount: build.value?.vitamins[v.stat as StatKey] ?? 0 }))
+  .filter(x => x.amount > 0)
+  .map(x => ({ stat: x.v.stat as StatKey, name: x.v.name, doses: Math.round(x.amount / x.v.amount) })))
+</script>
+
+<template>
+  <div class="screen-stack advisor">
+    <Panel v-if="!build" title="Nessuna build attuale">
+      <p>Calcola un piano e premi «Usa come build attuale», oppure parti da una build vuota.</p>
+      <div class="actions">
+        <PillButton v-if="s.monKey" color="purple" @click="store.startEmptyBuild()">
+          Build vuota con {{ names.mon(s.monKey) }}
+        </PillButton>
+        <PillButton color="yellow" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
+      </div>
+    </Panel>
+    <template v-else>
+      <Panel title="Build attuale (tocca per modificare)">
+        <p class="build-head">
+          {{ names.mon(build.monKey) }} · Livello {{ build.level }} · {{ OBJECTIVE_LABEL[s.objective] }}
+          <template v-if="s.fourthSlot"> · 4° slot</template>
+        </p>
+        <div class="build-group">
+          <h3>Mosse</h3>
+          <p v-if="!build.moves.length" class="empty">Nessuna</p>
+          <button
+            v-for="m in build.moves" :key="m" type="button" class="build-chip"
+            :aria-label="`Rimuovi ${names.move(m)}`" @click="store.removeMove(m)"
+          >{{ names.move(m) }} <span aria-hidden="true">✕</span></button>
+        </div>
+        <div v-if="build.unions.length" class="build-group">
+          <h3>Unioni</h3>
+          <button
+            v-for="(u, i) in build.unions" :key="u.join('+')" type="button" class="build-chip"
+            :aria-label="`Rimuovi Unione ${names.unionPair(u.join('+'))}`" @click="store.removeUnion(i)"
+          >{{ names.union(u.join('+')) }} <span aria-hidden="true">✕</span></button>
+        </div>
+        <div class="build-group">
+          <h3>Strumenti</h3>
+          <p v-if="!items.length" class="empty">Nessuno</p>
+          <button
+            v-for="[k, n] in items" :key="k" type="button" class="build-chip"
+            :aria-label="`Rimuovi ${names.item(k)}`" @click="store.removeItem(k)"
+          >{{ names.item(k) }} ×{{ n }} <span aria-hidden="true">✕</span></button>
+        </div>
+        <div class="build-group">
+          <h3>Reliquie</h3>
+          <p v-if="!build.relics.length" class="empty">Nessuna</p>
+          <button
+            v-for="r in build.relics" :key="r" type="button" class="build-chip"
+            :aria-label="`Rimuovi ${names.relic(r)}`" @click="store.removeRelic(r)"
+          >{{ names.relic(r) }} <span aria-hidden="true">✕</span></button>
+        </div>
+        <div v-if="vitamins.length" class="build-group">
+          <h3>Vitamine</h3>
+          <button
+            v-for="v in vitamins" :key="v.stat" type="button" class="build-chip"
+            :aria-label="`Rimuovi ${v.name}`" @click="store.removeVitamin(v.stat)"
+          >{{ v.name }} ×{{ v.doses }} <span aria-hidden="true">✕</span></button>
+        </div>
+      </Panel>
+
+      <Panel title="Carte offerte">
+        <div class="offer-slots">
+          <div v-for="(o, i) in offers" :key="i" class="offer-slot" :class="{ 'offer-slot--filled': o }">
+            <template v-if="o">
+              <span class="offer-slot__name">{{ offerName(o) }}</span>
+              <button type="button" class="offer-slot__clear" :aria-label="`Togli ${offerName(o)}`" @click="clearSlot(i)">✕</button>
+            </template>
+            <button
+              v-else type="button" class="offer-slot__add" :aria-label="`Aggiungi offerta ${i + 1}`"
+              :aria-expanded="pickerSlot === i" @click="openPicker(i)"
+            >+</button>
+          </div>
+        </div>
+
+        <div v-if="pickerSlot !== null" class="offer-picker">
+          <div class="offer-picker__kinds" role="group" aria-label="Tipo di carta">
+            <button
+              v-for="k in KINDS" :key="k.key" type="button" class="offer-picker__kind"
+              :class="{ 'offer-picker__kind--on': pickerKind === k.key }" :aria-pressed="pickerKind === k.key"
+              @click="pickerKind = k.key"
+            >{{ k.label }}</button>
+          </div>
+          <label class="field">
+            <span class="field__label">Cerca</span>
+            <input v-model="pickerQuery" type="search" class="field__input" autocomplete="off" />
+          </label>
+          <ul class="offer-picker__list">
+            <li v-for="r in pickerResults" :key="r.key">
+              <button type="button" class="offer-picker__result" @click="choose(r.key)">{{ r.label }}</button>
+            </li>
+          </ul>
+          <p v-if="!pickerResults.length" class="empty">
+            {{ pickerKind === 'union' ? 'Servono almeno due mosse nella build.' : 'Nessun risultato.' }}
+          </p>
+          <button type="button" class="link-btn" @click="pickerSlot = null">Chiudi</button>
+        </div>
+
+        <ol v-if="advice.length" class="advice-list">
+          <li
+            v-for="(r, i) in advice" :key="`${r.offer.kind}:${r.offer.key}:${i}`" class="advice"
+            :class="{ 'advice--best': r.available && i === 0, 'advice--off': !r.available }"
+          >
+            <template v-if="r.available">
+              <span class="advice__text">{{ i === 0 ? '★ Prendi: ' : '' }}{{ offerName(r.offer) }} ({{ r.why }})</span>
+              <PillButton :color="i === 0 ? 'green' : 'purple'" class="advice__take" @click="take(r.offer)">Prendi</PillButton>
+            </template>
+            <template v-else>
+              <span class="advice__text">{{ offerName(r.offer) }}</span>
+              <span class="advice__reason">Non disponibile: {{ r.reason }}</span>
+            </template>
+          </li>
+        </ol>
+      </Panel>
+    </template>
+  </div>
+</template>

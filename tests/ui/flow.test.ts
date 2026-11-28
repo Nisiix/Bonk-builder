@@ -1,0 +1,476 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { VueWrapper } from '@vue/test-utils'
+import App from '../../src/App.vue'
+import PillButton from '../../src/ui/components/PillButton.vue'
+import { STORAGE_KEY, browserStorage, createStore, directRunner } from '../../src/store'
+import type { Runner, StorageLike } from '../../src/store'
+import { createWorkerRunner } from '../../src/workerRunner'
+import type { WorkerLike } from '../../src/workerRunner'
+import { gameData, isFixtureData, parseGameData } from '../../src/data'
+import { formatDayMonth, isStale } from '../../src/ui/dates'
+import { optimize } from '../../src/engine/optimizer'
+import type { OptimizeResult } from '../../src/engine/optimizer'
+import { handleMessage } from '../../src/engine/optimizer.worker'
+import type { WorkerRequest, WorkerResponse, WorkerState } from '../../src/engine/optimizer.worker'
+import type { Build, GameData } from '../../src/engine/types'
+import { fixtureData } from '../fixtures/game-data.fixture'
+
+const FOOTER = 'Strumento non ufficiale, non affiliato a PokéBonk né a Nintendo / The Pokémon Company / Game Freak. Dati di gioco © Charcher. Pokémon © Nintendo.'
+const DAY = 86_400_000
+const extracted = Date.parse(fixtureData.extractedAt)
+
+function memoryStorage(): StorageLike & { map: Map<string, string> } {
+  const map = new Map<string, string>()
+  return { map, getItem: k => map.get(k) ?? null, setItem: (k, v) => { map.set(k, v) } }
+}
+const throwingStorage: StorageLike = {
+  getItem: () => { throw new Error('SecurityError') },
+  setItem: () => { throw new Error('QuotaExceededError') },
+}
+
+interface Setup { data?: GameData; runner?: Runner; storage?: StorageLike | null; isFixture?: boolean; now?: Date }
+function setup(o: Setup = {}) {
+  const data = o.data ?? fixtureData
+  const store = createStore({ data, runner: o.runner ?? directRunner(data), storage: o.storage === undefined ? memoryStorage() : o.storage })
+  const wrapper = mount(App, {
+    props: { boot: { ok: true as const, data, store, isFixture: o.isFixture ?? false, now: o.now ?? new Date(extracted + DAY) } },
+  })
+  return { store, wrapper }
+}
+
+const byText = (w: VueWrapper, sel: string, text: string) => {
+  const el = w.findAll(sel).find(e => e.text().includes(text))
+  if (!el) throw new Error(`nessun ${sel} con testo "${text}"`)
+  return el
+}
+
+function deferredRunner(data: GameData) {
+  const pending: (() => void)[] = []
+  const runner: Runner = req => new Promise(resolve => pending.push(() => resolve(optimize(data, req))))
+  return { runner, release: () => pending.splice(0).forEach(f => f()) }
+}
+
+async function toPlan(w: VueWrapper) {
+  await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
+  await byText(w, 'button', 'Danno massimo').trigger('click')
+  await byText(w, 'button', 'Calcola').trigger('click')
+  await flushPromises()
+}
+
+const advisorBuild: Build = {
+  monKey: 'bulbasaur', level: 40, moves: ['tackle', 'razor-leaf'], unions: [], items: { 'oran-berry': 1 }, relics: [], vitamins: {},
+}
+
+async function addOffer(w: VueWrapper, slot: number, kindLabel: string, query: string, pick: string) {
+  await w.findAll('.offer-slot__add')[slot].trigger('click')
+  await byText(w, '.offer-picker__kind', kindLabel).trigger('click')
+  await w.find('.offer-picker input').setValue(query)
+  await byText(w, '.offer-picker__result', pick).trigger('click')
+}
+
+describe('flusso principale', () => {
+  it('scelta Pokémon → modalità → risultato con almeno 3 passi', async () => {
+    const { wrapper: w, store } = setup()
+    expect(w.text()).toContain('Bonk builder')
+    expect(w.text()).toContain('strumento non ufficiale per PokéBonk')
+    await toPlan(w)
+    expect(store.state.screen).toBe('plan')
+    const steps = w.findAll('.plan-step')
+    expect(steps.length).toBeGreaterThanOrEqual(3)
+    expect(steps[0].text()).toMatch(/^1\./)
+    expect(w.text()).toContain('Mossa: ')
+    // ogni passo ha il suo "perché"
+    for (const s of steps) expect(s.find('.plan-step__why').text().length).toBeGreaterThan(0)
+    // i 3 contributi principali in evidenza
+    expect(w.findAll('.top-contributions .contribution')).toHaveLength(3)
+    expect(w.find('.score-bars').exists()).toBe(true)
+  })
+
+  it('i passi usano etichette italiane (Unione, Strumento, Reliquia, Vitamina)', async () => {
+    const { wrapper: w, store } = setup()
+    const r = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
+    store.state.monKey = 'bulbasaur'
+    store.state.lastResult = {
+      ...r,
+      steps: [
+        { order: 1, kind: 'move', key: 'razor-leaf', why: 'w1' },
+        { order: 2, kind: 'union', key: 'razor-leaf+solar-beam', why: 'w2' },
+        { order: 3, kind: 'item', key: 'oran-berry', why: 'w3' },
+        { order: 4, kind: 'relic', key: 'lucky-coin', why: 'w4' },
+        { order: 5, kind: 'vitamin', key: 'physical', why: 'w5' },
+      ],
+    }
+    store.go('plan')
+    await flushPromises()
+    const t = w.findAll('.plan-step').map(s => s.text())
+    expect(t[0]).toContain('1. Mossa: Foglielama')
+    expect(t[1]).toContain('Unione: Foglielama + Rayo Solar ·ES → Raggio Floreale')
+    expect(t[2]).toContain('Strumento: Bacca Arancia')
+    expect(t[3]).toContain('Reliquia: Moneda Suerte ·ES')
+    expect(t[4]).toContain('Vitamina: Proteina')
+    expect(t[4]).toContain('w5')
+  })
+
+  it('ricerca e filtro per tipo nella scelta del Pokémon', async () => {
+    const { wrapper: w } = setup()
+    expect(w.findAll('.type-filter .type-chip')).toHaveLength(18)
+    expect(w.findAll('.mon-row')).toHaveLength(fixtureData.mons.length)
+    await w.find('.pick-mon input').setValue('squir')
+    expect(w.findAll('.mon-row').map(r => r.text())).toEqual([expect.stringContaining('Squirtle')])
+    await w.find('.pick-mon input').setValue('')
+    await byText(w, '.type-filter button', 'Lotta').trigger('click')
+    const rows = w.findAll('.mon-row')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('Machop')
+    expect(rows[0].text()).toContain('Lotta')
+    expect(rows[0].text()).toContain('›')
+  })
+
+  it('modalità: livello predefinito 40, 4° slot e obiettivo passano alla richiesta', async () => {
+    const seen: unknown[] = []
+    const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
+    const { wrapper: w } = setup({ runner })
+    await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
+    expect((w.find('input[type="number"]').element as HTMLInputElement).value).toBe('40')
+    expect(w.text()).toContain('4° slot (Laboratorio)')
+    expect(w.text()).toContain('Sopravvivenza')
+    expect(w.text()).toContain('Speedrun')
+    await byText(w, 'button', 'Speedrun').trigger('click')
+    await w.find('input[type="number"]').setValue('55')
+    await w.find('input[type="checkbox"]').setValue(true)
+    await byText(w, 'button', 'Calcola').trigger('click')
+    await flushPromises()
+    expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: 55, fourthSlot: true }])
+    expect(w.findAll('.plan-step').filter(s => s.text().includes('Mossa:'))).toHaveLength(4)
+  })
+
+  it('durante il calcolo il bottone mostra "Calcolo…" ed è disabilitato', async () => {
+    const d = deferredRunner(fixtureData)
+    const { wrapper: w, store } = setup({ runner: d.runner })
+    await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
+    await byText(w, 'button', 'Calcola').trigger('click')
+    const btn = byText(w, 'button', 'Calcolo…')
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(store.state.computing).toBe(true)
+    // un secondo clic non avvia un altro calcolo
+    await btn.trigger('click')
+    d.release()
+    await flushPromises()
+    expect(store.state.computing).toBe(false)
+    expect(store.state.screen).toBe('plan')
+  })
+
+  it('un errore del calcolo è mostrato in italiano e la UI resta usabile', async () => {
+    const runner: Runner = async () => { throw new Error('boom') }
+    const { wrapper: w, store } = setup({ runner })
+    await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
+    await byText(w, 'button', 'Calcola').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('Errore nel calcolo: boom')
+    expect(store.state.computing).toBe(false)
+    expect(byText(w, 'button', 'Calcola').attributes('disabled')).toBeUndefined()
+  })
+})
+
+describe('risultato', () => {
+  const base = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
+  const withScore = (patch: Partial<OptimizeResult['score']>): OptimizeResult => ({ ...base, score: { ...base.score, ...patch } })
+  async function showPlan(result: OptimizeResult) {
+    const s = setup()
+    s.store.state.monKey = 'bulbasaur'
+    s.store.state.lastResult = result
+    s.store.go('plan')
+    await flushPromises()
+    return s
+  }
+
+  it('con estimated: true compare la nota "Resistenza stimata"', async () => {
+    expect((await showPlan(withScore({ estimated: true }))).wrapper.text()).toContain('Resistenza stimata')
+    expect((await showPlan(withScore({ estimated: false }))).wrapper.text()).not.toContain('Resistenza stimata')
+  })
+
+  it('ogni effetto non valutato è elencato come "Non valutato: <nome> (<motivo>)"', async () => {
+    const { wrapper: w } = await showPlan(withScore({
+      unmodeled: [
+        { source: 'rage-candy-bar', reason: 'effetto condizionale' },
+        { source: 'torrent-shell', reason: 'effetto periodico' },
+        { source: 'razor-leaf+solar-beam', reason: 'bonus dell\'Unione non valutato' },
+      ],
+    }))
+    const t = w.find('.unmodeled').text()
+    expect(t).toContain('⚠')
+    expect(t).toContain('Non valutato: Caramelo Furia ·ES (effetto condizionale)')
+    expect(t).toContain('Non valutato: Guscio Torrente ·ES (effetto periodico)')
+    expect(t).toContain('Non valutato: Foglielama + Rayo Solar ·ES (bonus dell\'Unione non valutato)')
+  })
+
+  it('le alternative sono chiuse e "Usa come build attuale" copia la build', async () => {
+    const { wrapper: w, store } = await showPlan(base)
+    expect(base.alternatives.length).toBeGreaterThan(0)
+    const details = w.find('details.alternatives')
+    expect(details.exists()).toBe(true)
+    expect(details.attributes('open')).toBeUndefined()
+    await byText(w, 'button', 'Usa come build attuale').trigger('click')
+    expect(store.state.currentBuild).toEqual(base.build)
+    expect(store.state.currentBuild).not.toBe(base.build)
+    expect(store.state.screen).toBe('advisor')
+  })
+
+  it('le etichette delle vitamine nei contributi non mostrano la chiave della statistica', async () => {
+    const { wrapper: w } = await showPlan(withScore({
+      contributions: [{ source: 'vitamin:physical', label: 'Vitamina: physical', delta: 0.5 }, ...base.score.contributions],
+    }))
+    expect(w.find('.top-contributions').text()).toContain('Vitamina: Proteina')
+    expect(w.text()).not.toContain('Vitamina: physical')
+  })
+})
+
+describe('consigliere', () => {
+  async function advisor(build: Build = advisorBuild) {
+    const s = setup()
+    s.store.state.objective = 'damage'
+    s.store.state.currentBuild = structuredClone(build)
+    s.store.go('advisor')
+    await flushPromises()
+    return s
+  }
+
+  it('con 3 offerte, la prima è marcata ★', async () => {
+    const { wrapper: w } = await advisor()
+    expect(w.text()).toContain('Build attuale')
+    expect(w.findAll('.offer-slot__add')).toHaveLength(3)
+    await addOffer(w, 0, 'Strumento', 'lente', 'Lente Mirino')
+    await addOffer(w, 0, 'Strumento', 'cinta', 'Cinta Fuerte')
+    await addOffer(w, 0, 'Mossa', 'solar', 'Rayo Solar')
+    const results = w.findAll('.advice')
+    expect(results).toHaveLength(3)
+    expect(results[0].text()).toMatch(/^★ Prendi: .+ \(.+\)/)
+    expect(results.filter(r => r.text().includes('★'))).toHaveLength(1)
+  })
+
+  it('le offerte non disponibili non sono mai marcate ★ né ordinate prima', async () => {
+    const { wrapper: w } = await advisor()
+    await addOffer(w, 0, 'Mossa', 'placaje', 'Placaje') // già posseduta
+    await addOffer(w, 0, 'Strumento', 'lente', 'Lente Mirino')
+    const results = w.findAll('.advice')
+    expect(results[0].text()).toContain('★ Prendi: Lente Mirino')
+    expect(results[1].text()).toContain('Non disponibile: mossa già posseduta')
+    expect(results[1].text()).not.toContain('★')
+    expect(results[1].find('button').exists()).toBe(false)
+  })
+
+  it('se nessuna offerta è disponibile non compare nessuna ★', async () => {
+    const { wrapper: w } = await advisor()
+    await addOffer(w, 0, 'Mossa', 'placaje', 'Placaje')
+    await addOffer(w, 0, 'Mossa', 'mordisco', 'Mordisco') // non apprendibile
+    expect(w.findAll('.advice')).toHaveLength(2)
+    expect(w.text()).not.toContain('★')
+  })
+
+  it('"Prendi" applica l\'offerta alla build attuale e svuota le offerte', async () => {
+    const { wrapper: w, store } = await advisor()
+    await addOffer(w, 0, 'Strumento', 'lente', 'Lente Mirino')
+    await byText(w, '.advice button', 'Prendi').trigger('click')
+    expect(store.state.currentBuild!.items['scope-lens']).toBe(1)
+    expect(w.findAll('.advice')).toHaveLength(0)
+    expect(w.text()).toContain('Lente Mirino')
+  })
+
+  it('la build attuale si modifica togliendo mosse (e le loro Unioni), strumenti e Reliquie', async () => {
+    const { wrapper: w, store } = await advisor({
+      ...advisorBuild, moves: ['razor-leaf', 'solar-beam'], unions: [['razor-leaf', 'solar-beam']], relics: ['lucky-coin'],
+    })
+    await w.find('button[aria-label="Rimuovi Foglielama"]').trigger('click')
+    expect(store.state.currentBuild!.moves).toEqual(['solar-beam'])
+    expect(store.state.currentBuild!.unions).toEqual([])
+    await w.find('button[aria-label="Rimuovi Bacca Arancia"]').trigger('click')
+    expect(store.state.currentBuild!.items).toEqual({})
+    await w.find('button[aria-label="Rimuovi Moneda Suerte ·ES"]').trigger('click')
+    expect(store.state.currentBuild!.relics).toEqual([])
+  })
+
+  it('senza build attuale propone di calcolare un piano', async () => {
+    const { wrapper: w, store } = setup()
+    store.go('advisor')
+    await flushPromises()
+    expect(w.text()).toContain('Nessuna build attuale')
+    expect(w.findAll('.offer-slot__add')).toHaveLength(0)
+  })
+})
+
+describe('dati e info', () => {
+  it('con extractedAt più vecchio di 14 giorni compare il banner', async () => {
+    const old = setup({ now: new Date(extracted + 15 * DAY) }).wrapper
+    expect(old.find('.stale-banner').text()).toBe('Dati forse superati: rilancia npm run extract')
+    expect(old.find('.stale-banner code').text()).toBe('npm run extract')
+    expect(setup({ now: new Date(extracted + 13 * DAY) }).wrapper.find('.stale-banner').exists()).toBe(false)
+  })
+
+  it('isStale e formatDayMonth sono deterministici', () => {
+    expect(isStale('2026-11-01T00:00:00Z', new Date('2026-11-15T00:00:00Z'))).toBe(false)
+    expect(isStale('2026-11-01T00:00:00Z', new Date('2026-11-15T00:00:01Z'))).toBe(true)
+    expect(isStale('non una data', new Date())).toBe(true)
+    expect(formatDayMonth('2026-11-28T00:00:00.000Z')).toBe('28/11')
+    expect(formatDayMonth('2026-03-05T23:59:00.000Z')).toBe('05/03')
+  })
+
+  it('Info: versione e data dei dati, crediti, avvertenza e consenso dello sviluppatore', async () => {
+    const { wrapper: w, store } = setup({ data: { ...fixtureData, version: '0.10.41' } })
+    store.go('about')
+    await flushPromises()
+    const t = w.find('.about').text()
+    expect(t).toContain('Dati del gioco v0.10.41 del 28/11')
+    expect(t).toContain('Charcher')
+    expect(t).toContain('non affiliato')
+    expect(t).toContain('consenso')
+  })
+
+  it('la navigazione in alto porta a Consigliere e Info', async () => {
+    const { wrapper: w, store } = setup()
+    await byText(w, '.top-bar button', 'Consigliere').trigger('click')
+    expect(store.state.screen).toBe('advisor')
+    await byText(w, '.top-bar button', 'Info').trigger('click')
+    expect(store.state.screen).toBe('about')
+    await byText(w, '.top-bar button', 'Piano').trigger('click')
+    expect(store.state.screen).toBe('pickMon')
+  })
+
+  it('footer fisso con il testo esatto, nessuna immagine', () => {
+    const { wrapper: w } = setup()
+    const f = w.find('footer.app-footer')
+    expect(f.text()).toBe(FOOTER)
+    expect(w.findAll('img')).toHaveLength(0)
+  })
+
+  it('banner "DATI DI TEST" solo con i dati di prova', () => {
+    expect(setup({ isFixture: true }).wrapper.find('.fixture-banner').text()).toBe('DATI DI TEST: non sono dati del gioco')
+    expect(setup({ isFixture: false }).wrapper.find('.fixture-banner').exists()).toBe(false)
+  })
+
+  it('dati non validi → schermata di errore in italiano (con footer)', () => {
+    const parsed = parseGameData({ version: 1 })
+    expect(parsed.ok).toBe(false)
+    const w = mount(App, { props: { boot: { ok: false as const, error: parsed.ok ? '' : parsed.error } } })
+    expect(w.text()).toContain('Dati di gioco non validi')
+    expect(w.find('footer.app-footer').text()).toBe(FOOTER)
+  })
+
+  it('in Vitest src/data usa la fixture ed è marcata come dati di test', () => {
+    expect(isFixtureData).toBe(true)
+    expect(gameData?.version).toBe('fixture')
+    expect(parseGameData(fixtureData)).toEqual({ ok: true, data: fixtureData })
+  })
+})
+
+describe('salvataggio', () => {
+  it(`salva in localStorage con la chiave ${STORAGE_KEY} e ripristina`, async () => {
+    expect(STORAGE_KEY).toBe('bonk-builder:v1')
+    const storage = memoryStorage()
+    const { wrapper: w } = setup({ storage })
+    await toPlan(w)
+    const saved = JSON.parse(storage.map.get(STORAGE_KEY)!)
+    expect(saved).toMatchObject({ monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
+    expect(saved.lastResult.steps.length).toBeGreaterThanOrEqual(3)
+    const again = createStore({ data: fixtureData, runner: directRunner(fixtureData), storage })
+    expect(again.state.monKey).toBe('bulbasaur')
+    expect(again.state.objective).toBe('damage')
+    expect(again.state.lastResult?.steps.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('un salvataggio corrotto o di un\'altra versione dei dati non rompe nulla', () => {
+    const storage = memoryStorage()
+    storage.setItem(STORAGE_KEY, '{non json')
+    expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.monKey).toBeNull()
+    storage.setItem(STORAGE_KEY, JSON.stringify({ monKey: 'missingno', objective: 'boh', level: 'x', fourthSlot: 3, currentBuild: 5, lastResult: {} }))
+    const s = createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state
+    expect(s).toMatchObject({ monKey: null, objective: 'damage', level: 40, fourthSlot: false, currentBuild: null, lastResult: null })
+    const r = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
+    storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'vecchia', monKey: 'bulbasaur', lastResult: r, currentBuild: r.build }))
+    const s2 = createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state
+    expect(s2.monKey).toBe('bulbasaur')
+    expect(s2.lastResult).toBeNull()
+    expect(s2.currentBuild).toEqual(r.build)
+  })
+
+  it('se lo storage lancia eccezioni l\'app funziona lo stesso', async () => {
+    const { wrapper: w, store } = setup({ storage: throwingStorage })
+    await toPlan(w)
+    expect(store.state.screen).toBe('plan')
+    expect(w.findAll('.plan-step').length).toBeGreaterThanOrEqual(3)
+    expect(setup({ storage: null }).wrapper.text()).toContain('Bulbasaur')
+  })
+
+  it('browserStorage() ritorna null se l\'accesso a localStorage lancia', () => {
+    const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError') } })
+    try {
+      expect(browserStorage()).toBeNull()
+    } finally {
+      if (desc) Object.defineProperty(globalThis, 'localStorage', desc)
+      else delete (globalThis as { localStorage?: unknown }).localStorage
+    }
+  })
+})
+
+describe('runner con Web Worker', () => {
+  class FakeWorker implements WorkerLike {
+    state: WorkerState = {}
+    sent: WorkerRequest[] = []
+    onmessage: ((e: { data: WorkerResponse }) => void) | null = null
+    onerror: ((e: { message?: string }) => void) | null = null
+    postMessage(msg: WorkerRequest) {
+      this.sent.push(msg)
+      const res = handleMessage(msg, this.state)
+      queueMicrotask(() => this.onmessage?.({ data: res }))
+    }
+    terminate() {}
+  }
+
+  it('invia i dati solo col primo messaggio e risolve i risultati in ordine', async () => {
+    const fake = new FakeWorker()
+    let created = 0
+    const run = createWorkerRunner(fixtureData, () => { created++; return fake })
+    const req = { monKey: 'bulbasaur', objective: 'damage' as const, level: 40, fourthSlot: false }
+    const [a, b] = await Promise.all([run(req), run({ ...req, objective: 'survival' })])
+    expect(created).toBe(1)
+    expect(fake.sent[0].data).toBe(fixtureData)
+    expect(fake.sent[1].data).toBeUndefined()
+    expect(a).toEqual(optimize(fixtureData, req))
+    expect(b).toEqual(optimize(fixtureData, { ...req, objective: 'survival' }))
+  })
+
+  it('gli errori del worker diventano promesse rifiutate', async () => {
+    const run = createWorkerRunner(fixtureData, () => new FakeWorker())
+    await expect(run({ monKey: 'missingno', objective: 'damage', level: 40, fourthSlot: false })).rejects.toThrow('Pokémon sconosciuto')
+  })
+
+  it('se il worker non si avvia la promessa è rifiutata con un messaggio italiano', async () => {
+    const run = createWorkerRunner(fixtureData, () => { throw new Error('no') })
+    await expect(run({ monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })).rejects.toThrow('calcolo in background')
+  })
+
+  it('un errore non gestito del worker rifiuta le richieste in corso e ricrea il worker', async () => {
+    const workers: WorkerLike[] = []
+    const run = createWorkerRunner(fixtureData, () => {
+      const w: WorkerLike = { onmessage: null, onerror: null, postMessage() {}, terminate() {} }
+      workers.push(w)
+      return w
+    })
+    const p = run({ monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
+    workers[0].onerror?.({ message: 'crash' })
+    await expect(p).rejects.toThrow('crash')
+    void run({ monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false }).catch(() => {})
+    expect(workers).toHaveLength(2)
+  })
+})
+
+describe('PillButton disabilitato', () => {
+  it('non emette click quando disabled', async () => {
+    const w = mount(PillButton, { props: { color: 'red', disabled: true }, slots: { default: 'Vai' } })
+    expect(w.attributes('disabled')).toBeDefined()
+    await w.trigger('click')
+    expect(w.emitted('click')).toBeUndefined()
+  })
+})

@@ -1,0 +1,227 @@
+import { reactive, watch } from 'vue'
+import { z } from 'zod'
+import { applyOffer } from './engine/advisor'
+import type { Offer } from './engine/advisor'
+import { optimize } from './engine/optimizer'
+import type { OptimizeRequest, OptimizeResult } from './engine/optimizer'
+import { STAT_KEYS } from './engine/schema'
+import type { Build, GameData, Objective, StatKey } from './engine/types'
+
+export const STORAGE_KEY = 'bonk-builder:v1'
+export const DEFAULT_LEVEL = 40
+
+export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'advisor' | 'about'
+
+/** Stato salvato in localStorage. */
+export interface Persisted {
+  monKey: string | null
+  objective: Objective
+  level: number
+  fourthSlot: boolean
+  currentBuild: Build | null
+  lastResult: OptimizeResult | null
+  /** Obiettivo con cui è stato calcolato lastResult (l'utente può cambiare `objective` dopo). */
+  planObjective: Objective | null
+}
+
+export interface AppState extends Persisted {
+  screen: Screen
+  computing: boolean
+  error: string | null
+}
+
+/** Esegue l'ottimizzazione: Web Worker nel browser, chiamata diretta nei test. */
+export type Runner = (req: OptimizeRequest) => Promise<OptimizeResult>
+
+export interface StorageLike {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+
+/** Chiamata diretta all'ottimizzatore (per i test: nel browser blocca il thread, usa createWorkerRunner). */
+export const directRunner = (data: GameData): Runner => async req => optimize(data, req)
+
+/** `localStorage` se accessibile; null se l'accesso stesso lancia (navigazione privata, cookie bloccati…). */
+export function browserStorage(): StorageLike | null {
+  try {
+    const s = globalThis.localStorage
+    return s ?? null
+  } catch {
+    return null
+  }
+}
+
+const OBJECTIVES = ['survival', 'speed', 'damage'] as const satisfies readonly Objective[]
+
+const buildSchema = z.object({
+  monKey: z.string(),
+  level: z.number(),
+  moves: z.array(z.string()),
+  unions: z.array(z.tuple([z.string(), z.string()])),
+  items: z.record(z.string(), z.number()),
+  relics: z.array(z.string()),
+  vitamins: z.partialRecord(z.enum(STAT_KEYS), z.number()),
+})
+
+const scoreSchema = z.object({
+  total: z.number(),
+  axes: z.object({ dps: z.number(), ehp: z.number(), clear: z.number() }),
+  contributions: z.array(z.object({ source: z.string(), label: z.string(), delta: z.number() })),
+  unmodeled: z.array(z.object({ source: z.string(), reason: z.string() })),
+  estimated: z.boolean(),
+})
+
+const resultSchema = z.object({
+  build: buildSchema,
+  steps: z.array(z.object({
+    order: z.number(), kind: z.enum(['move', 'union', 'item', 'relic', 'vitamin']), key: z.string(), why: z.string(),
+  })),
+  score: scoreSchema,
+  alternatives: z.array(z.object({ build: buildSchema, score: scoreSchema })),
+})
+
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+
+function load(storage: StorageLike | null, data: GameData): Partial<Persisted> {
+  let raw: unknown
+  try {
+    const text = storage?.getItem(STORAGE_KEY)
+    if (!text) return {}
+    raw = JSON.parse(text)
+  } catch {
+    return {}
+  }
+  if (!raw || typeof raw !== 'object') return {}
+  const r = raw as Record<string, unknown>
+  const monExists = (k: unknown): k is string => typeof k === 'string' && data.mons.some(m => m.key === k)
+  const out: Partial<Persisted> = {}
+  if (monExists(r.monKey)) out.monKey = r.monKey
+  if (OBJECTIVES.includes(r.objective as Objective)) out.objective = r.objective as Objective
+  if (typeof r.level === 'number' && Number.isFinite(r.level) && r.level >= 1) out.level = Math.round(r.level)
+  if (typeof r.fourthSlot === 'boolean') out.fourthSlot = r.fourthSlot
+  const build = buildSchema.safeParse(r.currentBuild)
+  if (build.success && monExists(build.data.monKey)) out.currentBuild = build.data as Build
+  // Un piano calcolato con un'altra versione dei dati potrebbe essere superato: si scarta.
+  const result = resultSchema.safeParse(r.lastResult)
+  if (result.success && r.dataVersion === data.version && monExists(result.data.build.monKey)) {
+    out.lastResult = result.data as OptimizeResult
+    if (OBJECTIVES.includes(r.planObjective as Objective)) out.planObjective = r.planObjective as Objective
+  }
+  return out
+}
+
+export interface StoreOptions { data: GameData; runner: Runner; storage?: StorageLike | null }
+
+export function createStore({ data, runner, storage = null }: StoreOptions) {
+  const state = reactive<AppState>({
+    monKey: null,
+    objective: 'damage',
+    level: DEFAULT_LEVEL,
+    fourthSlot: false,
+    currentBuild: null,
+    lastResult: null,
+    planObjective: null,
+    ...load(storage, data),
+    screen: 'pickMon',
+    computing: false,
+    error: null,
+  })
+
+  const snapshot = () => JSON.stringify({
+    dataVersion: data.version,
+    monKey: state.monKey,
+    objective: state.objective,
+    level: state.level,
+    fourthSlot: state.fourthSlot,
+    currentBuild: state.currentBuild,
+    lastResult: state.lastResult,
+    planObjective: state.planObjective,
+  })
+  watch(snapshot, text => {
+    try {
+      storage?.setItem(STORAGE_KEY, text)
+    } catch {
+      // Storage pieno o bloccato: l'app continua senza salvare.
+    }
+  })
+
+  const editBuild = (f: (b: Build) => Build) => {
+    if (state.currentBuild) state.currentBuild = f(clone(state.currentBuild))
+  }
+
+  return {
+    state,
+    data,
+    go(screen: Screen) {
+      state.screen = screen
+      state.error = null
+    },
+    pickMon(key: string) {
+      state.monKey = key
+      state.screen = 'pickMode'
+      state.error = null
+    },
+    async calculate() {
+      if (state.computing || !state.monKey) return
+      const level = Number.isFinite(state.level) && state.level >= 1 ? Math.round(state.level) : DEFAULT_LEVEL
+      state.level = level
+      const req: OptimizeRequest = { monKey: state.monKey, objective: state.objective, level, fourthSlot: state.fourthSlot }
+      state.computing = true
+      state.error = null
+      try {
+        state.lastResult = await runner(req)
+        state.planObjective = req.objective
+        state.screen = 'plan'
+      } catch (e) {
+        state.error = `Errore nel calcolo: ${e instanceof Error ? e.message : String(e)}`
+      } finally {
+        state.computing = false
+      }
+    },
+    /** Copia la build del piano nella build attuale del Consigliere. */
+    useAsCurrent() {
+      if (!state.lastResult) return
+      state.currentBuild = clone(state.lastResult.build)
+      state.screen = 'advisor'
+    },
+    startEmptyBuild() {
+      if (!state.monKey) return
+      state.currentBuild = { monKey: state.monKey, level: state.level, moves: [], unions: [], items: {}, relics: [], vitamins: {} }
+    },
+    removeMove(key: string) {
+      editBuild(b => ({ ...b, moves: b.moves.filter(m => m !== key), unions: b.unions.filter(u => !u.includes(key)) }))
+    },
+    removeUnion(index: number) {
+      editBuild(b => ({ ...b, unions: b.unions.filter((_, i) => i !== index) }))
+    },
+    /** Toglie una copia dello strumento. */
+    removeItem(key: string) {
+      editBuild(b => {
+        const items = { ...b.items }
+        if ((items[key] ?? 0) > 1) items[key]--
+        else delete items[key]
+        return { ...b, items }
+      })
+    },
+    removeRelic(key: string) {
+      editBuild(b => ({ ...b, relics: b.relics.filter(r => r !== key) }))
+    },
+    removeVitamin(stat: StatKey) {
+      editBuild(b => {
+        const vitamins = { ...b.vitamins }
+        delete vitamins[stat]
+        return { ...b, vitamins }
+      })
+    },
+    /** Applica un'offerta alla build attuale; false se non è disponibile. */
+    takeOffer(offer: Offer): boolean {
+      if (!state.currentBuild) return false
+      const r = applyOffer(data, clone(state.currentBuild), offer, state.fourthSlot)
+      if ('reason' in r) return false
+      state.currentBuild = r.after
+      return true
+    },
+  }
+}
+
+export type Store = ReturnType<typeof createStore>

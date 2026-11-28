@@ -2,6 +2,21 @@ import { createApp } from 'vue'
 import '@fontsource/fredoka/600.css'
 import '@fontsource/fredoka/700.css'
 import './ui/theme.css'
+import './ui/layout.css'
 import App from './App.vue'
+import type { Boot } from './boot'
+import { dataError, gameData, isFixtureData } from './data'
+import { browserStorage, createStore } from './store'
+import { createWorkerRunner } from './workerRunner'
 
-createApp(App).mount('#app')
+const boot: Boot = gameData
+  ? {
+      ok: true,
+      data: gameData,
+      store: createStore({ data: gameData, runner: createWorkerRunner(gameData), storage: browserStorage() }),
+      isFixture: isFixtureData,
+      now: new Date(),
+    }
+  : { ok: false, error: dataError ?? 'errore sconosciuto' }
+
+createApp(App, { boot }).mount('#app')
