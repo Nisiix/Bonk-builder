@@ -39,14 +39,20 @@ export interface Unmodeled { source: string; reason: string }
 export function applyModGroups(stats: StatBlock, groups: Mod[][]): StatBlock {
   const out: StatBlock = { ...stats, typeBoost: { ...stats.typeBoost } }
   for (const g of groups) for (const m of g) if (m.add !== undefined) out[m.stat] += m.add
+  // Per gruppo: i mod < 1 si moltiplicano, quelli ≥ 1 si sommano tra loro (1 + Σ(mul − 1)) per statistica.
+  // Senza Map: per ogni statistica toccata si raccolgono le somme della stessa statistica nel gruppo.
   for (const g of groups) {
-    const up = new Map<StatKey, number>()
-    for (const m of g) {
+    for (let i = 0; i < g.length; i++) {
+      const m = g[i]!
       if (m.mul === undefined) continue
-      if (m.mul < 1) out[m.stat] *= m.mul
-      else up.set(m.stat, (up.get(m.stat) ?? 0) + m.mul - 1)
+      if (m.mul < 1) { out[m.stat] *= m.mul; continue }
+      let first = true
+      for (let j = 0; j < i; j++) { const p = g[j]!; if (p.stat === m.stat && p.mul !== undefined && p.mul >= 1) { first = false; break } }
+      if (!first) continue
+      let sum = 0
+      for (let j = i; j < g.length; j++) { const p = g[j]!; if (p.stat === m.stat && p.mul !== undefined && p.mul >= 1) sum += p.mul - 1 }
+      out[m.stat] *= 1 + sum
     }
-    for (const [stat, sum] of up) out[stat] *= 1 + sum
   }
   return out
 }

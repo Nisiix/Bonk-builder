@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { moveLevelOf } from '../../engine/objectives'
 import type { Build, GameData } from '../../engine/types'
 import type { Names } from '../names'
 import TypeChip from './TypeChip.vue'
@@ -7,7 +8,7 @@ import TypeChip from './TypeChip.vue'
 const props = defineProps<{ build: Build; data: GameData; names: Names }>()
 
 const CLASS_LABEL = { physical: 'Fisica', special: 'Speciale', status: 'Stato' } as Record<string, string>
-const moves = computed(() => props.build.moves.map(k => ({ key: k, def: props.data.moves.find(m => m.key === k) })))
+const moves = computed(() => props.build.moves.map(k => ({ key: k, def: props.data.moves.find(m => m.key === k), level: moveLevelOf(props.build, k) })))
 const items = computed(() => Object.entries(props.build.items).filter(([, n]) => n > 0)
   .map(([k, n]) => ({ key: k, n, desc: props.names.tr(props.data.items.find(i => i.key === k)?.desc ?? '') })))
 const relics = computed(() => props.build.relics.map(k => {
@@ -25,7 +26,7 @@ const vitamins = computed(() => Object.entries(props.build.vitamins).filter(([, 
       <h3 class="build-section__title">Mosse</h3>
       <ul class="card-grid">
         <li v-for="m in moves" :key="m.key" class="info-card">
-          <span class="info-card__name">{{ names.move(m.key) }}</span>
+          <span class="info-card__name">{{ names.move(m.key) }} <span class="info-card__count">Nv. {{ m.level }}</span></span>
           <span v-if="m.def" class="info-card__meta"><TypeChip :type="m.def.type" /> {{ CLASS_LABEL[m.def.cls] ?? '' }}</span>
         </li>
       </ul>

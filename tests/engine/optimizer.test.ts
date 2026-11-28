@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest'
 import {
-  VITAMIN_MAX_LEVEL, levelUps, movePicks, optimize, starPicks, vitaminChoices, vitaminLevelBudget, vitaminSlots,
+  VITAMIN_MAX_LEVEL, buildPicks, levelPicks, levelUps, movePicks, optimize, starPicks, vitaminChoices, vitaminSlots,
 } from '../../src/engine/optimizer'
 import type { OptimizeRequest } from '../../src/engine/optimizer'
 import { handleMessage } from '../../src/engine/optimizer.worker'
@@ -35,18 +35,26 @@ describe('ottimizzatore', () => {
     expect(r.build.moves.length).toBeGreaterThan(usedSlots(r.build))
   })
 
-  test('mosse limitate dalle scelte di livello: ognuna portata al livello massimo', () => {
+  test('mosse limitate dalle scelte di livello: ognuna al suo livello, la mossa al livello L costa L scelte', () => {
     // livello 40: 39 scelte; 4 mosse al livello 8 = 3 + 4 × 7 = 31, 5 mosse = 39
     expect(levelUps(40)).toBe(39)
     expect(movePicks(1)).toBe(7)
     expect(movePicks(4)).toBe(31)
+    // la mossa iniziale è gratis al livello 1; ogni altra costa la carta "nuova mossa" + i miglioramenti
+    expect(levelPicks([1])).toBe(0)
+    expect(levelPicks([8, 1, 3])).toBe(11)
     for (const o of ['survival', 'speed', 'damage'] as const) {
-      for (const level of [10, 20, 40]) {
+      for (const level of [2, 10, 20, 40]) {
         const b = optimize(data, { ...req, objective: o, level, beamWidth: 20 }).build
-        expect(movePicks(b.moves.length), `${o} ${level}`).toBeLessThanOrEqual(levelUps(level))
+        expect(buildPicks(b), `${o} ${level}`).toBeLessThanOrEqual(levelUps(level))
+        for (const n of Object.values(b.moveLevels ?? {})) { expect(n).toBeGreaterThanOrEqual(1); expect(n).toBeLessThan(8) }
+        for (const k of Object.keys(b.moveLevels ?? {})) expect(b.moves).toContain(k)
       }
     }
-    expect(optimize(data, { ...req, level: 10, beamWidth: 20 }).build.moves.length).toBe(1)
+    // livello 1: nessuna scelta, solo la mossa iniziale al livello 1
+    const one = optimize(data, { ...req, level: 1, beamWidth: 20 }).build
+    expect(one.moves.length).toBe(1)
+    expect(one.moveLevels).toEqual({ [one.moves[0]]: 1 })
   })
 
   test('4° slot con Laboratorio: al più 4 slot, mai peggio che con 3', () => {
@@ -60,7 +68,10 @@ describe('ottimizzatore', () => {
       for (const level of [20, 40, 50]) {
         const b = optimize(data, { ...req, objective: o, level, fourthSlot: true, beamWidth: 40 }).build
         const vit = Object.values(b.vitamins).reduce((a, n) => a + n, 0)
-        expect(movePicks(b.moves.length) + starPicks(b.fusionStars) + vit, `${o} ${level}`).toBeLessThanOrEqual(levelUps(level))
+        expect(buildPicks(b), `${o} ${level}`).toBe(movePicks(0) + levelPicks(b.moves.map(k => b.moveLevels?.[k] ?? 8)) + starPicks(b.fusionStars) + vit)
+        expect(buildPicks(b), `${o} ${level}`).toBeLessThanOrEqual(levelUps(level))
+        // le mosse delle Unioni sono al livello massimo (Macchina di Bill)
+        for (const k of b.unions.flat()) expect(b.moveLevels?.[k]).toBeUndefined()
         for (const n of Object.values(b.fusionStars ?? {})) { expect(n).toBeGreaterThanOrEqual(2); expect(n).toBeLessThanOrEqual(5) }
         for (const k of Object.keys(b.fusionStars ?? {})) expect(b.unions.map(u => u.join('+'))).toContain(k)
       }
@@ -146,7 +157,8 @@ describe('ottimizzatore', () => {
         for (const k of Object.keys(b.vitamins)) expect(keys).toContain(k)
         for (const n of levels) { expect(n).toBeGreaterThan(0); expect(n).toBeLessThanOrEqual(VITAMIN_MAX_LEVEL) }
         expect(levels.length).toBeLessThanOrEqual(vitaminSlots(data, labMax))
-        expect(levels.reduce((a, n) => a + n, 0)).toBeLessThanOrEqual(vitaminLevelBudget(50, b.moves.length, vitaminSlots(data, labMax)))
+        expect(levels.reduce((a, n) => a + n, 0)).toBeLessThanOrEqual(levelUps(50) - buildPicks({ ...b, vitamins: {} }))
+        expect(levels.reduce((a, n) => a + n, 0)).toBeLessThanOrEqual(vitaminSlots(data, labMax) * VITAMIN_MAX_LEVEL)
       }
     }
     expect(vitaminSlots(data, false)).toBe(3)
@@ -200,7 +212,7 @@ describe('ottimizzatore', () => {
     /** Riempie golosamente i livelli di vitamina rimasti (come la verifica della revisione). */
     const fill = (d: GameData, b: Build, o: Objective, labMax = false): Build => {
       const out: Build = { ...b, vitamins: { ...b.vitamins } }
-      const budget = Math.min(vitaminLevelBudget(b.level, b.moves.length, vitaminSlots(d, labMax)), levelUps(b.level) - movePicks(b.moves.length) - starPicks(b.fusionStars))
+      const budget = Math.min(vitaminSlots(d, labMax) * VITAMIN_MAX_LEVEL, levelUps(b.level) - buildPicks({ ...b, vitamins: {} }))
       const used = () => Object.values(out.vitamins).reduce((a, n) => a + n, 0)
       while (used() < budget) {
         let best: string | null = null, bs = -Infinity
@@ -225,11 +237,37 @@ describe('ottimizzatore', () => {
 
     test('con 3 slot e 39 scelte vince una build con meno mosse e più vitamine', () => {
       const o = optimize(strong, { ...req, monKey: 'machop' })
-      expect(o.build.moves).toEqual(['karate-chop'])
-      expect(Object.values(o.build.vitamins).reduce((a, n) => a + n, 0)).toBeGreaterThan(levelUps(40) - movePicks(3))
-      // la build con tutte le mosse e le vitamine riempite dopo è peggiore
-      const all = fill(strong, { ...o.build, moves: ['bite', 'karate-chop', 'tackle'], unions: [], vitamins: {} }, 'damage')
+      // solo Golpe Kárate sale di livello; le vitamine sono tutte al massimo (3 slot × 10) e le scelte che
+      // avanzano possono solo imparare le altre mosse al livello 1
+      expect(o.build.moves.filter(k => (o.build.moveLevels?.[k] ?? 8) > 1)).toEqual(['karate-chop'])
+      expect(Object.values(o.build.vitamins).reduce((a, n) => a + n, 0)).toBe(3 * VITAMIN_MAX_LEVEL)
+      expect(o.build.unions).toEqual([])
+      // la build con tutte le mosse al massimo e le vitamine riempite dopo è peggiore
+      const all = fill(strong, { ...o.build, moves: ['bite', 'karate-chop', 'tackle'], moveLevels: undefined, unions: [], vitamins: {} }, 'damage')
       expect(o.score.total).toBeGreaterThan(evaluate(all, strong, 'damage').total)
+    })
+
+    test('una 3ª o 4ª mossa a livello basso vince quando rende più delle stesse scelte in vitamine (fixture normale)', () => {
+      const cases = [['machop', 'survival', false], ['bulbasaur', 'damage', true], ['bulbasaur', 'survival', false]] as const
+      for (const [monKey, objective, fourthSlot] of cases) {
+        const o = optimize(data, { ...req, monKey, objective, fourthSlot })
+        const low = Object.entries(o.build.moveLevels ?? {})
+        expect(low.length, monKey).toBeGreaterThan(0)
+        expect(o.build.moves.length, monKey).toBeGreaterThanOrEqual(3)
+        for (const [k, lv] of low) {
+          expect(lv).toBeLessThan(8)
+          // senza quella mossa le sue `lv` scelte vanno alle vitamine (riempite golosamente): peggio
+          const { [k]: _gone, ...moveLevels } = o.build.moveLevels!
+          const without = fill(data, { ...o.build, moves: o.build.moves.filter(x => x !== k), moveLevels }, objective)
+          expect(buildPicks(without)).toBeLessThanOrEqual(levelUps(40))
+          expect(o.score.total, `${monKey} ${k}`).toBeGreaterThan(evaluate(without, data, objective).total)
+          // e nemmeno la stessa mossa al livello massimo (togliendo livelli di vitamina) fa meglio
+          const full = { ...o.build, moveLevels, vitamins: { ...o.build.vitamins } }
+          let over = buildPicks(full) - levelUps(40)
+          for (const v of Object.keys(full.vitamins).sort()) { const t = Math.min(over, full.vitamins[v]); full.vitamins[v] -= t; over -= t }
+          if (over <= 0) expect(o.score.total, `${monKey} ${k} al livello 8`).toBeGreaterThanOrEqual(evaluate(full, data, objective).total)
+        }
+      }
     })
 
     test('nessuna build "tutte le mosse + vitamine riempite" batte optimize() (verifica della revisione)', () => {

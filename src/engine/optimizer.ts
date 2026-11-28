@@ -1,6 +1,6 @@
 import { FUSION_IS_ESTIMATED, FUSION_MAX_STARS } from './combat'
 import type { Unmodeled } from './effects'
-import { MAX_UNIONS, evaluate, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
+import { MAX_UNIONS, evaluate, moveLevelOf, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
 import { MOVE_LEVEL } from './stats'
@@ -76,17 +76,34 @@ export const vitaminChoices = (data: GameData): VitaminDef[] => (data.vitamins ?
 export const levelUps = (level: number): number => Math.max(0, Math.floor(level) - 1)
 
 /**
- * Scelte di livello spese per le mosse di una build di fine partita: ogni mossa imparata tranne quella
- * iniziale (1 scelta) e i suoi MOVE_LEVEL − 1 miglioramenti fino al livello massimo (le fusioni partono
- * da due mosse al massimo). Le Unioni non costano scelte (si fanno alla Macchina di Bill).
+ * Scelte di livello spese per mosse ai livelli `levels`: una mossa al livello L costa L scelte (la carta
+ * "nuova mossa" e L − 1 miglioramenti), tranne la mossa iniziale, che arriva gratis al livello 1. Le Unioni
+ * non costano scelte (si fanno alla Macchina di Bill), ma vogliono le due mosse al livello massimo.
  */
-export const movePicks = (moveCount: number): number => (moveCount > 0 ? moveCount - 1 + moveCount * (MOVE_LEVEL - 1) : 0)
+export const levelPicks = (levels: readonly number[]): number => (levels.length ? levels.reduce((a, n) => a + n, 0) - 1 : 0)
+
+/** Scelte di livello per `moveCount` mosse tutte al livello massimo (MOVE_LEVEL). */
+export const movePicks = (moveCount: number): number => levelPicks(Array.from({ length: Math.max(0, moveCount) }, () => MOVE_LEVEL))
 
 /** Scelte di livello spese per i ★ delle fusioni (ogni ★ oltre il primo = una carta di miglioramento). */
 export const starPicks = (fusionStars: Record<string, number> | undefined): number =>
   Object.values(fusionStars ?? {}).reduce((a, n) => a + Math.max(0, Math.min(FUSION_MAX_STARS, n) - 1), 0)
 
-/** Livelli di vitamina possibili: le scelte di livello avanzate dalle mosse, al più slot × livello massimo. */
+/**
+ * Scelte di livello spese da una build: livelli delle mosse, ★ delle fusioni e livelli di vitamina.
+ *
+ * Gioco: a ogni subita di livello il mazzo delle offerte ha 2 carte "migliora mossa" per ogni mossa sotto il
+ * livello massimo, 2 carte "migliora vitamina" per ogni vitamina posseduta sotto il massimo e, con uno slot
+ * libero, le mosse del kit (×3) più a volte altre mosse; il mazzo è mescolato ma la prima carta di mossa va
+ * sempre in testa. Quindi un'offerta ha quasi sempre una carta di mossa e, con tre o più vitamine, quasi
+ * sempre anche una di vitamina: il motore approssima con la libera scelta di ogni carta.
+ */
+export function buildPicks(b: Pick<Build, 'moves' | 'moveLevels' | 'fusionStars' | 'vitamins'>): number {
+  return levelPicks(b.moves.map(k => moveLevelOf(b, k))) + starPicks(b.fusionStars)
+    + Object.values(b.vitamins).reduce((a, n) => a + Math.max(0, n), 0)
+}
+
+/** Livelli di vitamina possibili: le scelte di livello avanzate dalle mosse (al livello massimo), al più slot × livello massimo. */
 export function vitaminLevelBudget(level: number, moveCount: number, slots: number): number {
   return Math.max(0, Math.min(slots * VITAMIN_MAX_LEVEL, levelUps(level) - movePicks(moveCount)))
 }
@@ -106,6 +123,7 @@ interface State {
   items: Record<string, number>
   copies: number
   relics: string[]
+  levels: number[] // livello di ogni mossa (stesso ordine di `moves`), 1–MOVE_LEVEL
   doses: number[] // livelli per vitamina; indice = posizione in Ctx.vitamins
   stars: number[] // ★ di ogni Unione (stesso ordine di `unions`), 1–FUSION_MAX_STARS
   size: number
@@ -125,6 +143,8 @@ interface Ctx {
   vitSlots: number
   /** Slot delle mosse. */
   slots: number
+  /** Mosse apprendibili (ordinate). */
+  learnable: string[]
   /** Candidati esclusi perché non valutabili (vedi OptimizeResult.excluded), per chiave sorgente+motivo. */
   excluded: Map<string, Unmodeled>
 }
@@ -132,32 +152,38 @@ interface Ctx {
 const cmp = (a: State, b: State): number =>
   (b.score - a.score) || (a.size - b.size) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 
-function toBuild(ctx: Ctx, s: Pick<State, 'moves' | 'unions' | 'items' | 'relics' | 'doses' | 'stars'>): Build {
+function toBuild(ctx: Ctx, s: Pick<State, 'moves' | 'levels' | 'unions' | 'items' | 'relics' | 'doses' | 'stars'>): Build {
   const vitamins: Record<string, number> = {}
   ctx.vitamins.forEach((v, i) => { if (s.doses[i] > 0) vitamins[v.key] = s.doses[i] })
   const fusionStars: Record<string, number> = {}
   s.unions.forEach((u, i) => { if ((s.stars[i] ?? 1) > 1) fusionStars[`${u[0]}+${u[1]}`] = s.stars[i]! })
+  const moveLevels: Record<string, number> = {}
+  s.moves.forEach((k, i) => { if ((s.levels[i] ?? MOVE_LEVEL) < MOVE_LEVEL) moveLevels[k] = s.levels[i]! })
   return {
     monKey: ctx.monKey, level: ctx.level,
     ...(ctx.map ? { map: ctx.map } : {}), ...(ctx.labMax ? { labMax: true } : {}),
     moves: [...s.moves], unions: s.unions.map(u => [u[0], u[1]]), items: { ...s.items }, relics: [...s.relics], vitamins,
     ...(Object.keys(fusionStars).length ? { fusionStars } : {}),
+    ...(Object.keys(moveLevels).length ? { moveLevels } : {}),
   }
 }
 
-type Draft = Pick<State, 'moves' | 'unions' | 'items' | 'copies' | 'relics' | 'doses' | 'stars'>
+type Draft = Pick<State, 'moves' | 'levels' | 'unions' | 'items' | 'copies' | 'relics' | 'doses' | 'stars'>
 
-/** Unioni nuove: ogni fusione riparte da ★1. */
-const withUnions = <T extends Draft>(d: T, unions: [string, string][]): T => ({ ...d, unions, stars: unions.map(() => 1) })
+/** Unioni nuove: ogni fusione riparte da ★1 e le sue due mosse vanno al livello massimo (Macchina di Bill). */
+const withUnions = <T extends Draft>(d: T, unions: [string, string][]): T => {
+  const fused = new Set(unions.flat())
+  return { ...d, unions, stars: unions.map(() => 1), levels: d.moves.map((k, i) => (fused.has(k) ? MOVE_LEVEL : d.levels[i]!)) }
+}
 
 function keyOf(d: Draft): string {
   const items = Object.keys(d.items).sort().map(k => `${k}*${d.items[k]}`).join(',')
-  return `${d.moves.join(',')}|${d.unions.map(u => `${u[0]}+${u[1]}`).join(',')}|${items}|${d.relics.join(',')}|${d.doses.join(',')}|${d.stars.join(',')}`
+  return `${d.moves.join(',')}|${d.levels.join(',')}|${d.unions.map(u => `${u[0]}+${u[1]}`).join(',')}|${items}|${d.relics.join(',')}|${d.doses.join(',')}|${d.stars.join(',')}`
 }
 
 function finish(ctx: Ctx, d: Draft, key: string): State {
   const raw = scoreTotal(toBuild(ctx, d), ctx.data, ctx.objective)
-  const size = d.moves.length + d.unions.length + d.copies + d.relics.length + d.doses.reduce((a, n) => a + n, 0) + d.stars.reduce((a, n) => a + n - 1, 0)
+  const size = d.moves.length + d.levels.reduce((a, n) => a + n - 1, 0) + d.unions.length + d.copies + d.relics.length + d.doses.reduce((a, n) => a + n, 0) + d.stars.reduce((a, n) => a + n - 1, 0)
   return { ...d, key, size, score: Number.isNaN(raw) ? -Infinity : raw }
 }
 
@@ -186,6 +212,19 @@ function selectPerCount(pool: Map<string, State>, width: number): State[] {
 
 const insertSorted = (xs: string[], x: string) => [...xs, x].sort()
 
+/**
+ * Aggiunge la mossa `k` al livello più alto che le scelte rimaste permettono (al più MOVE_LEVEL): nelle fasi
+ * delle mosse il livello è provvisorio, il completamento lo rimette in gioco (vedi complete). null se non c'è
+ * nemmeno una scelta per impararla.
+ */
+function addMove(ctx: Ctx, d: Draft, k: string): Draft | null {
+  const level = Math.min(MOVE_LEVEL, picksLeft(ctx, d) + (d.moves.length ? 0 : 1))
+  if (level < 1) return null
+  const moves = insertSorted(d.moves, k)
+  const at = moves.indexOf(k)
+  return { ...d, moves, levels: [...d.levels.slice(0, at), level, ...d.levels.slice(at)] }
+}
+
 /** Tutti gli abbinamenti non vuoti di coppie disgiunte tra le mosse (ordinate). */
 function matchings(moves: string[]): [string, string][][] {
   const out: [string, string][][] = []
@@ -205,7 +244,7 @@ export const EXTRA_MOVE_ROUNDS = 2
 /** Le Unioni dello stato sono tutte fusioni valide (nessuna fusione ripetuta, mosse distinte). */
 function unionsOk(ctx: Ctx, d: Draft): boolean {
   if (!d.unions.length) return true
-  return d.unions.length <= MAX_UNIONS && validUnions(toBuild(ctx, { ...d, doses: [] }), ctx.data).length === d.unions.length
+  return d.unions.length <= MAX_UNIONS && picksLeft(ctx, d) >= 0 && validUnions(toBuild(ctx, { ...d, doses: [] }), ctx.data).length === d.unions.length
 }
 
 /** Registra in ctx.excluded gli effetti non valutati della sorgente `key` nella build `d`. */
@@ -250,14 +289,33 @@ const addRelic = (s: State, r: RelicDef): Draft | null =>
   s.relics.length >= MAX_RELICS || s.relics.includes(r.key) ? null : { ...s, relics: insertSorted(s.relics, r.key) }
 
 /**
- * Scelte di livello ancora libere: le subite di livello meno le mosse (al livello massimo), i ★ delle fusioni
- * e i livelli di vitamina già presi. Mosse, ★ e vitamine competono per lo stesso budget.
+ * Scelte di livello ancora libere: le subite di livello meno i livelli delle mosse, i ★ delle fusioni e i
+ * livelli di vitamina già presi. Livelli delle mosse, ★ e vitamine competono per lo stesso budget.
  */
-const picksLeft = (ctx: Ctx, s: Draft) =>
-  levelUps(ctx.level) - movePicks(s.moves.length) - s.stars.reduce((a, n) => a + n - 1, 0) - s.doses.reduce((a, n) => a + n, 0)
+function picksLeft(ctx: Ctx, s: Pick<Draft, 'levels' | 'stars' | 'doses'>): number {
+  return levelUps(ctx.level) - levelPicks(s.levels) - s.stars.reduce((a, n) => a + n - 1, 0) - s.doses.reduce((a, n) => a + n, 0)
+}
 /** Livelli di vitamina ancora disponibili per lo stato. */
 const vitRoom = (ctx: Ctx, s: Draft) =>
-  Math.min(picksLeft(ctx, s), vitaminLevelBudget(ctx.level, s.moves.length, ctx.vitSlots) - s.doses.reduce((a, n) => a + n, 0))
+  Math.min(picksLeft(ctx, s), ctx.vitSlots * VITAMIN_MAX_LEVEL - s.doses.reduce((a, n) => a + n, 0))
+
+/** Aggiunge `step` livelli (o il resto del budget) alla mossa `i`, se non è in un'Unione (già al massimo). */
+function addMoveLevel(ctx: Ctx, s: Draft, i: number, step = 1): Draft | null {
+  const have = s.levels[i]
+  if (have === undefined || s.unions.some(u => u.includes(s.moves[i]!))) return null
+  const n = Math.min(step, MOVE_LEVEL - have, picksLeft(ctx, s))
+  if (n < 1) return null
+  return { ...s, levels: s.levels.map((x, j) => (j === i ? x + n : x)) }
+}
+
+/**
+ * Riparte dalle scelte di livello: mosse fuori dalle Unioni al livello 1, fusioni a ★1, nessuna vitamina. Così
+ * nel completamento ogni livello di mossa, ★ e livello di vitamina compete per guadagno marginale.
+ */
+function resetPicks(s: Draft): Draft {
+  const fused = new Set(s.unions.flat())
+  return { ...s, levels: s.moves.map(k => (fused.has(k) ? MOVE_LEVEL : 1)), stars: s.stars.map(() => 1), doses: s.doses.map(() => 0) }
+}
 
 /**
  * Variante con le fusioni al massimo dei ★ che il budget permette (in ordine): il valore di una fusione si vede
@@ -273,10 +331,10 @@ function maxStars(ctx: Ctx, d: Draft): Draft {
 /** ★ aggiunti per volta (l'ultimo passo prende il resto). */
 export const STAR_STEP = 2
 /** Aggiunge STAR_STEP ★ (o il resto del budget) alla fusione `i`, mai oltre FUSION_MAX_STARS. */
-function addStars(ctx: Ctx, s: Draft, i: number): Draft | null {
+function addStars(ctx: Ctx, s: Draft, i: number, step = STAR_STEP): Draft | null {
   const have = s.stars[i]
   if (have === undefined) return null
-  const n = Math.min(STAR_STEP, FUSION_MAX_STARS - have, picksLeft(ctx, s))
+  const n = Math.min(step, FUSION_MAX_STARS - have, picksLeft(ctx, s))
   if (n < 1) return null
   return { ...s, stars: s.stars.map((x, j) => (j === i ? x + n : x)) }
 }
@@ -285,10 +343,10 @@ function addStars(ctx: Ctx, s: Draft, i: number): Draft | null {
  * Aggiunge VITAMIN_STEP livelli (o il resto del budget) alla vitamina `i`: nuova solo se c'è uno slot libero,
  * mai oltre VITAMIN_MAX_LEVEL.
  */
-function addVitamin(ctx: Ctx, s: Draft, i: number): Draft | null {
+function addVitamin(ctx: Ctx, s: Draft, i: number, step = VITAMIN_STEP): Draft | null {
   const have = s.doses[i]
   if (have === 0 && s.doses.filter(n => n > 0).length >= ctx.vitSlots) return null
-  const n = Math.min(VITAMIN_STEP, VITAMIN_MAX_LEVEL - have, vitRoom(ctx, s))
+  const n = Math.min(step, VITAMIN_MAX_LEVEL - have, vitRoom(ctx, s))
   if (n < 1) return null
   return { ...s, doses: s.doses.map((x, j) => (j === i ? x + n : x)) }
 }
@@ -319,23 +377,144 @@ function complete(ctx: Ctx, seeds: State[], width: number): State[] {
     beam = select(pool, width)
   }
 
-  // Scelte di livello avanzate: livelli di vitamina (a passi di VITAMIN_STEP) e ★ delle fusioni (a passi di
-  // STAR_STEP) competono per lo stesso budget, finché ce n'è (tenere il genitore = fermarsi).
+  // Scelte di livello: si riparte da mosse fuori dalle Unioni al livello 1, fusioni a ★1 e nessuna vitamina
+  // (i livelli delle fasi delle mosse erano provvisori). Poi, sui migliori LEVEL_SEEDS stati, una scelta alla
+  // volta va all'azione con il guadagno marginale più alto: +1 livello di una mossa, +1 ★ di una fusione o +1
+  // livello di vitamina, finché c'è guadagno e restano scelte.
+  const pool = new Map<string, State>()
+  for (const p of beam) offer(ctx, pool, resetPicks(p))
+  const reset = select(pool, width)
   const idx = ctx.vitamins.map((v, i) => ({ key: v.key, i }))
-  const vits = rank(ctx, beam, idx, (s, c) => addVitamin(ctx, s, c.i), VITAMIN_CANDIDATES)
-  const maxRounds = Math.ceil((ctx.vitSlots * VITAMIN_MAX_LEVEL) / VITAMIN_STEP) + MAX_UNIONS * Math.ceil((FUSION_MAX_STARS - 1) / STAR_STEP)
-  for (let round = 0; round < maxRounds; round++) {
-    const pool = seed(beam)
-    let added = false
-    for (const p of beam) {
-      for (const c of vits) { const d = addVitamin(ctx, p, c.i); if (d) { offer(ctx, pool, d); added = true } }
-      for (let i = 0; i < p.stars.length; i++) { const d = addStars(ctx, p, i); if (d) { offer(ctx, pool, d); added = true } }
-    }
-    if (!added) break
-    beam = select(pool, width)
-  }
-  return beam
+  const vits = rank(ctx, reset, idx, (s, c) => addVitamin(ctx, s, c.i, 1), VITAMIN_CANDIDATES)
+  const done = new Map<string, State>()
+  for (const p of reset.slice(0, LEVEL_SEEDS)) { const st = allocate(ctx, p, vits.map(c => c.i)); done.set(st.key, st) }
+  return [...done.values()].sort(cmp)
 }
+
+/** Stati del fascio a cui si assegnano le scelte di livello (vedi complete). */
+export const LEVEL_SEEDS = 8
+
+/**
+ * Assegnazione golosa delle scelte di livello rimaste di `s`, per guadagno marginale PER SCELTA. Il danno di una
+ * mossa cresce più che linearmente con il livello (danno × fattore di livello × ricarica), quindi per mosse e ★
+ * si provano anche più livelli insieme (MOVE_BULK, fino al massimo) e vince il miglior guadagno per scelta.
+ */
+function allocate(ctx: Ctx, s: State, vits: number[]): State {
+  let cur = s
+  for (;;) {
+    let best: State | null = null
+    let rate = EPS
+    const consider = (d: Draft | null, n: number) => {
+      if (!d) return
+      const st = finish(ctx, d, keyOf(d))
+      const r = (st.score - cur.score) / n
+      if (r > rate) { rate = r; best = st }
+    }
+    for (let i = 0; i < cur.levels.length; i++) {
+      const room = MOVE_LEVEL - cur.levels[i]!
+      for (const n of new Set([...MOVE_BULK.filter(x => x < room), room])) {
+        const d = addMoveLevel(ctx, cur, i, n)
+        if (d) consider(d, d.levels[i]! - cur.levels[i]!)
+      }
+    }
+    for (let i = 0; i < cur.stars.length; i++) {
+      for (const n of new Set([1, FUSION_MAX_STARS - cur.stars[i]!])) {
+        const d = addStars(ctx, cur, i, n)
+        if (d) consider(d, d.stars[i]! - cur.stars[i]!)
+      }
+    }
+    for (const i of vits) consider(addVitamin(ctx, cur, i, 1), 1)
+    if (!best) return cur
+    cur = best
+  }
+}
+
+/** Build complete rifinite alla fine (refine) e passate massime per build. */
+export const REFINE_TOP = 4
+export const REFINE_PASSES = 8
+/** Scelte spostate per volta nella rifinitura. */
+export const REFINE_MOVES = [1, 2, 4]
+
+/**
+ * Rifinitura locale: l'assegnazione golosa non vede che portare una mossa dal livello 4 all'8 può valere più
+ * degli ultimi livelli di vitamina (il danno cresce più che linearmente con il livello). Qui si provano tutti
+ * gli spostamenti di 1, 2 o 4 scelte da un elemento (livello di mossa, ★, vitamina) a un altro, a budget
+ * invariato, e si tiene il migliore finché il punteggio sale.
+ */
+function refine(ctx: Ctx, s: State): State {
+  type Coord = { arr: 'levels' | 'stars' | 'doses'; i: number; min: number; max: number }
+  const fused = new Set(s.unions.flat())
+  const coords: Coord[] = [
+    ...s.moves.map((k, i): Coord => ({ arr: 'levels', i, min: 1, max: fused.has(k) ? 1 : MOVE_LEVEL })).filter(c => c.max > 1),
+    ...s.stars.map((_, i): Coord => ({ arr: 'stars', i, min: 1, max: FUSION_MAX_STARS })),
+    ...ctx.vitamins.map((_, i): Coord => ({ arr: 'doses', i, min: 0, max: VITAMIN_MAX_LEVEL })),
+  ]
+  const shift = (d: Draft, from: Coord, to: Coord, n: number): Draft | null => {
+    const a = d[from.arr][from.i]!, b = d[to.arr][to.i]!
+    if (a - n < from.min || b + n > to.max) return null
+    const out: Draft = { ...d, levels: [...d.levels], stars: [...d.stars], doses: [...d.doses] }
+    out[from.arr][from.i] = a - n
+    out[to.arr][to.i] = b + n
+    if (to.arr === 'doses' && b === 0 && out.doses.filter(x => x > 0).length > ctx.vitSlots) return null
+    return out
+  }
+  let cur = s
+  for (let pass = 0; pass < REFINE_PASSES; pass++) {
+    let best: State | null = null
+    for (const from of coords) {
+      if (cur[from.arr][from.i]! <= from.min) continue
+      for (const to of coords) {
+        if (to === from || cur[to.arr][to.i]! >= to.max) continue
+        for (const n of REFINE_MOVES) {
+          const d = shift(cur, from, to, n)
+          if (!d) continue
+          const st = finish(ctx, d, keyOf(d))
+          if (st.score > (best ? best.score : cur.score + EPS)) best = st
+        }
+      }
+    }
+    // Togliere una mossa fuori dalle Unioni e ridare le sue scelte (golosamente) a livelli e vitamine.
+    if (cur.moves.length > 1) {
+      for (let i = 0; i < cur.moves.length; i++) {
+        if (fused.has(cur.moves[i]!)) continue
+        const d: Draft = { ...cur, moves: cur.moves.filter((_, j) => j !== i), levels: cur.levels.filter((_, j) => j !== i) }
+        const st = allocate(ctx, finish(ctx, d, keyOf(d)), ctx.vitamins.map((_, j) => j))
+        if (st.score > (best ? best.score : cur.score + EPS)) best = st
+      }
+    }
+    // Imparare una mossa in più al livello 1 in uno slot libero, pagando la scelta con il livello che vale meno.
+    if (cur.moves.length - cur.unions.length < ctx.slots) {
+      let donor: Draft | null = picksLeft(ctx, cur) > 0 ? cur : null
+      if (!donor) {
+        let ds = -Infinity
+        for (const c of coords) {
+          const v = cur[c.arr][c.i]!
+          if (v <= c.min) continue
+          const d: Draft = { ...cur, [c.arr]: cur[c.arr].map((x, j) => (j === c.i ? x - 1 : x)) }
+          const sc = finish(ctx, d, '').score
+          if (sc > ds) { ds = sc; donor = d }
+        }
+      }
+      if (donor) {
+        for (const k of ctx.learnable) {
+          if (donor.moves.includes(k)) continue
+          const moves = insertSorted(donor.moves, k)
+          const at = moves.indexOf(k)
+          const d: Draft = { ...donor, moves, levels: [...donor.levels.slice(0, at), 1, ...donor.levels.slice(at)] }
+          const st = finish(ctx, d, keyOf(d))
+          if (st.score > (best ? best.score : cur.score + EPS)) best = st
+        }
+      }
+    }
+    if (!best) break
+    cur = best
+    if (cur.moves.length !== s.moves.length) return refine(ctx, cur)
+  }
+  return cur
+}
+
+/** Blocchi di livelli di mossa provati insieme in allocate (più il resto fino al massimo). */
+export const MOVE_BULK = [1, 2, 4]
 
 export function fmtPct(delta: number): string {
   const p = (Math.exp(delta) - 1) * 100
@@ -379,7 +558,10 @@ function planSteps(data: GameData, build: Build, score: ScoreBreakdown, objectiv
   const kindRank = { move: 0, union: 1, item: 2, relic: 3, vitamin: 4 }
   const raw: (Omit<PlanStep, 'order'> & { d: number })[] = []
 
-  for (const k of build.moves) raw.push({ kind: 'move', key: k, d: delta.get(k) ?? 0, why: gain(k) })
+  for (const k of build.moves) {
+    const lv = moveLevelOf(build, k)
+    raw.push({ kind: 'move', key: k, d: delta.get(k) ?? 0, why: `Nv. ${lv} (${lv} ${lv === 1 ? 'scelta' : 'scelte'} di livello) · ${gain(k)}` })
+  }
   for (const [a, b] of build.unions) {
     const k = `${a}+${b}`
     const st = build.fusionStars?.[k] ?? 1
@@ -418,7 +600,7 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
   const ctx: Ctx = {
     data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map(),
-    vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots,
+    vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable,
   }
 
   const itemKeys = new Set(data.items.map(i => i.key))
@@ -429,25 +611,25 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
 
   // Gli strumenti posseduti sono nella build fin dall'inizio: influenzano anche la scelta delle mosse.
   const rootDraft: Draft = {
-    moves: [], unions: [], items: Object.fromEntries(owned.map(k => [k, 1])), copies: owned.length, relics: [], doses: ctx.vitamins.map(() => 0), stars: [],
+    moves: [], levels: [], unions: [], items: Object.fromEntries(owned.map(k => [k, 1])), copies: owned.length, relics: [], doses: ctx.vitamins.map(() => 0), stars: [],
   }
   let beam = [finish(ctx, rootDraft, keyOf(rootDraft))]
 
   // Fase 1: mosse (tutti gli slot che le scelte di livello permettono, almeno una: quella iniziale). Si tengono
   // gli stati di ogni numero di mosse (selectPerCount): meno mosse lasciano scelte di livello per vitamine e ★.
-  let firstMoves = 1
-  while (firstMoves < slots && movePicks(firstMoves + 1) <= levelUps(req.level)) firstMoves++
+  // Ogni mossa costa almeno una scelta (la prima è gratis): fino a levelUps + 1 mosse, al più gli slot.
+  const firstMoves = Math.max(1, Math.min(slots, levelUps(req.level) + 1))
   const keepFrom = 1
   const perCount = Math.max(1, Math.ceil(width / 2))
   for (let i = 0; i < firstMoves; i++) {
     const pool = i >= keepFrom ? seed(beam) : new Map<string, State>()
-    for (const p of beam) for (const k of learnable) if (!p.moves.includes(k)) offer(ctx, pool, { ...p, moves: insertSorted(p.moves, k) })
+    for (const p of beam) for (const k of learnable) if (!p.moves.includes(k)) { const d = addMove(ctx, p, k); if (d) offer(ctx, pool, d) }
     beam = i >= keepFrom ? selectPerCount(pool, perCount) : select(pool, width)
   }
 
   // Fase 2: Unioni (anche nessuna). Ogni Unione è una fusione che occupa UN solo slot: le due mosse
   // d'origine spariscono e lo slot liberato può accogliere un'altra mossa (fase 3), che a sua volta può
-  // finire in un'Unione (fase 4). Limiti: le scelte di livello (movePicks ≤ levelUps) e MAX_UNIONS.
+  // finire in un'Unione (fase 4). Limiti: le scelte di livello (le mosse delle Unioni al livello massimo) e MAX_UNIONS.
   {
     const pool = seed(beam)
     for (const p of beam) for (const unions of matchings(p.moves)) {
@@ -460,8 +642,8 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
     // Fase 3: una mossa in più in uno slot liberato (tenere il genitore = fermarsi).
     let pool = seed(beam)
     for (const p of beam) {
-      if (p.moves.length - p.unions.length >= slots || movePicks(p.moves.length + 1) > levelUps(ctx.level)) continue
-      for (const k of learnable) if (!p.moves.includes(k)) offer(ctx, pool, { ...p, moves: insertSorted(p.moves, k) })
+      if (p.moves.length - p.unions.length >= slots) continue
+      for (const k of learnable) if (!p.moves.includes(k)) { const d = addMove(ctx, p, k); if (d) offer(ctx, pool, d) }
     }
     beam = selectPerCount(pool, perCount)
     // Fase 4: un'Unione in più tra due mosse non ancora unite.
@@ -500,7 +682,11 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
     groups.get(ms)!.push(s)
   }
   const altWidth = Math.max(1, Math.ceil(width / ALT_WIDTH_DIVISOR))
-  const all = [...final, ...[...groups.values()].flatMap(g => complete(ctx, g, altWidth))].sort(cmp)
+  const done = [...final, ...[...groups.values()].flatMap(g => complete(ctx, g, altWidth))].sort(cmp)
+  // Rifinitura delle migliori build: spostare scelte di livello da un elemento a un altro (vedi refine).
+  const refined = new Map<string, State>()
+  for (const s of done.slice(0, REFINE_TOP)) { const r = refine(ctx, s); refined.set(r.key, r) }
+  const all = [...refined.values(), ...done.slice(REFINE_TOP).filter(s => !refined.has(s.key))].sort(cmp)
   const best = all[0]
   const build = toBuild(ctx, best)
   const score = evaluate(build, data, req.objective)

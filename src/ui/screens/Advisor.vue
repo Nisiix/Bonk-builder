@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { adviseOffer } from '../../engine/advisor'
 import type { Offer } from '../../engine/advisor'
 import { normalize, searchIndex } from '../../engine/i18n'
+import { moveLevelOf } from '../../engine/objectives'
+import { MOVE_LEVEL } from '../../engine/stats'
 import { OBJECTIVE_LABEL, vitaminChoices } from '../../engine/optimizer'
 import type { Store } from '../../store'
 import type { Names } from '../names'
@@ -137,7 +139,7 @@ const vitamins = computed(() => Object.entries(build.value?.vitamins ?? {}).filt
           <button
             v-for="m in build.moves" :key="m" type="button" class="build-chip"
             :aria-label="`Rimuovi ${names.move(m)}`" @click="store.removeMove(m)"
-          >{{ names.move(m) }} <span aria-hidden="true">✕</span></button>
+          >{{ names.move(m) }}<template v-if="moveLevelOf(build, m) < MOVE_LEVEL"> Nv. {{ moveLevelOf(build, m) }}</template> <span aria-hidden="true">✕</span></button>
         </div>
         <div v-if="build.unions.length" class="build-group">
           <h3>Unioni</h3>

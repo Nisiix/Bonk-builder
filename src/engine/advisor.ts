@@ -2,7 +2,7 @@ import { FUSION_IS_ESTIMATED } from './combat'
 import { evaluate, scoreTotal } from './objectives'
 import {
   MAX_ITEM_COPIES, MAX_RELICS, MOVE_SLOTS, MOVE_SLOTS_WITH_LAB, OBJECTIVE_LABEL, VITAMIN_MAX_LEVEL, fmtPct,
-  starPicks, vitaminLevelBudget, vitaminSlots,
+  buildPicks, levelUps, vitaminSlots,
 } from './optimizer'
 import type { Build, GameData, Objective } from './types'
 
@@ -64,8 +64,8 @@ function apply(data: GameData, current: Build, offer: Offer, fourthSlot: boolean
       const slots = vitaminSlots(data, current.labMax)
       if (!have && Object.values(current.vitamins).filter(n => n > 0).length >= slots) return { reason: `slot vitamine pieni (${slots})` }
       if (have >= VITAMIN_MAX_LEVEL) return { reason: `vitamina già al livello massimo (${VITAMIN_MAX_LEVEL})` }
-      // Le scelte spese per i ★ delle fusioni non sono più disponibili per le vitamine.
-      const budget = Math.max(0, vitaminLevelBudget(current.level, current.moves.length, slots) - starPicks(current.fusionStars))
+      // Le scelte spese per i livelli delle mosse e i ★ delle fusioni non sono più disponibili per le vitamine.
+      const budget = Math.max(0, Math.min(slots * VITAMIN_MAX_LEVEL, levelUps(current.level) - buildPicks({ ...current, vitamins: {} })))
       if (levelCount(current) >= budget) return { reason: `livelli esauriti (${budget} con queste mosse al livello ${current.level})` }
       return { after: { ...current, vitamins: { ...current.vitamins, [key]: have + 1 } }, source: `vitamin:${key}` }
     }

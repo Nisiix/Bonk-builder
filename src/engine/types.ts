@@ -60,5 +60,11 @@ export interface Build {
   labMax?: boolean
   /** Livello ★ delle fusioni (chiave dell'Unione "a+b" → 1–5; assente = ★1). Ogni ★ in più costa una scelta di livello. */
   fusionStars?: Record<string, number>
+  /**
+   * Livello di ogni mossa (chiave → 1–8; assente = livello massimo, 8). Una mossa al livello L costa L scelte di
+   * livello (la carta "nuova mossa" più L − 1 miglioramenti; la mossa iniziale è gratis). Le mosse di un'Unione
+   * devono essere al livello 8.
+   */
+  moveLevels?: Record<string, number>
 }
 export type Objective = 'survival'|'speed'|'damage';

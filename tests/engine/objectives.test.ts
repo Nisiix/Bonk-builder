@@ -249,3 +249,23 @@ describe('regole della Macchina di Bill e del round 2', () => {
     expect(one.clear / one.dps).toBeGreaterThan(noArch.clear / noArch.dps)
   })
 })
+
+describe('livello di ogni mossa (Build.moveLevels)', () => {
+  const base: Build = { monKey: 'eevee', level: 40, moves: ['tackle'], unions: [], items: {}, relics: [], vitamins: {} }
+  test('più livello, più danno; assente = livello 8; fuori intervallo limitato a 1–8', async () => {
+    const { moveLevelOf } = await import('../../src/engine/objectives')
+    const dps = (lv?: number) => evaluate({ ...base, ...(lv ? { moveLevels: { tackle: lv } } : {}) }, data, 'damage').axes.dps
+    for (let l = 2; l <= 8; l++) expect(dps(l)).toBeGreaterThan(dps(l - 1))
+    expect(dps()).toBeCloseTo(dps(8))
+    expect(moveLevelOf({ moveLevels: { tackle: 12 } }, 'tackle')).toBe(8)
+    expect(moveLevelOf({ moveLevels: { tackle: 0 } }, 'tackle')).toBe(1)
+    expect(moveLevelOf({}, 'tackle')).toBe(8)
+  })
+  test('la Macchina di Bill fonde solo mosse al livello 8', () => {
+    const b: Build = { ...base, moves: ['razor-leaf', 'solar-beam'], unions: [['razor-leaf', 'solar-beam']], moveLevels: { 'solar-beam': 7 } }
+    const un: { source: string; reason: string }[] = []
+    expect(validUnions(b, data, un)).toEqual([])
+    expect(un).toContainEqual({ source: 'razor-leaf+solar-beam', reason: 'la Macchina di Bill fonde solo mosse al livello 8' })
+    expect(validUnions({ ...b, moveLevels: {} }, data).length).toBe(1)
+  })
+})

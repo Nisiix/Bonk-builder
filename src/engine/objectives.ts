@@ -64,6 +64,10 @@ export function bossTimeSeconds(tier: number): number {
 
 /** Una Macchina di Bill per zona, a uso singolo (gioco): al massimo 3 Unioni in una partita classica. */
 export const MAX_UNIONS = 3
+/** Livello di una mossa della build (Build.moveLevels; assente = MOVE_LEVEL), intero tra 1 e MOVE_LEVEL. */
+export const moveLevelOf = (build: Pick<Build, 'moveLevels'>, key: string): number =>
+  Math.min(MOVE_LEVEL, Math.max(1, Math.floor(build.moveLevels?.[key] ?? MOVE_LEVEL)))
+
 /** Stati con danno nel tempo (bruciatura, veleno, maledizione) che il motore non valuta. */
 export const DOT_STATUSES: ReadonlySet<string> = new Set(['burn', 'poison', 'curse'])
 
@@ -167,6 +171,10 @@ export function validUnions(build: Build, data: GameData, unmodeled: Unmodeled[]
     if ((ARCH_UNMODELED.has(a.arch) && a.arch !== 'random' || ARCH_UNMODELED.has(b.arch) && b.arch !== 'random') && fusion.kind !== 'signature') {
       unmodeled.push({ source: key, reason: 'mossa di clima o potenziamento: si fonde solo nella fusione firma' }); continue
     }
+    // Gioco: la Macchina di Bill propone l'Unione solo quando entrambe le mosse sono al livello massimo.
+    if (moveLevelOf(build, ka) < MOVE_LEVEL || moveLevelOf(build, kb) < MOVE_LEVEL) {
+      unmodeled.push({ source: key, reason: `la Macchina di Bill fonde solo mosse al livello ${MOVE_LEVEL}` }); continue
+    }
     if (out.length >= MAX_UNIONS) { unmodeled.push({ source: key, reason: `una Macchina di Bill per zona: al massimo ${MAX_UNIONS} Unioni` }); continue }
     used.add(ka); used.add(kb); made.add(fusion.key)
     out.push({ a, b, key, fusion })
@@ -174,16 +182,40 @@ export function validUnions(build: Build, data: GameData, unmodeled: Unmodeled[]
   return out
 }
 
+/**
+ * Effetti e statistiche dipendono solo da Pokémon, livello, Laboratorio, strumenti, Reliquie, vitamine e
+ * obiettivo (non da mosse, livelli delle mosse, Unioni o ★): l'ottimizzatore ne valuta molte varianti con gli
+ * stessi, quindi si tengono in memoria (per dati di gioco, al più STATS_CACHE_MAX voci).
+ */
+const STATS_CACHE_MAX = 20000
+interface CachedStats { effects: ReturnType<typeof collectEffects>; stats: StatBlock | null }
+const statsCache = new WeakMap<GameData, Map<string, CachedStats>>()
+function effectsAndStats(build: Build, data: GameData, objective: Objective, mon: GameData['mons'][number] | undefined): CachedStats {
+  let cache = statsCache.get(data)
+  if (!cache) { cache = new Map(); statsCache.set(data, cache) }
+  const items = Object.keys(build.items).sort().map(k => `${k}*${build.items[k]}`).join(',')
+  const vits = Object.keys(build.vitamins).sort().map(k => `${k}*${build.vitamins[k]}`).join(',')
+  const key = `${build.monKey}|${build.level}|${build.labMax ? 1 : 0}|${objective}|${items}|${build.relics.join(',')}|${vits}`
+  const hit = cache.get(key)
+  if (hit) return hit
+  const effects = collectEffects(build, data, objective)
+  const stats = mon ? applyTypeBoost(finalizeStats(applyModGroups(baseStatsFor(build, data, mon), effects.groups)), effects.typeBoost) : null
+  if (cache.size >= STATS_CACHE_MAX) cache.clear()
+  const out = { effects, stats }
+  cache.set(key, out)
+  return out
+}
+
 function compute(build: Build, data: GameData, objective: Objective): Computed {
   const ix = indexOf(data)
   const unmodeled: Unmodeled[] = []
   const mon = ix.mons.get(build.monKey)
-  const effects = collectEffects(build, data, objective)
+  const { effects, stats: cachedStats } = effectsAndStats(build, data, objective, mon)
   unmodeled.push(...effects.unmodeled)
   const estimatedSources = [...effects.estimatedSources]
   const axes = { dps: 0, ehp: 0, clear: 0 }
-  if (!mon) return { total: sumLog(axes, 1, bossTimeSeconds(0), objective), axes, unmodeled, estimatedSources }
-  const stats = applyTypeBoost(finalizeStats(applyModGroups(baseStatsFor(build, data, mon), effects.groups)), effects.typeBoost)
+  if (!mon || !cachedStats) return { total: sumLog(axes, 1, bossTimeSeconds(0), objective), axes, unmodeled, estimatedSources }
+  const stats = cachedStats
   const mix = build.map ? enemyMixOf(data, build.map) : null
   if (build.map && !mix) unmodeled.push({ source: build.map, reason: 'mappa sconosciuta nei dati di gioco: nemico neutro' })
   const bosses = build.map ? bossMixOf(data, build.map) ?? mix : null
@@ -210,11 +242,13 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
     if (ARCH_DPS_ESTIMATED.has(m.arch)) est(k)
     upgrades(m.arch, k)
     if (m.status && DOT_STATUSES.has(m.status) && m.statusChance > 0) unmodeled.push({ source: k, reason: `danno nel tempo dello stato (${m.status}) non valutato` })
-    const d = moveDps(m, stats, mobCtx)
+    // Ogni mossa al suo livello: danno e fattore di livello del gioco più i miglioramenti attesi di L − 1 livelli.
+    const moveLevel = moveLevelOf(build, k)
+    const d = moveDps(m, stats, { ...mobCtx, moveLevel })
     mob += d
-    clear += d * stats.area * moveMods(m, MOVE_LEVEL, base).area
-    boss += moveDps(m, stats, bossCtx)
-    hits += hitsPerUse(m, stats, base) / moveCooldown(m, stats, base)
+    clear += d * stats.area * moveMods(m, moveLevel, base).area
+    boss += moveDps(m, stats, { ...bossCtx, moveLevel })
+    hits += hitsPerUse(m, stats, { ...base, moveLevel }) / moveCooldown(m, stats, { ...base, moveLevel })
     if (m.drain > 0) drain += d * m.drain
   }
   for (const u of unions) {

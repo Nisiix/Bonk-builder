@@ -66,6 +66,7 @@ const buildSchema = z.object({
   map: z.string().optional(),
   labMax: z.boolean().optional(),
   fusionStars: z.record(z.string(), z.number()).optional(),
+  moveLevels: z.record(z.string(), z.number()).optional(),
 })
 
 const scoreSchema = z.object({
@@ -90,13 +91,22 @@ const resultSchema = z.object({
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 
-/** Tiene i ★ solo delle Unioni ancora nella build. */
+/** Tiene i ★ solo delle Unioni ancora nella build e i livelli solo delle mosse ancora nella build. */
 function keepStars(b: Build): Build {
-  if (!b.fusionStars) return b
-  const keys = new Set(b.unions.map(u => `${u[0]}+${u[1]}`))
-  const fusionStars = Object.fromEntries(Object.entries(b.fusionStars).filter(([k]) => keys.has(k)))
-  const { fusionStars: _old, ...rest } = b
-  return Object.keys(fusionStars).length ? { ...rest, fusionStars } : rest
+  let out: Build = b
+  if (b.fusionStars) {
+    const keys = new Set(b.unions.map(u => `${u[0]}+${u[1]}`))
+    const fusionStars = Object.fromEntries(Object.entries(b.fusionStars).filter(([k]) => keys.has(k)))
+    const { fusionStars: _old, ...rest } = out
+    out = Object.keys(fusionStars).length ? { ...rest, fusionStars } : rest
+  }
+  if (b.moveLevels) {
+    const keys = new Set(b.moves)
+    const moveLevels = Object.fromEntries(Object.entries(b.moveLevels).filter(([k]) => keys.has(k)))
+    const { moveLevels: _old, ...rest } = out
+    out = Object.keys(moveLevels).length ? { ...rest, moveLevels } : rest
+  }
+  return out
 }
 
 function load(storage: StorageLike | null, data: GameData): Partial<Persisted> {
