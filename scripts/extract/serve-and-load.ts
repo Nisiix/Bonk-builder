@@ -1,0 +1,278 @@
+/**
+ * Carica i bundle del gioco in un Chromium headless, servendo .cache/<versione>/ da 127.0.0.1.
+ * Importa solo i bundle di dati (mai main-*.js, che avvierebbe il gioco) e blocca ogni richiesta
+ * che non vada al server locale. Le esportazioni tornano in Node serializzate; le funzioni
+ * diventano FnHandle, che si possono chiamare nel browser finché la sessione è aperta.
+ */
+import { createServer } from 'node:http'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { extname, join, resolve, sep } from 'node:path'
+import type { AddressInfo } from 'node:net'
+
+export const CHROMIUM_PATH = '/opt/pw-browsers/chromium'
+
+/** Prefissi dei bundle da importare, nell'ordine del brief. `main-` non c'è e non ci deve essere. */
+export const BUNDLE_PREFIXES = ['stats', 'registry', 'machine', 'assets', 'buildplan', 'moves', 'i18n', 'it'] as const
+const TAG = '$$bonk'
+
+/** Riferimento a una funzione rimasta nel browser. */
+export class FnHandle {
+  constructor(readonly id: number, readonly name: string, readonly length: number) {}
+}
+
+/**
+ * Codice eseguito nella pagina (JS puro, niente helper del transpiler). Definisce `globalThis.__bonk`:
+ * - serialize(v): albero JSON con Map/Set/funzioni/numeri speciali etichettati, cicli → null;
+ * - load(urls): importa i moduli e restituisce le esportazioni serializzate (stringa JSON);
+ * - call(id, args): chiama una funzione registrata con argomenti ricostruiti.
+ */
+export const BROWSER_RUNTIME = String.raw`
+(() => {
+  if (globalThis.__bonk) return;
+  const T = '$$bonk';
+  const fns = [];
+  const fnIds = new Map();
+  const MAX_NODES = 2000000;
+  function ser(v, depth, stack, budget, maxDepth) {
+    if (v === null || typeof v === 'boolean' || typeof v === 'string') return v;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : { [T]: 'num', v: String(v) };
+    if (typeof v === 'undefined') return { [T]: 'undef' };
+    if (typeof v === 'bigint') return { [T]: 'num', v: String(v) };
+    if (typeof v === 'symbol') return { [T]: 'sym', v: String(v) };
+    if (typeof v === 'function') {
+      let id = fnIds.get(v);
+      if (id === undefined) { id = fns.length; fns.push(v); fnIds.set(v, id); }
+      let name = '', length = 0;
+      try { name = String(v.name || ''); length = Number(v.length) || 0; } catch (e) {}
+      return { [T]: 'fn', id, name, length };
+    }
+    if (stack.has(v)) return { [T]: 'cycle' };
+    if (depth >= maxDepth) return { [T]: 'depth' };
+    if (++budget.n > MAX_NODES) return { [T]: 'trunc' };
+    if (typeof Node !== 'undefined' && v instanceof Node) return { [T]: 'dom' };
+    const tag = Object.prototype.toString.call(v);
+    if (tag === '[object Promise]') return { [T]: 'promise' };
+    if (ArrayBuffer.isView(v) || tag === '[object ArrayBuffer]') return { [T]: 'bin' };
+    if (tag === '[object Date]') return { [T]: 'date', v: String(v.getTime()) };
+    stack.add(v);
+    try {
+      const d = depth + 1;
+      if (Array.isArray(v)) return v.map(x => ser(x, d, stack, budget, maxDepth));
+      if (tag === '[object Map]') return { [T]: 'map', v: [...v.entries()].map(([k, x]) => [ser(k, d, stack, budget, maxDepth), ser(x, d, stack, budget, maxDepth)]) };
+      if (tag === '[object Set]') return { [T]: 'set', v: [...v].map(x => ser(x, d, stack, budget, maxDepth)) };
+      const out = {};
+      let keys = [];
+      try { keys = Object.keys(v); } catch (e) {}
+      for (const k of keys) {
+        let x;
+        try { x = v[k]; } catch (e) { out[k] = { [T]: 'err' }; continue; }
+        out[k] = ser(x, d, stack, budget, maxDepth);
+      }
+      return out;
+    } finally { stack.delete(v); }
+  }
+  function unser(v) {
+    if (Array.isArray(v)) return v.map(unser);
+    if (v === null || typeof v !== 'object') return v;
+    const t = v[T];
+    if (t === 'fn') return fns[v.id];
+    if (t === 'map') return new Map(v.v.map(([k, x]) => [unser(k), unser(x)]));
+    if (t === 'set') return new Set(v.v.map(unser));
+    if (t === 'num') return Number(v.v);
+    if (t === 'undef') return undefined;
+    if (t !== undefined) return null;
+    const out = {};
+    for (const k of Object.keys(v)) out[k] = unser(v[k]);
+    return out;
+  }
+  const serialize = (v, maxDepth) => ser(v, 0, new Set(), { n: 0 }, maxDepth || 16);
+  globalThis.__bonk = {
+    fns,
+    serialize,
+    async load(urls) {
+      const out = {}, errors = {};
+      for (const u of urls) {
+        try { out[u] = serialize(await import(u)); }
+        catch (e) { errors[u] = String((e && e.stack) || e); }
+      }
+      return JSON.stringify({ out, errors });
+    },
+    async call(id, args) {
+      const f = fns[id];
+      if (typeof f !== 'function') throw new Error('funzione ' + id + ' non registrata');
+      let r = f(...unser(args));
+      if (r && typeof r.then === 'function') r = await r;
+      return JSON.stringify(serialize(r, 10));
+    },
+  };
+})();
+`
+
+/** Ricostruisce in Node l'albero prodotto da `serialize` nel browser. */
+export function revive(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(revive)
+  if (v === null || typeof v !== 'object') return v
+  const o = v as Record<string, unknown>
+  switch (o[TAG]) {
+    case undefined: {
+      const out: Record<string, unknown> = {}
+      for (const k of Object.keys(o)) out[k] = revive(o[k])
+      return out
+    }
+    case 'fn': return new FnHandle(o.id as number, o.name as string, o.length as number)
+    case 'map': return new Map((o.v as [unknown, unknown][]).map(([k, x]) => [revive(k), revive(x)]))
+    case 'set': return new Set((o.v as unknown[]).map(revive))
+    case 'num': return Number(o.v)
+    case 'undef': return undefined
+    default: return null // cycle, depth, trunc, dom, promise, bin, date, sym, err
+  }
+}
+
+/** Codifica in Node un valore da passare a `call`: l'inverso di `revive`. */
+export function encodeArg(v: unknown): unknown {
+  if (v instanceof FnHandle) return { [TAG]: 'fn', id: v.id }
+  if (Array.isArray(v)) return v.map(encodeArg)
+  if (v instanceof Map) return { [TAG]: 'map', v: [...v.entries()].map(([k, x]) => [encodeArg(k), encodeArg(x)]) }
+  if (v instanceof Set) return { [TAG]: 'set', v: [...v].map(encodeArg) }
+  if (v === undefined) return { [TAG]: 'undef' }
+  if (typeof v === 'number' && !Number.isFinite(v)) return { [TAG]: 'num', v: String(v) }
+  if (v === null || typeof v !== 'object') return v
+  const out: Record<string, unknown> = {}
+  for (const [k, x] of Object.entries(v)) out[k] = encodeArg(x)
+  return out
+}
+
+/** Bundle da importare, scelti per prefisso del nome file. Non restituisce mai main-*.js. */
+export function selectBundles(files: string[]): string[] {
+  const out: string[] = []
+  for (const p of BUNDLE_PREFIXES) {
+    for (const f of [...new Set(files)].sort()) {
+      if (new RegExp(`^${p}-[A-Za-z0-9_-]+\\.js$`).test(f) && !f.startsWith('main-')) out.push(f)
+    }
+  }
+  return out
+}
+
+/** Chiavi di localStorage lette dal bundle i18n; preferisce quelle che parlano di lingua. */
+export function findLangStorageKeys(code: string): string[] {
+  const read = new Set<string>()
+  for (const m of code.matchAll(/localStorage\s*\.\s*getItem\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g)) read.add(m[1]!)
+  const langy = (s: string) => /lang|locale|idioma|lingua|i18n/i.test(s)
+  const literals = new Set<string>()
+  for (const m of code.matchAll(/["'`]([A-Za-z0-9_.:-]{2,40})["'`]/g)) if (langy(m[1]!)) literals.add(m[1]!)
+  const preferred = [...read].filter(langy)
+  if (preferred.length) return preferred
+  // getItem con una costante: prendiamo i letterali "di lingua" del file
+  if (/localStorage\s*\.\s*getItem\s*\(\s*[A-Za-z_$]/.test(code) && literals.size) return [...literals]
+  return [...read]
+}
+
+const MIME: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json',
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png',
+}
+
+export async function startStaticServer(root: string): Promise<{ origin: string; close(): Promise<void> }> {
+  const base = resolve(root)
+  const server = createServer((req, res) => {
+    let pathname: string
+    try { pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname) } catch { res.writeHead(400).end(); return }
+    if (pathname === '/__blank') {
+      res.writeHead(200, { 'content-type': MIME['.html']! }).end('<!doctype html><meta charset="utf-8"><title>blank</title>')
+      return
+    }
+    const file = resolve(base, '.' + pathname)
+    if (!file.startsWith(base + sep) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404).end(); return }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' })
+    res.end(readFileSync(file))
+  })
+  await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok))
+  const { port } = server.address() as AddressInfo
+  return {
+    origin: `http://127.0.0.1:${port}`,
+    close: () => new Promise<void>(ok => { server.closeAllConnections(); server.close(() => ok()) }),
+  }
+}
+
+export interface GameSession {
+  /** nome file → esportazioni (funzioni come FnHandle) */
+  modules: Record<string, Record<string, unknown>>
+  /** nome file → errore di import */
+  errors: Record<string, string>
+  /** richieste bloccate (fuori dal server locale, oppure main-*.js) */
+  blocked: string[]
+  /** richieste servite dal server locale */
+  requested: string[]
+  /** chiavi di localStorage impostate a 'it' */
+  langKeys: string[]
+  call(fn: FnHandle, args: unknown[]): Promise<unknown>
+  evaluate(expression: string): Promise<unknown>
+  close(): Promise<void>
+}
+
+export interface OpenOptions { executablePath?: string; log?: (m: string) => void }
+
+/** Apre il browser sulla cartella `dir` (che contiene `assets/`) e importa i bundle di dati. */
+export async function openGame(dir: string, opts: OpenOptions = {}): Promise<GameSession> {
+  const log = opts.log ?? (() => {})
+  const assetsDir = join(dir, 'assets')
+  if (!existsSync(assetsDir)) throw new Error(`Cartella dei bundle mancante: ${assetsDir}`)
+  const files = readdirSync(assetsDir)
+  const bundles = selectBundles(files)
+  if (!bundles.length) throw new Error(`Nessun bundle di dati (${BUNDLE_PREFIXES.join(', ')}) in ${assetsDir}`)
+  const i18n = bundles.find(f => f.startsWith('i18n-'))
+  const langKeys = i18n ? findLangStorageKeys(readFileSync(join(assetsDir, i18n), 'utf8')) : []
+  if (!langKeys.length) log('Attenzione: chiave della lingua non trovata nel bundle i18n; i testi potrebbero restare in spagnolo')
+
+  const { chromium } = await import('playwright')
+  const server = await startStaticServer(dir)
+  const executablePath = opts.executablePath ?? (existsSync(CHROMIUM_PATH) ? CHROMIUM_PATH : undefined)
+  const browser = await chromium.launch({ headless: true, executablePath })
+  const close = async () => { await browser.close().catch(() => {}); await server.close() }
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block' })
+    const page = await context.newPage()
+    page.setDefaultTimeout(60_000)
+    const blocked: string[] = [], requested: string[] = []
+    await context.route('**/*', async route => {
+      const url = route.request().url()
+      const local = url.startsWith(server.origin + '/')
+      if (!local || /\/assets\/main-[^/]*\.js(\?|$)/.test(url)) { blocked.push(url); await route.abort('blockedbyclient'); return }
+      requested.push(url)
+      await route.continue()
+    })
+    await page.addInitScript({ content: BROWSER_RUNTIME })
+    await page.goto(`${server.origin}/__blank`)
+    await page.evaluate(keys => { for (const k of keys) localStorage.setItem(k, 'it') }, langKeys)
+
+    const urls = bundles.map(f => `/assets/${f}`)
+    const raw = await page.evaluate(u => (globalThis as unknown as { __bonk: { load(u: string[]): Promise<string> } }).__bonk.load(u), urls)
+    const parsed = JSON.parse(raw) as { out: Record<string, unknown>; errors: Record<string, string> }
+    const name = (u: string) => u.replace(/^\/assets\//, '')
+    const modules: GameSession['modules'] = {}
+    for (const [u, tree] of Object.entries(parsed.out)) modules[name(u)] = revive(tree) as Record<string, unknown>
+    const errors: GameSession['errors'] = {}
+    for (const [u, e] of Object.entries(parsed.errors)) errors[name(u)] = e
+
+    return {
+      modules, errors, blocked, requested, langKeys, close,
+      async call(fn, args) {
+        const out = await page.evaluate(
+          ([id, a]) => (globalThis as unknown as { __bonk: { call(i: number, a: unknown): Promise<string> } }).__bonk.call(id, a),
+          [fn.id, encodeArg(args)] as const,
+        )
+        return revive(JSON.parse(out))
+      },
+      evaluate: expression => page.evaluate(expression),
+    }
+  } catch (e) {
+    await close()
+    throw e
+  }
+}
+
+/** Nome file → esportazioni. Chiude subito il browser: le FnHandle restituite non sono più chiamabili. */
+export async function loadModules(dir: string): Promise<Record<string, Record<string, unknown>>> {
+  const s = await openGame(dir)
+  try { return s.modules } finally { await s.close() }
+}

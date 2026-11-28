@@ -1,0 +1,3 @@
+// FIXTURE INVENTATA
+const d={"Fotosíntesis":"Fotosintesi","Rayo Floral":"Raggio Floreale","Texto 1":"Testo 1","Texto 2":"Testo 2","Texto 3":"Testo 3","Texto 4":"Testo 4","Texto 5":"Testo 5","Texto 6":"Testo 6","Texto 7":"Testo 7","Texto 8":"Testo 8","Texto 9":"Testo 9","Texto 10":"Testo 10","Texto 11":"Testo 11","Texto 12":"Testo 12","Texto 13":"Testo 13","Texto 14":"Testo 14","Texto 15":"Testo 15","Texto 16":"Testo 16","Texto 17":"Testo 17","Texto 18":"Testo 18","Texto 19":"Testo 19","Texto 20":"Testo 20","Texto 21":"Testo 21","Texto 22":"Testo 22","Texto 23":"Testo 23","Texto 24":"Testo 24","Texto 25":"Testo 25"};
+export{d as default};

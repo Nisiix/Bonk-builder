@@ -1,6 +1,7 @@
-import { test, expect } from 'vitest'
+import { describe, test, expect } from 'vitest'
 import { computeBaseStats, classBias } from '../../src/engine/stats'
 import type { Mon } from '../../src/engine/types'
+import { loadGolden } from '../golden/load'
 
 const flat: Mon = { key:'t', name:'T', types:['normal'], base:{hp:50,atk:50,def:50,spa:50,spd:50,spe:50}, learnable:[] };
 test('livello 0, statistiche uguali', () => {
@@ -20,3 +21,23 @@ test('classBias', () => {
   expect(classBias({ ...flat, base: { ...flat.base, atk: 100 } })).toBe('physical');
   expect(classBias({ ...flat, base: { ...flat.base, spa: 100 } })).toBe('special');
 });
+
+// Golden test: confronto con la funzione statistiche originale del gioco.
+// tests/golden/stats.json esiste solo dopo un'estrazione reale (npm run extract): se manca, il blocco viene saltato.
+interface StatsGoldenCase { mon: Mon; level: number; out: Record<string, number>; cls?: 'physical' | 'special' | null }
+const golden = loadGolden<StatsGoldenCase[]>('stats')
+
+describe.skipIf(!golden)('golden: statistiche del gioco originale (tests/golden/stats.json)', () => {
+  test('almeno 30 casi', () => expect(golden!.length).toBeGreaterThanOrEqual(30))
+  for (const c of golden ?? []) {
+    test(`${c.mon.key} livello ${c.level}`, () => {
+      const s = computeBaseStats(c.mon, c.level)
+      for (const [k, v] of Object.entries(s)) {
+        if (typeof v !== 'number') continue
+        expect(c.out[k], `chiave ${k} assente nel golden`).toBeTypeOf('number')
+        expect(Math.abs(v - c.out[k]!), `chiave ${k}`).toBeLessThanOrEqual(1e-6)
+      }
+      if (c.cls !== undefined) expect(classBias(c.mon)).toBe(c.cls)
+    })
+  }
+})

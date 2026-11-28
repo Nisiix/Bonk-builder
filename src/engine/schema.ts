@@ -1,0 +1,86 @@
+import { z } from 'zod'
+import type { GameData, PkType, StatKey } from './types'
+
+export const PK_TYPES = [
+  'normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground',
+  'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy',
+] as const satisfies readonly PkType[]
+
+export const STAT_KEYS = [
+  'maxHp', 'regen', 'armor', 'evasion', 'shieldMax', 'moveSpeed', 'damage', 'physical', 'special',
+  'attackSpeed', 'projectiles', 'area', 'duration', 'projSpeed', 'critChance', 'critDamage',
+  'lifesteal', 'thorns', 'knockback', 'pickupRange', 'xpGain', 'gold', 'luck', 'difficulty',
+  'eliteDamage', 'extraJumps', 'jumpHeight', 'statusChance', 'statusDamage', 'healing',
+  'superEffective', 'flinch', 'bounces', 'enemyAmount', 'megaCrit', 'overheal', 'powerup',
+  'eliteSpawn', 'slam',
+] as const satisfies readonly StatKey[]
+
+export const MOVE_CLASSES = ['physical', 'special'] as const
+export const MOVE_ARCHS = ['strike', 'lob', 'wave', 'fusion', 'weather', 'buff'] as const
+export const FUSION_KINDS = ['signature', 'reaction', 'type', 'glitch'] as const
+
+const pkType = z.enum(PK_TYPES)
+const statKey = z.enum(STAT_KEYS)
+const moveClass = z.enum(MOVE_CLASSES)
+
+const mod = z.strictObject({ stat: statKey, add: z.number().optional(), mul: z.number().optional() })
+
+const baseStats = z.strictObject({
+  hp: z.number(), atk: z.number(), def: z.number(), spa: z.number(), spd: z.number(), spe: z.number(),
+})
+
+const mon = z.strictObject({
+  key: z.string(),
+  name: z.string(),
+  types: z.union([z.tuple([pkType]), z.tuple([pkType, pkType])]),
+  base: baseStats,
+  passive: z.string().optional(),
+  learnable: z.array(z.string()),
+})
+
+const moveDef = z.strictObject({
+  key: z.string(), name: z.string(), type: pkType, type2: pkType.optional(), cls: moveClass,
+  arch: z.enum(MOVE_ARCHS),
+  dmg: z.number(), cd: z.number(), count: z.number(), area: z.number(), speed: z.number(), dur: z.number(),
+  pierce: z.number(), status: z.string().nullable(), statusChance: z.number(), drain: z.number(),
+  critBonus: z.number(), flinch: z.number(), power: z.number(),
+})
+
+const fusionDef = z.strictObject({
+  key: z.string(),
+  kind: z.enum(FUSION_KINDS),
+  moves: z.tuple([z.string(), z.string()]).optional(),
+  pair: z.tuple([z.array(pkType), z.array(pkType)]).optional(),
+  type: pkType, type2: pkType.optional(), cls: moveClass,
+  cd: z.number(), power: z.number(), hits: z.number(), member: z.number().optional(),
+  name: z.string(), desc: z.string(),
+})
+
+const itemDef = z.strictObject({
+  key: z.string(), name: z.string(), desc: z.string(),
+  rarity: z.literal([0, 1, 2, 3, 4]),
+  mods: z.array(mod), max: z.number(),
+})
+
+const relicDef = z.strictObject({
+  key: z.string(), name: z.string(), rarity: z.number(), mods: z.array(mod),
+  passiveName: z.string(), passiveDesc: z.string(), params: z.record(z.string(), z.number()),
+})
+
+const passiveDef = z.strictObject({
+  key: z.string(), name: z.string(), desc: z.string(), mods: z.array(mod), hasTick: z.boolean(),
+})
+
+/** Validazione di data/game-data.json: ricalca esattamente `GameData` (verificato con expectTypeOf nei test). */
+export const gameDataSchema = z.strictObject({
+  version: z.string(),
+  extractedAt: z.string(),
+  mons: z.array(mon),
+  moves: z.array(moveDef),
+  fusions: z.array(fusionDef),
+  items: z.array(itemDef),
+  relics: z.array(relicDef),
+  passives: z.array(passiveDef),
+  typeChart: z.record(pkType, z.partialRecord(pkType, z.number())),
+  dict: z.record(z.string(), z.string()).optional(),
+}) satisfies z.ZodType<GameData>

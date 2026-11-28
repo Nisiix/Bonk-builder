@@ -1,0 +1,215 @@
+/**
+ * Riconoscitori di forma per i dati e le funzioni dei bundle del gioco.
+ * Non dipendono dai nomi minificati delle esportazioni: controllano chiavi obbligatorie e tipi.
+ */
+import { PK_TYPES, MOVE_ARCHS, MOVE_CLASSES, FUSION_KINDS } from '../../src/engine/schema'
+import type { BaseStats, PkType } from '../../src/engine/types'
+
+type Obj = Record<string, unknown>
+
+export const isObj = (x: unknown): x is Obj =>
+  typeof x === 'object' && x !== null && !Array.isArray(x) && !(x instanceof Map) && !(x instanceof Set)
+const isStr = (x: unknown): x is string => typeof x === 'string' && x.length > 0
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+export const isPkType = (x: unknown): x is PkType => typeof x === 'string' && (PK_TYPES as readonly string[]).includes(x)
+const isClass = (x: unknown) => typeof x === 'string' && (MOVE_CLASSES as readonly string[]).includes(x)
+const has = (o: Obj, k: string) => Object.prototype.hasOwnProperty.call(o, k)
+
+/** Elementi di una mappa (oggetto o Map) come coppie chiave/valore. */
+export const entriesOf = (x: unknown): [unknown, unknown][] | null =>
+  x instanceof Map ? [...x.entries()] : isObj(x) ? Object.entries(x) : null
+
+/** `{stat, add|mul}`: lo stat non viene confrontato con l'elenco noto (lo fa la normalizzazione, con avviso). */
+export const isModLike = (x: unknown): boolean =>
+  isObj(x) && isStr(x.stat) && (isNum(x.add) || isNum(x.mul))
+
+const isModList = (x: unknown) => Array.isArray(x) && x.every(isModLike)
+
+export function isMoveDef(x: unknown): boolean {
+  if (!isObj(x) || !isStr(x.key)) return false
+  if (!isPkType(x.type)) return false
+  if (typeof x.arch !== 'string' || !(MOVE_ARCHS as readonly string[]).includes(x.arch)) return false
+  return isNum(x.cd) && (isNum(x.dmg) || isNum(x.power))
+}
+
+export function isFusionDef(x: unknown): boolean {
+  if (!isObj(x) || !isStr(x.key)) return false
+  if (typeof x.kind !== 'string' || !(FUSION_KINDS as readonly string[]).includes(x.kind)) return false
+  if (!isPkType(x.type) || !isClass(x.cls)) return false
+  if (!isNum(x.cd) || !isNum(x.power) || !isNum(x.hits)) return false
+  if (x.kind === 'signature') {
+    if (!Array.isArray(x.moves) || x.moves.length !== 2 || !x.moves.every(isStr)) return false
+  }
+  return true
+}
+
+/** Campi che indicano una passiva di reliquia (forma piatta o annidata). */
+const relicPassive = (x: Obj) =>
+  isStr(x.passiveName) || (isObj(x.passive) && isStr(x.passive.name))
+
+export function isItemDef(x: unknown): boolean {
+  if (!isObj(x) || !isStr(x.key)) return false
+  if (!Number.isInteger(x.rarity) || (x.rarity as number) < 0 || (x.rarity as number) > 4) return false
+  if (typeof x.desc !== 'string' || !isModList(x.mods)) return false
+  if (has(x, 'max') && !isNum(x.max)) return false
+  if (has(x, 'params') || relicPassive(x) || has(x, 'kind') || has(x, 'arch')) return false
+  return true
+}
+
+/** Parametri di una reliquia: vuoti, oppure valori numerici (qualche etichetta testuale è tollerata). */
+function isParamRecord(x: unknown): boolean {
+  if (!isObj(x)) return false
+  const vals = Object.values(x)
+  if (vals.length === 0) return true
+  return vals.every(v => isNum(v) || typeof v === 'string') && vals.some(isNum)
+}
+
+export function isRelicDef(x: unknown): boolean {
+  if (!isObj(x) || !isStr(x.key) || !isNum(x.rarity) || !isModList(x.mods)) return false
+  if (has(x, 'kind') || has(x, 'arch')) return false
+  const params = has(x, 'params') ? x.params : isObj(x.passive) ? x.passive.params : undefined
+  if (params !== undefined && !isParamRecord(params)) return false
+  return isObj(params) || relicPassive(x)
+}
+
+const STAT6 = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const
+const isBaseStats = (x: unknown): x is BaseStats => isObj(x) && STAT6.every(k => isNum(x[k]))
+const BASE_FIELDS = ['base', 'stats', 'baseStats', 'bs']
+
+/** Percorso (nome della proprietà, oppure '' per i campi in cima) delle statistiche base. */
+function baseStatsField(x: Obj): string | null {
+  for (const f of BASE_FIELDS) if (isBaseStats(x[f])) return f
+  if (isBaseStats(x)) return ''
+  for (const [k, v] of Object.entries(x)) if (isBaseStats(v)) return k
+  return null
+}
+
+export function findBaseStats(x: unknown): BaseStats | null {
+  if (!isObj(x)) return null
+  const f = baseStatsField(x)
+  if (f === null) return null
+  const src = (f === '' ? x : x[f]) as Obj
+  return Object.fromEntries(STAT6.map(k => [k, src[k] as number])) as unknown as BaseStats
+}
+
+/** Copia del Pokémon grezzo con statistiche base sostituite, nella stessa forma dell'originale. */
+export function withBase(x: unknown, base: BaseStats): unknown {
+  if (!isObj(x)) return x
+  const f = baseStatsField(x)
+  if (f === null) return { ...x, base: { ...base } }
+  if (f === '') return { ...x, ...base }
+  return { ...x, [f]: { ...(x[f] as Obj), ...base } }
+}
+
+export function monTypes(x: unknown): PkType[] | null {
+  if (!isObj(x)) return null
+  if (Array.isArray(x.types)) {
+    return x.types.length >= 1 && x.types.length <= 2 && x.types.every(isPkType) ? (x.types as PkType[]) : null
+  }
+  if (isPkType(x.type)) {
+    const t2 = x.type2 ?? x.secondType
+    return isPkType(t2) && t2 !== x.type ? [x.type, t2] : [x.type]
+  }
+  return null
+}
+
+export const monKey = (x: Obj): string | null => (isStr(x.key) ? x.key : isStr(x.id) ? x.id : null)
+
+export function isMon(x: unknown): boolean {
+  if (!isObj(x) || monKey(x) === null) return false
+  if (has(x, 'arch') || has(x, 'kind') || has(x, 'rarity')) return false
+  return monTypes(x) !== null && findBaseStats(x) !== null
+}
+
+const NOT_PASSIVE = ['rarity', 'types', 'arch', 'kind', 'base', 'stats']
+
+export function isPassiveMap(x: unknown): boolean {
+  const e = entriesOf(x)
+  if (!e || e.length < 3) return false
+  return e.every(([k, v]) => typeof k === 'string' && isObj(v) && typeof v.name === 'string' && typeof v.desc === 'string'
+    && (v.mods === undefined || Array.isArray(v.mods)) && !NOT_PASSIVE.some(f => has(v, f)))
+}
+
+/** Dizionario di traduzione: tante voci stringa → stringa. */
+export function isDict(x: unknown): boolean {
+  const e = entriesOf(x)
+  if (!e || e.length < 20) return false
+  const strings = e.filter(([k, v]) => typeof k === 'string' && typeof v === 'string').length
+  return strings / e.length >= 0.95
+}
+
+export function isTypeChart(x: unknown): boolean {
+  const e = entriesOf(x)
+  if (!e) return false
+  const typed = e.filter(([k]) => isPkType(k))
+  if (typed.length < 15 || typed.length !== e.length) return false
+  return typed.every(([, row]) => {
+    const r = entriesOf(row)
+    return r !== null && r.every(([k, v]) => isPkType(k) && isNum(v))
+  })
+}
+
+// ---------------------------------------------------------------- funzioni
+
+/** Pokémon finto usato per provare le funzioni quando non se ne ha uno vero. */
+export const FAKE_MON = {
+  key: 'probe', name: 'Probe', types: ['normal'],
+  base: { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 },
+  passive: undefined, learnable: [] as string[], moves: [] as string[],
+}
+
+const tryCall = (fn: (...a: unknown[]) => unknown, args: unknown[]): { ok: true; v: unknown } | { ok: false } => {
+  try { return { ok: true, v: fn(...args) } } catch { return { ok: false } }
+}
+
+/** Forme di chiamata provate per la funzione statistiche. */
+export const statsCallArgs = (mon: unknown, level: number): unknown[][] => [[mon, level], [mon, level, {}]]
+
+export const looksLikeStatBlock = (out: unknown): boolean =>
+  isObj(out) && ['maxHp', 'regen', 'armor', 'moveSpeed'].every(k => isNum(out[k]))
+
+export function isStatsFn(fn: unknown, sampleMon: unknown = FAKE_MON): boolean {
+  if (typeof fn !== 'function') return false
+  return statsCallArgs(sampleMon, 10).some(args => {
+    const r = tryCall(fn as (...a: unknown[]) => unknown, args)
+    return r.ok && looksLikeStatBlock(r.v)
+  })
+}
+
+/** Tre Pokémon di prova con l'esito atteso: fisico, speciale, bilanciato. */
+export function classCases(sampleMon: unknown): { mon: unknown; expect: 'physical' | 'special' | null }[] {
+  return [
+    { mon: withBase(sampleMon, { hp: 50, atk: 150, def: 50, spa: 30, spd: 50, spe: 50 }), expect: 'physical' },
+    { mon: withBase(sampleMon, { hp: 50, atk: 30, def: 50, spa: 150, spd: 50, spe: 50 }), expect: 'special' },
+    { mon: withBase(sampleMon, { hp: 50, atk: 60, def: 50, spa: 60, spd: 50, spe: 50 }), expect: null },
+  ]
+}
+
+export function isClassFn(fn: unknown, sampleMon: unknown = FAKE_MON): boolean {
+  if (typeof fn !== 'function') return false
+  return classCases(sampleMon).every(c => {
+    const r = tryCall(fn as (...a: unknown[]) => unknown, [c.mon])
+    return r.ok && r.v === c.expect
+  })
+}
+
+export interface FusionSample { a: string; b: string; moveA?: unknown; moveB?: unknown; expectKey: string }
+export const FAKE_FUSION_SAMPLE: FusionSample = { a: 'razor-leaf', b: 'solar-beam', expectKey: 'fu-1' }
+
+/** Forme di chiamata provate per il risolutore di fusioni: chiavi, oggetti mossa, array. */
+export function fusionCallArgs(s: Pick<FusionSample, 'a' | 'b' | 'moveA' | 'moveB'>): unknown[][] {
+  const ma = s.moveA ?? { key: s.a }, mb = s.moveB ?? { key: s.b }
+  return [[s.a, s.b], [ma, mb], [[s.a, s.b]], [[ma, mb]]]
+}
+
+/** Chiave della fusione restituita dal risolutore (oggetto con key, oppure stringa). */
+export const fusionResultKey = (out: unknown): string | null =>
+  isStr(out) ? out : isObj(out) && isStr(out.key) ? out.key : isObj(out) && isObj(out.def) && isStr(out.def.key) ? out.def.key : null
+
+export function isFusionResolver(fn: unknown, sample: FusionSample = FAKE_FUSION_SAMPLE): boolean {
+  if (typeof fn !== 'function') return false
+  return fusionCallArgs(sample).some(args => {
+    const r = tryCall(fn as (...a: unknown[]) => unknown, args)
+    return r.ok && fusionResultKey(r.v) === sample.expectKey
+  })
+}
