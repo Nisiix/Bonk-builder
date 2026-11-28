@@ -2,6 +2,7 @@ import type { OptimizeRequest, OptimizeResult } from './engine/optimizer'
 import type { WorkerRequest, WorkerResponse } from './engine/optimizer.worker'
 import type { GameData } from './engine/types'
 import type { Runner } from './store'
+import OptimizerWorker from './engine/optimizer.worker.ts?worker&inline'
 
 /** La parte di `Worker` che serve al runner (sostituibile nei test). */
 export interface WorkerLike {
@@ -12,7 +13,7 @@ export interface WorkerLike {
 }
 
 const defaultFactory = (): WorkerLike =>
-  new Worker(new URL('./engine/optimizer.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike
+  new OptimizerWorker() as unknown as WorkerLike
 
 interface Pending { resolve: (r: OptimizeResult) => void; reject: (e: Error) => void }
 

@@ -3,3 +3,5 @@ dist
 .cache
 .superpowers/
 *.local
+test-results
+playwright-report

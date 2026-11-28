@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const VIRTUAL_ID = 'virtual:game-data'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
@@ -47,7 +48,8 @@ function gameDataPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), gameDataPlugin()],
+  plugins: [vue(), gameDataPlugin(), viteSingleFile()],
+  build: { assetsInlineLimit: 100_000_000 },
   test: {
     include: ['tests/**/*.test.ts'],
     exclude: ['tests/**/*.spec.ts', 'node_modules/**'],
