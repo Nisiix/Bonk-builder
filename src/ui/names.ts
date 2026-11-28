@@ -1,6 +1,5 @@
 import { resolveFusion } from '../engine/combat'
 import { translate } from '../engine/i18n'
-import { VITAMINS } from '../engine/optimizer'
 import type { PlanStep } from '../engine/optimizer'
 import type { GameData } from '../engine/types'
 
@@ -37,11 +36,9 @@ export function makeNames(data: GameData) {
   const item = by(data.items)
   const relic = by(data.relics)
   const passive = by(data.passives)
-  /** Chiave della vitamina o sua statistica (come nei passi del piano). */
-  const vitamin = (keyOrStat: string) => {
-    const stat = keyOrStat.startsWith('vitamin:') ? keyOrStat.slice('vitamin:'.length) : keyOrStat
-    return VITAMINS.find(v => v.key === stat || v.stat === stat)?.name ?? stat
-  }
+  const vitaminName = by(data.vitamins ?? [])
+  /** Chiave della vitamina (GameData.vitamins), anche con il prefisso `vitamin:` delle sorgenti. */
+  const vitamin = (key: string) => vitaminName(key.startsWith('vitamin:') ? key.slice('vitamin:'.length) : key)
   const pair = (key: string): [string, string] | null => {
     const parts = key.split('+')
     return parts.length === 2 ? [parts[0], parts[1]] : null

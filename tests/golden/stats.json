@@ -21,7 +21,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 50,
+        "def": 45,
+        "spa": 135,
+        "spd": 95,
+        "spe": 120
+      }
     },
     "level": 0,
     "out": {
@@ -90,7 +98,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 50,
+        "def": 45,
+        "spa": 135,
+        "spd": 95,
+        "spe": 120
+      }
     },
     "level": 10,
     "out": {
@@ -159,7 +175,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 50,
+        "def": 45,
+        "spa": 135,
+        "spd": 95,
+        "spe": 120
+      }
     },
     "level": 25,
     "out": {
@@ -228,7 +252,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 50,
+        "def": 45,
+        "spa": 135,
+        "spd": 95,
+        "spe": 120
+      }
     },
     "level": 40,
     "out": {
@@ -312,7 +344,15 @@
         "double-edge",
         "superpower"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 100,
+        "atk": 50,
+        "def": 80,
+        "spa": 60,
+        "spd": 80,
+        "spe": 50
+      }
     },
     "level": 0,
     "out": {
@@ -396,7 +436,15 @@
         "double-edge",
         "superpower"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 100,
+        "atk": 50,
+        "def": 80,
+        "spa": 60,
+        "spd": 80,
+        "spe": 50
+      }
     },
     "level": 10,
     "out": {
@@ -480,7 +528,15 @@
         "double-edge",
         "superpower"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 100,
+        "atk": 50,
+        "def": 80,
+        "spa": 60,
+        "spd": 80,
+        "spe": 50
+      }
     },
     "level": 25,
     "out": {
@@ -564,7 +620,15 @@
         "double-edge",
         "superpower"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 100,
+        "atk": 50,
+        "def": 80,
+        "spa": 60,
+        "spd": 80,
+        "spe": 50
+      }
     },
     "level": 40,
     "out": {
@@ -647,7 +711,15 @@
         "rage-powder",
         "quiver-dance"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     "level": 0,
     "out": {
@@ -730,7 +802,15 @@
         "rage-powder",
         "quiver-dance"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     "level": 10,
     "out": {
@@ -813,7 +893,15 @@
         "rage-powder",
         "quiver-dance"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     "level": 25,
     "out": {
@@ -896,7 +984,15 @@
         "rage-powder",
         "quiver-dance"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     "level": 40,
     "out": {
@@ -978,7 +1074,15 @@
         "follow-me",
         "cosmic-power"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 95,
+        "atk": 70,
+        "def": 73,
+        "spa": 95,
+        "spd": 90,
+        "spe": 60
+      }
     },
     "level": 0,
     "out": {
@@ -1060,7 +1164,15 @@
         "follow-me",
         "cosmic-power"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 95,
+        "atk": 70,
+        "def": 73,
+        "spa": 95,
+        "spd": 90,
+        "spe": 60
+      }
     },
     "level": 10,
     "out": {
@@ -1142,7 +1254,15 @@
         "follow-me",
         "cosmic-power"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 95,
+        "atk": 70,
+        "def": 73,
+        "spa": 95,
+        "spd": 90,
+        "spe": 60
+      }
     },
     "level": 25,
     "out": {
@@ -1224,7 +1344,15 @@
         "follow-me",
         "cosmic-power"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 95,
+        "atk": 70,
+        "def": 73,
+        "spa": 95,
+        "spd": 90,
+        "spe": 60
+      }
     },
     "level": 40,
     "out": {
@@ -1306,7 +1434,15 @@
         "overheat",
         "eruption"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     "level": 0,
     "out": {
@@ -1388,7 +1524,15 @@
         "overheat",
         "eruption"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     "level": 10,
     "out": {
@@ -1470,7 +1614,15 @@
         "overheat",
         "eruption"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     "level": 25,
     "out": {
@@ -1552,7 +1704,15 @@
         "overheat",
         "eruption"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     "level": 40,
     "out": {
@@ -1639,7 +1799,15 @@
         "dragon-dance",
         "hyper-beam"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 91,
+        "atk": 134,
+        "def": 95,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     "level": 0,
     "out": {
@@ -1726,7 +1894,15 @@
         "dragon-dance",
         "hyper-beam"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 91,
+        "atk": 134,
+        "def": 95,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     "level": 10,
     "out": {
@@ -1813,7 +1989,15 @@
         "dragon-dance",
         "hyper-beam"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 91,
+        "atk": 134,
+        "def": 95,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     "level": 25,
     "out": {
@@ -1900,7 +2084,15 @@
         "dragon-dance",
         "hyper-beam"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 91,
+        "atk": 134,
+        "def": 95,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     "level": 40,
     "out": {
@@ -1981,7 +2173,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 83,
+        "def": 57,
+        "spa": 95,
+        "spd": 85,
+        "spe": 105
+      }
     },
     "level": 0,
     "out": {
@@ -2062,7 +2262,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 83,
+        "def": 57,
+        "spa": 95,
+        "spd": 85,
+        "spe": 105
+      }
     },
     "level": 10,
     "out": {
@@ -2143,7 +2351,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 83,
+        "def": 57,
+        "spa": 95,
+        "spd": 85,
+        "spe": 105
+      }
     },
     "level": 25,
     "out": {
@@ -2224,7 +2440,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 83,
+        "def": 57,
+        "spa": 95,
+        "spd": 85,
+        "spe": 105
+      }
     },
     "level": 40,
     "out": {
@@ -2305,7 +2529,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 85,
+        "spa": 115,
+        "spd": 90,
+        "spe": 55
+      }
     },
     "level": 0,
     "out": {
@@ -2386,7 +2618,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 85,
+        "spa": 115,
+        "spd": 90,
+        "spe": 55
+      }
     },
     "level": 10,
     "out": {
@@ -2467,7 +2707,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 85,
+        "spa": 115,
+        "spd": 90,
+        "spe": 55
+      }
     },
     "level": 25,
     "out": {
@@ -2548,7 +2796,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 85,
+        "spa": 115,
+        "spd": 90,
+        "spe": 55
+      }
     },
     "level": 40,
     "out": {
@@ -2628,7 +2884,15 @@
         "moonblast",
         "moonlight"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 85,
+        "spa": 110,
+        "spd": 90,
+        "spe": 50
+      }
     },
     "level": 0,
     "out": {
@@ -2708,7 +2972,15 @@
         "moonblast",
         "moonlight"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 85,
+        "spa": 110,
+        "spd": 90,
+        "spe": 50
+      }
     },
     "level": 10,
     "out": {
@@ -2788,7 +3060,15 @@
         "moonblast",
         "moonlight"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 85,
+        "spa": 110,
+        "spd": 90,
+        "spe": 50
+      }
     },
     "level": 25,
     "out": {
@@ -2868,7 +3148,15 @@
         "moonblast",
         "moonlight"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 85,
+        "spa": 110,
+        "spd": 90,
+        "spe": 50
+      }
     },
     "level": 40,
     "out": {
@@ -2951,7 +3239,15 @@
         "hurricane",
         "thrash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 125,
+        "def": 79,
+        "spa": 60,
+        "spd": 100,
+        "spe": 81
+      }
     },
     "level": 0,
     "out": {
@@ -3034,7 +3330,15 @@
         "hurricane",
         "thrash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 125,
+        "def": 79,
+        "spa": 60,
+        "spd": 100,
+        "spe": 81
+      }
     },
     "level": 10,
     "out": {
@@ -3117,7 +3421,15 @@
         "hurricane",
         "thrash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 125,
+        "def": 79,
+        "spa": 60,
+        "spd": 100,
+        "spe": 81
+      }
     },
     "level": 25,
     "out": {
@@ -3200,7 +3512,15 @@
         "hurricane",
         "thrash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 125,
+        "def": 79,
+        "spa": 60,
+        "spd": 100,
+        "spe": 81
+      }
     },
     "level": 40,
     "out": {
@@ -3284,7 +3604,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     "level": 0,
     "out": {
@@ -3368,7 +3696,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     "level": 10,
     "out": {
@@ -3452,7 +3788,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     "level": 25,
     "out": {
@@ -3536,7 +3880,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     "level": 40,
     "out": {
@@ -3620,7 +3972,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     "level": 0,
     "out": {
@@ -3704,7 +4064,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     "level": 10,
     "out": {
@@ -3788,7 +4156,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     "level": 25,
     "out": {
@@ -3872,7 +4248,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     "level": 40,
     "out": {
@@ -3952,7 +4336,15 @@
         "slam",
         "swords-dance"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 130,
+        "def": 115,
+        "spa": 50,
+        "spd": 50,
+        "spe": 75
+      }
     },
     "level": 0,
     "out": {
@@ -4032,7 +4424,15 @@
         "slam",
         "swords-dance"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 130,
+        "def": 115,
+        "spa": 50,
+        "spd": 50,
+        "spe": 75
+      }
     },
     "level": 10,
     "out": {
@@ -4112,7 +4512,15 @@
         "slam",
         "swords-dance"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 130,
+        "def": 115,
+        "spa": 50,
+        "spd": 50,
+        "spe": 75
+      }
     },
     "level": 25,
     "out": {
@@ -4192,7 +4600,15 @@
         "slam",
         "swords-dance"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 130,
+        "def": 115,
+        "spa": 50,
+        "spd": 50,
+        "spe": 75
+      }
     },
     "level": 40,
     "out": {
@@ -4271,7 +4687,15 @@
         "future-sight",
         "sky-attack"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 106,
+        "atk": 90,
+        "def": 130,
+        "spa": 90,
+        "spd": 154,
+        "spe": 110
+      }
     },
     "level": 0,
     "out": {
@@ -4350,7 +4774,15 @@
         "future-sight",
         "sky-attack"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 106,
+        "atk": 90,
+        "def": 130,
+        "spa": 90,
+        "spd": 154,
+        "spe": 110
+      }
     },
     "level": 10,
     "out": {
@@ -4429,7 +4861,15 @@
         "future-sight",
         "sky-attack"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 106,
+        "atk": 90,
+        "def": 130,
+        "spa": 90,
+        "spd": 154,
+        "spe": 110
+      }
     },
     "level": 25,
     "out": {
@@ -4508,7 +4948,15 @@
         "future-sight",
         "sky-attack"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 106,
+        "atk": 90,
+        "def": 130,
+        "spa": 90,
+        "spd": 154,
+        "spe": 110
+      }
     },
     "level": 40,
     "out": {
@@ -4591,7 +5039,15 @@
         "lock-on",
         "zap-cannon"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 60,
+        "def": 95,
+        "spa": 120,
+        "spd": 70,
+        "spe": 70
+      }
     },
     "level": 0,
     "out": {
@@ -4674,7 +5130,15 @@
         "lock-on",
         "zap-cannon"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 60,
+        "def": 95,
+        "spa": 120,
+        "spd": 70,
+        "spe": 70
+      }
     },
     "level": 10,
     "out": {
@@ -4757,7 +5221,15 @@
         "lock-on",
         "zap-cannon"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 60,
+        "def": 95,
+        "spa": 120,
+        "spd": 70,
+        "spe": 70
+      }
     },
     "level": 25,
     "out": {
@@ -4840,7 +5312,15 @@
         "lock-on",
         "zap-cannon"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 60,
+        "def": 95,
+        "spa": 120,
+        "spd": 70,
+        "spe": 70
+      }
     },
     "level": 40,
     "out": {
@@ -4910,7 +5390,15 @@
         "bug-buzz",
         "tackle"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     "level": 0,
     "out": {
@@ -4980,7 +5468,15 @@
         "bug-buzz",
         "tackle"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     "level": 10,
     "out": {
@@ -5050,7 +5546,15 @@
         "bug-buzz",
         "tackle"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     "level": 25,
     "out": {
@@ -5120,7 +5624,15 @@
         "bug-buzz",
         "tackle"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     "level": 40,
     "out": {
@@ -5196,7 +5708,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 75,
+        "def": 70,
+        "spa": 95,
+        "spd": 70,
+        "spe": 95
+      }
     },
     "level": 0,
     "out": {
@@ -5272,7 +5792,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 75,
+        "def": 70,
+        "spa": 95,
+        "spd": 70,
+        "spe": 95
+      }
     },
     "level": 10,
     "out": {
@@ -5348,7 +5876,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 75,
+        "def": 70,
+        "spa": 95,
+        "spd": 70,
+        "spe": 95
+      }
     },
     "level": 25,
     "out": {
@@ -5424,7 +5960,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 75,
+        "def": 70,
+        "spa": 95,
+        "spd": 70,
+        "spe": 95
+      }
     },
     "level": 40,
     "out": {
@@ -5501,7 +6045,15 @@
         "hydro-pump",
         "hyper-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 105,
+        "def": 75,
+        "spa": 105,
+        "spd": 75,
+        "spe": 45
+      }
     },
     "level": 0,
     "out": {
@@ -5578,7 +6130,15 @@
         "hydro-pump",
         "hyper-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 105,
+        "def": 75,
+        "spa": 105,
+        "spd": 75,
+        "spe": 45
+      }
     },
     "level": 10,
     "out": {
@@ -5655,7 +6215,15 @@
         "hydro-pump",
         "hyper-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 105,
+        "def": 75,
+        "spa": 105,
+        "spd": 75,
+        "spe": 45
+      }
     },
     "level": 25,
     "out": {
@@ -5732,7 +6300,15 @@
         "hydro-pump",
         "hyper-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 105,
+        "def": 75,
+        "spa": 105,
+        "spd": 75,
+        "spe": 45
+      }
     },
     "level": 40,
     "out": {
@@ -5810,7 +6386,15 @@
         "last-resort",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 120,
+        "def": 120,
+        "spa": 60,
+        "spd": 60,
+        "spe": 50
+      }
     },
     "level": 0,
     "out": {
@@ -5888,7 +6472,15 @@
         "last-resort",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 120,
+        "def": 120,
+        "spa": 60,
+        "spd": 60,
+        "spe": 50
+      }
     },
     "level": 10,
     "out": {
@@ -5966,7 +6558,15 @@
         "last-resort",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 120,
+        "def": 120,
+        "spa": 60,
+        "spd": 60,
+        "spe": 50
+      }
     },
     "level": 25,
     "out": {
@@ -6044,7 +6644,15 @@
         "last-resort",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 120,
+        "def": 120,
+        "spa": 60,
+        "spd": 60,
+        "spe": 50
+      }
     },
     "level": 40,
     "out": {
@@ -6123,7 +6731,15 @@
         "earth-power",
         "double-edge"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 75,
+        "spa": 90,
+        "spd": 100,
+        "spe": 70
+      }
     },
     "level": 0,
     "out": {
@@ -6202,7 +6818,15 @@
         "earth-power",
         "double-edge"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 75,
+        "spa": 90,
+        "spd": 100,
+        "spe": 70
+      }
     },
     "level": 10,
     "out": {
@@ -6281,7 +6905,15 @@
         "earth-power",
         "double-edge"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 75,
+        "spa": 90,
+        "spd": 100,
+        "spe": 70
+      }
     },
     "level": 25,
     "out": {
@@ -6360,7 +6992,15 @@
         "earth-power",
         "double-edge"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 75,
+        "spa": 90,
+        "spd": 100,
+        "spe": 70
+      }
     },
     "level": 40,
     "out": {
@@ -6436,7 +7076,15 @@
         "disable",
         "screech"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 78,
+        "spa": 95,
+        "spd": 80,
+        "spe": 85
+      }
     },
     "level": 0,
     "out": {
@@ -6512,7 +7160,15 @@
         "disable",
         "screech"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 78,
+        "spa": 95,
+        "spd": 80,
+        "spe": 85
+      }
     },
     "level": 10,
     "out": {
@@ -6588,7 +7244,15 @@
         "disable",
         "screech"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 78,
+        "spa": 95,
+        "spd": 80,
+        "spe": 85
+      }
     },
     "level": 25,
     "out": {
@@ -6664,7 +7328,15 @@
         "disable",
         "screech"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 78,
+        "spa": 95,
+        "spd": 80,
+        "spe": 85
+      }
     },
     "level": 40,
     "out": {
@@ -6741,7 +7413,15 @@
         "sucker-punch",
         "endeavor"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 81,
+        "def": 60,
+        "spa": 50,
+        "spd": 70,
+        "spe": 97
+      }
     },
     "level": 0,
     "out": {
@@ -6818,7 +7498,15 @@
         "sucker-punch",
         "endeavor"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 81,
+        "def": 60,
+        "spa": 50,
+        "spd": 70,
+        "spe": 97
+      }
     },
     "level": 10,
     "out": {
@@ -6895,7 +7583,15 @@
         "sucker-punch",
         "endeavor"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 81,
+        "def": 60,
+        "spa": 50,
+        "spd": 70,
+        "spe": 97
+      }
     },
     "level": 25,
     "out": {
@@ -6972,7 +7668,15 @@
         "sucker-punch",
         "endeavor"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 81,
+        "def": 60,
+        "spa": 50,
+        "spd": 70,
+        "spe": 97
+      }
     },
     "level": 40,
     "out": {
@@ -7052,7 +7756,15 @@
         "megahorn",
         "horn-drill"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 92,
+        "def": 65,
+        "spa": 65,
+        "spd": 80,
+        "spe": 68
+      }
     },
     "level": 0,
     "out": {
@@ -7132,7 +7844,15 @@
         "megahorn",
         "horn-drill"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 92,
+        "def": 65,
+        "spa": 65,
+        "spd": 80,
+        "spe": 68
+      }
     },
     "level": 10,
     "out": {
@@ -7212,7 +7932,15 @@
         "megahorn",
         "horn-drill"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 92,
+        "def": 65,
+        "spa": 65,
+        "spd": 80,
+        "spe": 68
+      }
     },
     "level": 25,
     "out": {
@@ -7292,7 +8020,15 @@
         "megahorn",
         "horn-drill"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 92,
+        "def": 65,
+        "spa": 65,
+        "spd": 80,
+        "spe": 68
+      }
     },
     "level": 40,
     "out": {
@@ -7374,7 +8110,15 @@
         "rain-dance",
         "zen-headbutt"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 75,
+        "def": 80,
+        "spa": 100,
+        "spd": 110,
+        "spe": 30
+      }
     },
     "level": 0,
     "out": {
@@ -7456,7 +8200,15 @@
         "rain-dance",
         "zen-headbutt"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 75,
+        "def": 80,
+        "spa": 100,
+        "spd": 110,
+        "spe": 30
+      }
     },
     "level": 10,
     "out": {
@@ -7538,7 +8290,15 @@
         "rain-dance",
         "zen-headbutt"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 75,
+        "def": 80,
+        "spa": 100,
+        "spd": 110,
+        "spe": 30
+      }
     },
     "level": 25,
     "out": {
@@ -7620,7 +8380,15 @@
         "rain-dance",
         "zen-headbutt"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 75,
+        "def": 80,
+        "spa": 100,
+        "spd": 110,
+        "spe": 30
+      }
     },
     "level": 40,
     "out": {
@@ -7704,7 +8472,15 @@
         "poison-jab",
         "sticky-web"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 90,
+        "def": 70,
+        "spa": 60,
+        "spd": 70,
+        "spe": 40
+      }
     },
     "level": 0,
     "out": {
@@ -7788,7 +8564,15 @@
         "poison-jab",
         "sticky-web"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 90,
+        "def": 70,
+        "spa": 60,
+        "spd": 70,
+        "spe": 40
+      }
     },
     "level": 10,
     "out": {
@@ -7872,7 +8656,15 @@
         "poison-jab",
         "sticky-web"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 90,
+        "def": 70,
+        "spa": 60,
+        "spd": 70,
+        "spe": 40
+      }
     },
     "level": 25,
     "out": {
@@ -7956,7 +8748,15 @@
         "poison-jab",
         "sticky-web"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 90,
+        "def": 70,
+        "spa": 60,
+        "spd": 70,
+        "spe": 40
+      }
     },
     "level": 40,
     "out": {
@@ -8036,7 +8836,15 @@
         "double-edge",
         "seed-bomb"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 75,
+        "def": 55,
+        "spa": 105,
+        "spd": 85,
+        "spe": 30
+      }
     },
     "level": 0,
     "out": {
@@ -8116,7 +8924,15 @@
         "double-edge",
         "seed-bomb"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 75,
+        "def": 55,
+        "spa": 105,
+        "spd": 85,
+        "spe": 30
+      }
     },
     "level": 10,
     "out": {
@@ -8196,7 +9012,15 @@
         "double-edge",
         "seed-bomb"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 75,
+        "def": 55,
+        "spa": 105,
+        "spd": 85,
+        "spe": 30
+      }
     },
     "level": 25,
     "out": {
@@ -8276,7 +9100,15 @@
         "double-edge",
         "seed-bomb"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 75,
+        "def": 55,
+        "spa": 105,
+        "spd": 85,
+        "spe": 30
+      }
     },
     "level": 40,
     "out": {
@@ -8354,7 +9186,15 @@
         "extrasensory",
         "moonblast"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 40,
+        "def": 85,
+        "spa": 80,
+        "spd": 105,
+        "spe": 40
+      }
     },
     "level": 0,
     "out": {
@@ -8432,7 +9272,15 @@
         "extrasensory",
         "moonblast"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 40,
+        "def": 85,
+        "spa": 80,
+        "spd": 105,
+        "spe": 40
+      }
     },
     "level": 10,
     "out": {
@@ -8510,7 +9358,15 @@
         "extrasensory",
         "moonblast"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 40,
+        "def": 85,
+        "spa": 80,
+        "spd": 105,
+        "spe": 40
+      }
     },
     "level": 25,
     "out": {
@@ -8588,7 +9444,15 @@
         "extrasensory",
         "moonblast"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 40,
+        "def": 85,
+        "spa": 80,
+        "spd": 105,
+        "spe": 40
+      }
     },
     "level": 40,
     "out": {
@@ -8672,7 +9536,15 @@
         "poison-fang",
         "psychic"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 65,
+        "def": 60,
+        "spa": 90,
+        "spd": 75,
+        "spe": 90
+      }
     },
     "level": 0,
     "out": {
@@ -8756,7 +9628,15 @@
         "poison-fang",
         "psychic"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 65,
+        "def": 60,
+        "spa": 90,
+        "spd": 75,
+        "spe": 90
+      }
     },
     "level": 10,
     "out": {
@@ -8840,7 +9720,15 @@
         "poison-fang",
         "psychic"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 65,
+        "def": 60,
+        "spa": 90,
+        "spd": 75,
+        "spe": 90
+      }
     },
     "level": 25,
     "out": {
@@ -8924,7 +9812,15 @@
         "poison-fang",
         "psychic"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 65,
+        "def": 60,
+        "spa": 90,
+        "spd": 75,
+        "spe": 90
+      }
     },
     "level": 40,
     "out": {
@@ -8996,7 +9892,15 @@
         "string-shot",
         "bug-bite"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 40,
+        "spa": 45,
+        "spd": 80,
+        "spe": 75
+      }
     },
     "level": 0,
     "out": {
@@ -9068,7 +9972,15 @@
         "string-shot",
         "bug-bite"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 40,
+        "spa": 45,
+        "spd": 80,
+        "spe": 75
+      }
     },
     "level": 10,
     "out": {
@@ -9140,7 +10052,15 @@
         "string-shot",
         "bug-bite"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 40,
+        "spa": 45,
+        "spd": 80,
+        "spe": 75
+      }
     },
     "level": 25,
     "out": {
@@ -9212,7 +10132,15 @@
         "string-shot",
         "bug-bite"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 40,
+        "spa": 45,
+        "spd": 80,
+        "spe": 75
+      }
     },
     "level": 40,
     "out": {
@@ -9287,7 +10215,15 @@
         "cross-poison",
         "air-slash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 70,
+        "spa": 65,
+        "spd": 75,
+        "spe": 90
+      }
     },
     "level": 0,
     "out": {
@@ -9362,7 +10298,15 @@
         "cross-poison",
         "air-slash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 70,
+        "spa": 65,
+        "spd": 75,
+        "spe": 90
+      }
     },
     "level": 10,
     "out": {
@@ -9437,7 +10381,15 @@
         "cross-poison",
         "air-slash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 70,
+        "spa": 65,
+        "spd": 75,
+        "spe": 90
+      }
     },
     "level": 25,
     "out": {
@@ -9512,7 +10464,15 @@
         "cross-poison",
         "air-slash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 70,
+        "spa": 65,
+        "spd": 75,
+        "spe": 90
+      }
     },
     "level": 40,
     "out": {

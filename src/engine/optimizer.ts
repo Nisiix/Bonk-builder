@@ -1,8 +1,10 @@
 import { FUSION_IS_ESTIMATED } from './combat'
 import type { Unmodeled } from './effects'
-import { evaluate, scoreTotal, scoreWithUnmodeled } from './objectives'
+import { evaluate, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { ScoreBreakdown } from './objectives'
-import type { Build, GameData, ItemDef, Objective, RelicDef, StatKey } from './types'
+import { translate } from './i18n'
+import { MOVE_LEVEL } from './stats'
+import type { Build, GameData, ItemDef, Objective, RelicDef, VitaminDef } from './types'
 
 export interface OptimizeRequest {
   monKey: string
@@ -53,21 +55,37 @@ export const RANK_SEEDS = 5
 export const EXTRA_MOVE_SETS = 3
 export const ALT_WIDTH_DIVISOR = 4
 
-/**
- * Vitamine: i dati di gioco estratti non le contengono.
- * Valori stimati, da verificare con il gioco (statistica e quantità per dose; una statistica per vitamina).
- */
-export const VITAMINS = [
-  { key: 'hp-up', name: 'PS-Su', stat: 'maxHp', amount: 10 },
-  { key: 'protein', name: 'Proteina', stat: 'physical', amount: 0.05 },
-  { key: 'calcium', name: 'Calcio', stat: 'special', amount: 0.05 },
-  { key: 'iron', name: 'Ferro', stat: 'armor', amount: 2 },
-  { key: 'zinc', name: 'Zinco', stat: 'regen', amount: 0.2 },
-  { key: 'carbos', name: 'Carburante', stat: 'moveSpeed', amount: 0.03 },
-] as const satisfies readonly { key: string; name: string; stat: StatKey; amount: number }[]
+/** Vitamine distinte (gioco): 3 slot, +1 per livello del potenziamento "slot-vit" del Laboratorio. */
+export const VITAMIN_BASE_SLOTS = 3
+/** Livello massimo di una vitamina (gioco; 12 con l'Éter Máximo, non modellato). */
+export const VITAMIN_MAX_LEVEL = 10
+/** Livelli aggiunti per volta nella ricerca delle vitamine (l'ultimo passo prende il resto). */
+export const VITAMIN_STEP = 2
+/** Vitamine candidate dopo la potatura (come ITEM_CANDIDATES). */
+export const VITAMIN_CANDIDATES = 8
 
-/** Dosi di vitamine per partita. Valore stimato, da verificare con il gioco. */
-export const VITAMIN_BUDGET = 5
+/** Slot delle vitamine della build. */
+export function vitaminSlots(data: GameData, labMax?: boolean): number {
+  return VITAMIN_BASE_SLOTS + (labMax ? data.lab?.find(u => u.key === 'slot-vit')?.max ?? 0 : 0)
+}
+
+/** Vitamine che l'ottimizzatore può scegliere: tutte tranne il Dado Trucado (statistica a caso). */
+export const vitaminChoices = (data: GameData): VitaminDef[] => (data.vitamins ?? []).filter(v => !v.dice)
+
+/** Subite di livello fino a `level`: una scelta per livello dal livello 1. */
+export const levelUps = (level: number): number => Math.max(0, Math.floor(level) - 1)
+
+/**
+ * Scelte di livello spese per le mosse di una build di fine partita: ogni mossa imparata tranne quella
+ * iniziale (1 scelta) e i suoi MOVE_LEVEL − 1 miglioramenti fino al livello massimo (le fusioni partono
+ * da due mosse al massimo). Le Unioni non costano scelte (si fanno alla Macchina di Bill).
+ */
+export const movePicks = (moveCount: number): number => (moveCount > 0 ? moveCount - 1 + moveCount * (MOVE_LEVEL - 1) : 0)
+
+/** Livelli di vitamina possibili: le scelte di livello avanzate dalle mosse, al più slot × livello massimo. */
+export function vitaminLevelBudget(level: number, moveCount: number, slots: number): number {
+  return Math.max(0, Math.min(slots * VITAMIN_MAX_LEVEL, levelUps(level) - movePicks(moveCount)))
+}
 
 export const OBJECTIVE_LABEL: Record<Objective, string> = {
   survival: 'Sopravvivenza',
@@ -84,7 +102,7 @@ interface State {
   items: Record<string, number>
   copies: number
   relics: string[]
-  doses: number[] // indice = posizione in VITAMINS
+  doses: number[] // livelli per vitamina; indice = posizione in Ctx.vitamins
   size: number
   key: string
   score: number
@@ -97,6 +115,11 @@ interface Ctx {
   level: number
   map?: string
   labMax?: boolean
+  /** Vitamine sceglibili e loro slot. */
+  vitamins: VitaminDef[]
+  vitSlots: number
+  /** Slot delle mosse. */
+  slots: number
   /** Candidati esclusi perché non valutabili (vedi OptimizeResult.excluded), per chiave sorgente+motivo. */
   excluded: Map<string, Unmodeled>
 }
@@ -105,8 +128,8 @@ const cmp = (a: State, b: State): number =>
   (b.score - a.score) || (a.size - b.size) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 
 function toBuild(ctx: Ctx, s: Pick<State, 'moves' | 'unions' | 'items' | 'relics' | 'doses'>): Build {
-  const vitamins: Partial<Record<StatKey, number>> = {}
-  VITAMINS.forEach((v, i) => { if (s.doses[i] > 0) vitamins[v.stat] = s.doses[i] * v.amount })
+  const vitamins: Record<string, number> = {}
+  ctx.vitamins.forEach((v, i) => { if (s.doses[i] > 0) vitamins[v.key] = s.doses[i] })
   return {
     monKey: ctx.monKey, level: ctx.level,
     ...(ctx.map ? { map: ctx.map } : {}), ...(ctx.labMax ? { labMax: true } : {}),
@@ -154,6 +177,15 @@ function matchings(moves: string[]): [string, string][][] {
   return out
 }
 
+/** Turni di fasi 3–4 (mossa in più + Unione in più): con 4 slot e 49 scelte bastano due. */
+export const EXTRA_MOVE_ROUNDS = 2
+
+/** Le Unioni dello stato sono tutte fusioni valide (nessuna fusione ripetuta, mosse distinte). */
+function unionsOk(ctx: Ctx, d: Draft): boolean {
+  if (!d.unions.length) return true
+  return validUnions(toBuild(ctx, { ...d, doses: [] }), ctx.data).length === d.unions.length
+}
+
 /** Registra in ctx.excluded gli effetti non valutati della sorgente `key` nella build `d`. */
 function noteExcluded(ctx: Ctx, d: Draft, key: string): void {
   for (const u of scoreWithUnmodeled(toBuild(ctx, d), ctx.data, ctx.objective).unmodeled) {
@@ -195,6 +227,21 @@ const addItem = (s: State, it: ItemDef, n: number): Draft | null => {
 const addRelic = (s: State, r: RelicDef): Draft | null =>
   s.relics.length >= MAX_RELICS || s.relics.includes(r.key) ? null : { ...s, relics: insertSorted(s.relics, r.key) }
 
+/** Livelli di vitamina ancora disponibili per lo stato. */
+const vitRoom = (ctx: Ctx, s: Draft) => vitaminLevelBudget(ctx.level, s.moves.length, ctx.vitSlots) - s.doses.reduce((a, n) => a + n, 0)
+
+/**
+ * Aggiunge VITAMIN_STEP livelli (o il resto del budget) alla vitamina `i`: nuova solo se c'è uno slot libero,
+ * mai oltre VITAMIN_MAX_LEVEL.
+ */
+function addVitamin(ctx: Ctx, s: Draft, i: number): Draft | null {
+  const have = s.doses[i]
+  if (have === 0 && s.doses.filter(n => n > 0).length >= ctx.vitSlots) return null
+  const n = Math.min(VITAMIN_STEP, VITAMIN_MAX_LEVEL - have, vitRoom(ctx, s))
+  if (n < 1) return null
+  return { ...s, doses: s.doses.map((x, j) => (j === i ? x + n : x)) }
+}
+
 /** Fasi strumenti → Reliquie → vitamine, a partire da `seeds` (ordinati). Ritorna il fascio finale ordinato. */
 function complete(ctx: Ctx, seeds: State[], width: number): State[] {
   const { data } = ctx
@@ -221,13 +268,15 @@ function complete(ctx: Ctx, seeds: State[], width: number): State[] {
     beam = select(pool, width)
   }
 
-  // Vitamine: fino a VITAMIN_BUDGET dosi, una per giro.
-  for (let round = 0; round < VITAMIN_BUDGET; round++) {
+  // Vitamine: a passi di VITAMIN_STEP livelli finché c'è budget (tenere il genitore = fermarsi).
+  const idx = ctx.vitamins.map((v, i) => ({ key: v.key, i }))
+  const vits = rank(ctx, beam, idx, (s, c) => addVitamin(ctx, s, c.i), VITAMIN_CANDIDATES)
+  const maxRounds = Math.ceil((ctx.vitSlots * VITAMIN_MAX_LEVEL) / VITAMIN_STEP)
+  for (let round = 0; round < maxRounds; round++) {
     const pool = seed(beam)
-    for (const p of beam) {
-      if (p.doses.reduce((a, n) => a + n, 0) >= VITAMIN_BUDGET) continue
-      VITAMINS.forEach((_, i) => offer(ctx, pool, { ...p, doses: p.doses.map((n, j) => (j === i ? n + 1 : n)) }))
-    }
+    let added = false
+    for (const p of beam) for (const c of vits) { const d = addVitamin(ctx, p, c.i); if (d) { offer(ctx, pool, d); added = true } }
+    if (!added) break
     beam = select(pool, width)
   }
   return beam
@@ -251,7 +300,7 @@ export function fmtPct(delta: number): string {
  * Se il guadagno calcolato è nullo → "non valutato: <motivo>" al posto della percentuale;
  * altrimenti la percentuale copre solo la parte modellata → " · parte non valutata (<motivo>)".
  */
-function planSteps(build: Build, score: ScoreBreakdown, objective: Objective, owned: Set<string>): PlanStep[] {
+function planSteps(data: GameData, build: Build, score: ScoreBreakdown, objective: Objective, owned: Set<string>): PlanStep[] {
   const delta = new Map(score.contributions.map(c => [c.source, c.delta]))
   const reasons = new Map<string, string[]>()
   for (const u of score.unmodeled) {
@@ -285,12 +334,12 @@ function planSteps(build: Build, score: ScoreBreakdown, objective: Objective, ow
     raw.push({ kind: 'item', key: k, d: delta.get(k) ?? 0, why: copies + gain(k) })
   }
   for (const k of build.relics) raw.push({ kind: 'relic', key: k, d: delta.get(k) ?? 0, why: gain(k) })
-  for (const v of VITAMINS) {
-    const amount = build.vitamins[v.stat]
-    if (!amount) continue
-    const n = Math.round(amount / v.amount)
-    const src = `vitamin:${v.stat}`
-    raw.push({ kind: 'vitamin', key: v.stat, d: delta.get(src) ?? 0, why: `${n} ${n === 1 ? 'dose' : 'dosi'} di ${v.name} · ${gain(src)} (stima)` })
+  for (const [k, n] of Object.entries(build.vitamins)) {
+    if (!(n > 0)) continue
+    const v = data.vitamins?.find(x => x.key === k)
+    const src = `vitamin:${k}`
+    const name = v ? translate(v.name, data.dict ?? {}).text : k
+    raw.push({ kind: 'vitamin', key: k, d: delta.get(src) ?? 0, why: `${n} ${n === 1 ? 'livello' : 'livelli'} di ${name} (rarità comune) · ${gain(src)}` })
   }
 
   raw.sort((x, y) => (y.d - x.d) || (kindRank[x.kind] - kindRank[y.kind]) || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))
@@ -306,34 +355,60 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
   const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : DEFAULT_BEAM_WIDTH
-  const ctx: Ctx = { data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map() }
+  const moveKeys = new Set(data.moves.map(m => m.key))
+  const learnable = [...new Set(mon.learnable)].filter(k => moveKeys.has(k)).sort()
+  const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
+  const ctx: Ctx = {
+    data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map(),
+    vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots,
+  }
 
   const itemKeys = new Set(data.items.map(i => i.key))
   const owned = [...new Set(req.ownedItems ?? [])].sort()
   for (const k of owned) if (!itemKeys.has(k)) throw new Error(`Strumento sconosciuto: "${k}"`)
   if (owned.length > MAX_ITEM_COPIES) throw new Error(`Puoi avere al massimo ${MAX_ITEM_COPIES} copie di strumenti: ne hai indicati ${owned.length}`)
 
-  const moveKeys = new Set(data.moves.map(m => m.key))
-  const learnable = [...new Set(mon.learnable)].filter(k => moveKeys.has(k)).sort()
-  const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
 
   // Gli strumenti posseduti sono nella build fin dall'inizio: influenzano anche la scelta delle mosse.
   const rootDraft: Draft = {
-    moves: [], unions: [], items: Object.fromEntries(owned.map(k => [k, 1])), copies: owned.length, relics: [], doses: VITAMINS.map(() => 0),
+    moves: [], unions: [], items: Object.fromEntries(owned.map(k => [k, 1])), copies: owned.length, relics: [], doses: ctx.vitamins.map(() => 0),
   }
   let beam = [finish(ctx, rootDraft, keyOf(rootDraft))]
 
-  // Fase 1: mosse (sempre tutti gli slot disponibili).
-  for (let i = 0; i < slots; i++) {
+  // Fase 1: mosse (tutti gli slot che le scelte di livello permettono, almeno una: quella iniziale).
+  let firstMoves = 1
+  while (firstMoves < slots && movePicks(firstMoves + 1) <= levelUps(req.level)) firstMoves++
+  for (let i = 0; i < firstMoves; i++) {
     const pool = new Map<string, State>()
     for (const p of beam) for (const k of learnable) if (!p.moves.includes(k)) offer(ctx, pool, { ...p, moves: insertSorted(p.moves, k) })
     beam = select(pool, width)
   }
 
-  // Fase 2: Unioni (anche nessuna).
+  // Fase 2: Unioni (anche nessuna). Ogni Unione è una fusione che occupa UN solo slot: le due mosse
+  // d'origine spariscono e lo slot liberato può accogliere un'altra mossa (fase 3), che a sua volta può
+  // finire in un'Unione (fase 4). Limite: le scelte di livello (movePicks ≤ levelUps).
   {
     const pool = seed(beam)
-    for (const p of beam) for (const unions of matchings(p.moves)) offer(ctx, pool, { ...p, unions })
+    for (const p of beam) for (const unions of matchings(p.moves)) { const d = { ...p, unions }; if (unionsOk(ctx, d)) offer(ctx, pool, d) }
+    beam = select(pool, width)
+  }
+  for (let round = 0; round < EXTRA_MOVE_ROUNDS; round++) {
+    // Fase 3: una mossa in più in uno slot liberato (tenere il genitore = fermarsi).
+    let pool = seed(beam)
+    for (const p of beam) {
+      if (p.moves.length - p.unions.length >= slots || movePicks(p.moves.length + 1) > levelUps(ctx.level)) continue
+      for (const k of learnable) if (!p.moves.includes(k)) offer(ctx, pool, { ...p, moves: insertSorted(p.moves, k) })
+    }
+    beam = select(pool, width)
+    // Fase 4: un'Unione in più tra due mosse non ancora unite.
+    pool = seed(beam)
+    for (const p of beam) {
+      const free = p.moves.filter(k => !p.unions.some(u => u.includes(k)))
+      for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+        const d = { ...p, unions: [...p.unions, [free[i], free[j]] as [string, string]].sort((x, y) => (x.join('+') < y.join('+') ? -1 : 1)) }
+        if (unionsOk(ctx, d)) offer(ctx, pool, d)
+      }
+    }
     beam = select(pool, width)
   }
   const unionBeam = beam
@@ -381,5 +456,5 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([, u]) => ({ source: u.source, reason: u.reason }))
 
-  return { build, steps: planSteps(build, score, req.objective, new Set(owned)), score, alternatives, excluded }
+  return { build, steps: planSteps(data, build, score, req.objective, new Set(owned)), score, alternatives, excluded }
 }

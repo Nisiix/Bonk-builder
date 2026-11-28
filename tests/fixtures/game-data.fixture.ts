@@ -25,6 +25,8 @@ export const fixtureData: GameData = {
     {
       key: 'bulbasaur', name: 'Bulbasaur', types: ['grass', 'poison'],
       base: { hp: 45, atk: 49, def: 49, spa: 65, spd: 65, spe: 45 }, // classBias: special
+      // Statistiche della linea (forma finale) inventate: il motore le usa al posto di `base`.
+      lineBase: { hp: 80, atk: 82, def: 83, spa: 100, spd: 100, spe: 80 }, evoStage: 0,
       passive: 'photosynthesis',
       learnable: ['razor-leaf', 'solar-beam', 'vine-whip', 'sludge-bomb', 'tackle', 'leech-seed', 'quick-attack'],
     },
@@ -59,6 +61,7 @@ export const fixtureData: GameData = {
     move({ key: 'ember', name: 'Ascuas', type: 'fire', cls: 'special', arch: 'lob', dmg: 10, cd: 1.1, status: 'burn', statusChance: 0.1 }),
     move({ key: 'karate-chop', name: 'Golpe Kárate', type: 'fighting', cls: 'physical', arch: 'strike', dmg: 13, cd: 1.3, critBonus: 0.2 }),
     move({ key: 'growth', name: 'Desarrollo', type: 'grass', cls: 'special', arch: 'buff', dmg: 0, cd: 8, dur: 5 }),
+    move({ key: 'uproar', name: 'Alboroto', type: 'normal', cls: 'special', arch: 'nova', dmg: 9, cd: 2.4, area: 6, pierce: 99, pulses: 2 }),
     move({ key: 'rain-dance', name: 'Danza Lluvia', type: 'water', type2: 'electric', cls: 'special', arch: 'weather', dmg: 2, cd: 10, dur: 6, area: 4 }),
   ],
   fusions: [
@@ -76,6 +79,8 @@ export const fixtureData: GameData = {
     { key: 'rage-candy-bar', name: 'Caramelo Furia', desc: 'Efecto condicional.', rarity: 2, mods: [], max: 1 },
     { key: 'thick-club', name: 'Hueso Grueso', desc: 'Efecto condicional.', rarity: 3, mods: [], max: 2 },
     { key: 'leftovers', name: 'Restos', desc: 'Regeneración.', rarity: 3, mods: [{ stat: 'regen', add: 0.5 }], max: 2 },
+    { key: 'wide-lens', name: 'Lupa', desc: 'Più area.', rarity: 2, mods: [{ stat: 'area', mul: 1.25 }], max: 2 },
+    { key: 'expert-belt', name: 'Cinta Experto', desc: 'Più danno a élite e capi.', rarity: 2, mods: [{ stat: 'eliteDamage', mul: 1.25 }], max: 2 },
     { key: 'choice-specs', name: 'Gafas Elegidas', desc: 'Mucho daño especial.', rarity: 4, mods: [{ stat: 'special', mul: 1.25 }, { stat: 'attackSpeed', mul: 0.9 }], max: 1 },
   ],
   relics: [
@@ -89,6 +94,10 @@ export const fixtureData: GameData = {
     { key: 'torrent-shell', name: 'Guscio Torrente', desc: 'Impulso d\'acqua periodico.', mods: [], hasTick: true },
     // Nessun Pokémon della fixture la usa: i test la assegnano dove serve (passiva senza mods né tick).
     { key: 'night-veil', name: 'Velo Notturno', desc: 'Di notte, effetto condizionale.', mods: [], hasTick: false },
+    // Nessun Pokémon la usa: bonus di tipo additivo e danno subito, come le passive estratte.
+    { key: 'thick-hide', name: 'Pelle Spessa', desc: '−10% danno subito, +20% danno Fuoco.', mods: [], hasTick: false, typeBoost: { fire: 0.2 }, dmgTaken: 0.9 },
+    // Come sopra, ma con effetti a runtime che il motore non valuta.
+    { key: 'overgrow-x', name: 'Espesura', desc: 'Con PS bassi più danno. +10% danno Planta.', mods: [], hasTick: false, typeBoost: { grass: 0.1 }, conditional: true },
   ],
   typeChart: {
     ...noTypes,
@@ -103,6 +112,7 @@ export const fixtureData: GameData = {
     'Rayo Floral': 'Raggio Floreale',
     'Baya Aranja': 'Bacca Arancia',
     'Hoja Afilada': 'Foglielama',
+    'Proteína': 'Proteina',
   },
   // SOLO TEST: mappe e Laboratorio inventati, con la forma dei dati estratti.
   maps: [
@@ -116,5 +126,18 @@ export const fixtureData: GameData = {
     { key: 'dmg', name: 'Entrenamiento', desc: '+4% daño por nivel.', max: 8, stat: 'damage', per: 0.04 },
     { key: 'hp', name: 'Resistencia', desc: '+8 PS máx. por nivel.', max: 8, stat: 'maxHp', per: 8 },
     { key: 'slot-move', name: '4.º movimiento', desc: 'Desbloquea el cuarto hueco de movimiento.', max: 1 },
+    { key: 'slot-vit', name: 'Huecos de vitamina', desc: '+1 hueco de vitamina por nivel.', max: 2 },
   ],
+  // SOLO TEST: vitamine inventate, con la forma della tabella estratta (per livello: add per × livelli, mul 1 + per × livelli).
+  vitamins: [
+    { key: 'protein', name: 'Proteína', desc: 'Daño físico', stat: 'physical', per: 0.1, kind: 'mul' },
+    { key: 'calcium', name: 'Calcio', desc: 'Daño especial', stat: 'special', per: 0.1, kind: 'mul' },
+    { key: 'iron', name: 'Hierro', desc: 'Armadura', stat: 'armor', per: 5, kind: 'add' },
+    { key: 'hp-up', name: 'Más PS', desc: 'PS máx.', stat: 'maxHp', per: 18, kind: 'add' },
+    { key: 'carbos', name: 'Carburante', desc: 'Velocidad', stat: 'moveSpeed', per: 0.07, kind: 'mul' },
+    { key: 'super-lure', name: 'Supercebo', desc: 'Aparición de élites', stat: 'eliteSpawn', per: 0.18, kind: 'mul', extra: [{ stat: 'eliteDamage', mul: 0.05 }] },
+    { key: 'loaded-dice', name: 'Dado Trucado', desc: 'Una estadística al azar', stat: 'luck', per: 0, kind: 'add', dice: true },
+  ],
+  // SOLO TEST: mod per specie inventati (Machop senza passiva).
+  speciesExtras: [{ mon: 'machop', mods: [{ stat: 'physical', mul: 1.1 }] }],
 }

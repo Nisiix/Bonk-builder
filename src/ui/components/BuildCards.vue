@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { VITAMINS } from '../../engine/optimizer'
-import type { Build, GameData, StatKey } from '../../engine/types'
+import type { Build, GameData } from '../../engine/types'
 import type { Names } from '../names'
 import TypeChip from './TypeChip.vue'
 
@@ -15,10 +14,9 @@ const relics = computed(() => props.build.relics.map(k => {
   const r = props.data.relics.find(x => x.key === k)
   return { key: k, passive: r?.passiveName ? props.names.tr(r.passiveName) : '' }
 }))
-const vitamins = computed(() => VITAMINS
-  .map(v => ({ v, amount: props.build.vitamins[v.stat as StatKey] ?? 0 }))
-  .filter(x => x.amount > 0)
-  .map(x => ({ stat: x.v.stat, name: x.v.name, doses: Math.round(x.amount / x.v.amount) })))
+/** Vitamine con i livelli presi (nome dalla tabella del gioco). */
+const vitamins = computed(() => Object.entries(props.build.vitamins).filter(([, n]) => n > 0)
+  .map(([key, n]) => ({ key, name: props.names.vitamin(key), levels: n })))
 </script>
 
 <template>
@@ -61,8 +59,8 @@ const vitamins = computed(() => VITAMINS
     <section v-if="vitamins.length" class="build-section">
       <h3 class="build-section__title">Vitamine</h3>
       <ul class="card-grid">
-        <li v-for="v in vitamins" :key="v.stat" class="info-card">
-          <span class="info-card__name">{{ v.name }} <span class="info-card__count">×{{ v.doses }}</span></span>
+        <li v-for="v in vitamins" :key="v.key" class="info-card">
+          <span class="info-card__name">{{ v.name }} <span class="info-card__count">Nv. {{ v.levels }}</span></span>
         </li>
       </ul>
     </section>

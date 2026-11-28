@@ -9,12 +9,13 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PK_TYPES, STAT_KEYS, MOVE_CLASSES, gameDataSchema } from '../../src/engine/schema'
-import type { FusionDef, GameData, ItemDef, LabUpgrade, MapDef, Mod, Mon, MoveDef, PassiveDef, PkType, RelicDef, StatKey } from '../../src/engine/types'
+import type { BaseStats, FusionDef, GameData, ItemDef, LabUpgrade, MapDef, Mod, Mon, MoveDef, PassiveDef, PkType, RelicDef, SpeciesExtra, StatKey, VitaminDef } from '../../src/engine/types'
 import {
   isObj, isPkType, entriesOf, isMoveDef, isFusionDef, isItemDef, isRelicDef, isMon, isPassiveMap, isDict, isTypeChart,
   findBaseStats, monTypes, monKey, relicParams,
   isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
-  isRosterEntry, isSeasonConfig, isMapList, isLabList,
+  isRosterEntry, isSeasonConfig, isMapList, isLabList, isVitaminDef, isFormList, isSpeciesExtraMap, findPassiveSpeciesRules,
+  type PassiveSpeciesRule,
 } from './detectors'
 import { FnHandle, openGame, type BuiltMoves } from './serve-and-load'
 import { downloadAssets } from './download'
@@ -69,6 +70,10 @@ interface Candidates {
   /** elenco delle mappe e del Laboratorio, come nei bundle (il primo trovato) */
   maps: Obj[] | null
   lab: Obj[] | null
+  /** vitamine (la prima di ogni chiave), forme di Johto (id), mod in più per specie (id → voce) */
+  vitamins: Map<string, Obj>
+  forms: number[] | null
+  speciesExtras: Map<number, Obj> | null
 }
 
 const toObj = (x: unknown): Obj => (x instanceof Map ? Object.fromEntries(x) : (x as Obj))
@@ -95,7 +100,7 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
   const c: Candidates = {
     mons: new Map(), moves: new Map(), fusions: new Map(), items: new Map(), relics: new Map(), passives: new Map(),
     typeChart: null, dict: Object.create(null) as Record<string, string>, functions: [], roster: new Map(), maxDex: null,
-    maps: null, lab: null,
+    maps: null, lab: null, vitamins: new Map(), forms: null, speciesExtras: null,
   }
   const origin = new Map<string, string>() // "categoria:chiave" → file
   const fusionMoves = new Set<string>() // mosse con arch "fusion": devono avere una FusionDef con la stessa chiave
@@ -126,6 +131,12 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
         else if (fingerprint(c.lab) !== fingerprint((v as unknown[]).filter(isObj))) w.add(`laboratorio: un secondo elenco diverso in ${file} (tengo il primo)`)
         return false
       }
+      if (isFormList(v)) { if (!c.forms) c.forms = (v as Obj[]).map(f => f.form as number); return false }
+      if (isSpeciesExtraMap(v)) {
+        if (!c.speciesExtras) c.speciesExtras = new Map(entriesOf(v)!.map(([k, x]) => [Number(k), x as Obj]))
+        return false
+      }
+      if (isVitaminDef(v)) { const o = v as Obj; if (!c.vitamins.has(o.key as string)) c.vitamins.set(o.key as string, o); return false }
       if (isFusionDef(v)) { putFirst('fusions', (v as Obj).key as string, v as Obj); return false }
       if (isMoveDef(v)) {
         // le fusioni compaiono anche come "mosse" (arch fusion, id 50000+): restano solo come FusionDef
@@ -235,6 +246,7 @@ function normMove(raw: Obj, w: Warnings): MoveDef {
     key: m.key, name: m.name, type: m.type, ...(m.type2 ? { type2: m.type2 } : {}), cls: m.cls, arch: m.arch,
     dmg: m.dmg, cd: m.cd, count: m.count, area: m.area, speed: m.speed, dur: m.dur, pierce: m.pierce, status: m.status,
     statusChance: m.statusChance, drain: m.drain, critBonus: m.critBonus, flinch: m.flinch, power: m.power,
+    ...(num(raw.pulses) !== undefined && (raw.pulses as number) > 1 ? { pulses: raw.pulses as number } : {}),
   }
 }
 
@@ -300,10 +312,87 @@ function normPassive(key: string, raw: Obj, w: Warnings, abilities?: Map<string,
   // un terzo delle passive di buildplan-* non ha il nome: il gioco lo prende da abilities.json
   const name = str(raw.name ?? abilities?.get(key)?.name, '')
   if (!name) w.add('passive: nome mancante (né nel bundle né in abilities.json), uso la chiave')
-  return {
+  const out: PassiveDef = {
     key, name: name || key, desc: str(raw.desc, ''), mods: normMods(raw.mods, `passive/${key}`, w),
     hasTick: raw.tick !== undefined && raw.tick !== null && raw.tick !== false,
   }
+  if (isObj(raw.typeBoost)) {
+    const tb: Partial<Record<PkType, number>> = {}
+    for (const [t, v] of Object.entries(raw.typeBoost)) if (isPkType(t) && num(v) !== undefined) tb[t] = v as number
+    if (Object.keys(tb).length) out.typeBoost = tb
+  }
+  if (num(raw.dmgTaken) !== undefined) out.dmgTaken = raw.dmgTaken as number
+  // Ogni altro campo (funzioni del gioco come afterHit/onDodge, soglie come lowHp) è un effetto condizionale.
+  if (Object.keys(raw).some(k => !PASSIVE_PLAIN_FIELDS.has(k))) out.conditional = true
+  return out
+}
+
+/** Campi di una passiva che il motore valuta (o che sono solo testo). */
+const PASSIVE_PLAIN_FIELDS = new Set(['name', 'desc', 'mods', 'tick', 'typeBoost', 'dmgTaken'])
+
+/** Vitamine del gioco, nell'ordine dei bundle; quelle con statistica sconosciuta si scartano con avviso. */
+function normVitamins(raw: Map<string, Obj>, w: Warnings): VitaminDef[] {
+  if (!raw.size) { w.add('vitamine non trovate nei bundle: niente vitamine nelle build'); return [] }
+  const out: VitaminDef[] = []
+  for (const [key, v] of raw) {
+    if (!isStatKey(v.stat)) { w.add(`vitamine/${key}: statistica sconosciuta "${String(v.stat)}" scartata`); continue }
+    const d: VitaminDef = { key, name: str(v.name, key), desc: str(v.desc, ''), stat: v.stat, per: v.per as number, kind: v.kind as VitaminDef['kind'] }
+    if (Array.isArray(v.extra)) {
+      const extra = v.extra.filter(isObj).filter(e => isStatKey(e.stat) && num(e.mul) !== undefined).map(e => ({ stat: e.stat as StatKey, mul: e.mul as number }))
+      if (extra.length !== v.extra.length) w.add(`vitamine/${key}: extra non riconosciuti scartati`)
+      if (extra.length) d.extra = extra
+    }
+    if (v.dice === true) d.dice = true
+    out.push(d)
+  }
+  return out
+}
+
+/**
+ * Statistiche della linea evolutiva come `lineStats` del gioco: forme finali seguendo le evoluzioni
+ * (solo specie con id ≤ maxDex; le forme di Johto non sono evoluzioni), media se più di una.
+ */
+function lineBases(species: Obj[], maxDex: number | null, johto: Set<number>): Map<number, BaseStats> {
+  const inDex = (id: unknown) => typeof id === 'number' && id > 0 && (maxDex === null || id <= maxDex)
+  const byId = new Map(species.filter(s => isObj(s) && inDex(s.id)).map(s => [s.id as number, s]))
+  const evos = new Map<number, number[]>()
+  for (const s of byId.values()) {
+    const from = s.evoFrom
+    if (from == null || !inDex(from) || johto.has(s.id as number)) continue
+    evos.set(from as number, [...(evos.get(from as number) ?? []), s.id as number])
+  }
+  const finals = (id: number, seen: Set<number>): number[] => {
+    const next = (evos.get(id) ?? []).filter(n => !seen.has(n))
+    return next.length ? next.flatMap(n => finals(n, new Set([...seen, n]))) : [id]
+  }
+  const out = new Map<number, BaseStats>()
+  for (const id of byId.keys()) {
+    const stats = finals(id, new Set([id])).map(f => findBaseStats(byId.get(f)!)).filter((b): b is BaseStats => !!b)
+    if (!stats.length) continue
+    const avg = (k: keyof BaseStats) => stats.reduce((a, b) => a + b[k], 0) / stats.length
+    out.set(id, stats.length === 1 ? { ...stats[0]! } : { hp: avg('hp'), atk: avg('atk'), def: avg('def'), spa: avg('spa'), spd: avg('spd'), spe: avg('spe') })
+  }
+  return out
+}
+
+/** Mod per specie: tabella esportata (id → mods, forse `rain`) e regole "passiva + specie" lette come testo. */
+function normSpeciesExtras(raw: Map<number, Obj> | null, rules: PassiveSpeciesRule[], keyById: Map<number, string>, w: Warnings): SpeciesExtra[] {
+  const out: SpeciesExtra[] = []
+  if (!raw) w.add('mod in più per specie (forme di Johto) non trovati nei bundle')
+  for (const [id, v] of raw ?? []) {
+    const mon = keyById.get(id)
+    if (!mon) continue
+    const e: SpeciesExtra = { mon, mods: normMods(v.mods, `extra/${id}`, w) }
+    const rain = normMods(v.rain, `extra/${id}`, w)
+    if (rain.length) e.rain = rain
+    out.push(e)
+  }
+  if (!rules.length) w.add('regole "passiva + specie" non riconosciute nel testo dei bundle')
+  for (const r of rules) {
+    const mods = normMods(r.mods, `extra/${r.passive}`, w)
+    for (const id of r.species) { const mon = keyById.get(id); if (mon && mods.length) out.push({ mon, passive: r.passive, mods }) }
+  }
+  return out
 }
 
 function normTypeChart(raw: Obj | null): GameData['typeChart'] {
@@ -483,6 +572,8 @@ export function extractGameData(
   meta: { version: string; extractedAt: string },
   /** JSON di /data/ (percorso → contenuto) */
   files: Record<string, unknown> = {},
+  /** Dati letti come testo dai bundle (vedi findPassiveSpeciesRules). */
+  text: { passiveSpeciesRules?: PassiveSpeciesRule[] } = {},
 ): Extraction {
   const w = new Warnings()
   const c = collect(modules, w)
@@ -505,10 +596,25 @@ export function extractGameData(
     typeChart: normTypeChart(typeChart),
   }
   const allMons = [...bundleMons, ...fromData.mons]
+  // Statistiche della linea (lineStats del gioco) e indice id di specie → chiave dei Pokémon estratti.
+  const keyById = new Map<number, string>()
+  for (const m of allMons) { const id = c.mons.get(m.key)?.id; if (typeof id === 'number') keyById.set(id, m.key) }
+  if (!c.forms) w.add('forme di Johto non trovate nei bundle: le statistiche della linea le contano come evoluzioni')
+  const lines = lineBases((d.species ?? []).filter(isObj), c.maxDex, new Set(c.forms ?? []))
+  for (const m of allMons) {
+    const id = c.mons.get(m.key)?.id
+    const lb = typeof id === 'number' ? lines.get(id) : undefined
+    if (lb) m.lineBase = lb
+  }
+  if (allMons.length && !allMons.some(m => m.lineBase)) w.add('statistiche della linea evolutiva non calcolabili (pokemon.json mancante?): uso le statistiche della specie')
   const maps = normMaps(c.maps, d.species, allMons, w)
   if (maps.length) data.maps = maps
   const lab = normLab(c.lab, w)
   if (lab.length) data.lab = lab
+  const vitamins = normVitamins(c.vitamins, w)
+  if (vitamins.length) data.vitamins = vitamins
+  const extras = normSpeciesExtras(c.speciesExtras, text.passiveSpeciesRules ?? [], keyById, w)
+  if (extras.length) data.speciesExtras = extras
   if (Object.keys(c.dict).length) data.dict = c.dict
   else w.add('dizionario ES→IT non trovato nel bundle it-*')
   const extra = localeDict(d, fromData.mons, c.mons, gameMoves)
@@ -632,7 +738,7 @@ export function planArmorOutput(dir: string, version: string): { doc: string | n
 export function formatSummary(data: GameData, warnings: string[]): string {
   const lines = [
     `Versione ${data.version} (${data.extractedAt})`,
-    `  mons ${data.mons.length}, moves ${data.moves.length}, fusions ${data.fusions.length}, items ${data.items.length}, relics ${data.relics.length}, passives ${data.passives.length}, typeChart ${Object.keys(data.typeChart).length} tipi, dict ${Object.keys(data.dict ?? {}).length} voci, maps ${data.maps?.length ?? 0}, lab ${data.lab?.length ?? 0}`,
+    `  mons ${data.mons.length}, moves ${data.moves.length}, fusions ${data.fusions.length}, items ${data.items.length}, relics ${data.relics.length}, passives ${data.passives.length}, typeChart ${Object.keys(data.typeChart).length} tipi, dict ${Object.keys(data.dict ?? {}).length} voci, maps ${data.maps?.length ?? 0}, lab ${data.lab?.length ?? 0}, vitamins ${data.vitamins?.length ?? 0}, speciesExtras ${data.speciesExtras?.length ?? 0}, lineBase ${data.mons.filter(m => m.lineBase).length}`,
   ]
   if (warnings.length) lines.push(`Avvisi (${warnings.length}):`, ...warnings.map(w => `  - ${w}`))
   return lines.join('\n')
@@ -655,6 +761,45 @@ export function readDataFiles(dir: string): Record<string, unknown> {
   }
   go('')
   return out
+}
+
+/** Passiva del gioco nota per avere effetti a runtime (Robo, `extraMods`): serve a riconoscere la funzione di ricerca. */
+export const HOOK_PROBE_PASSIVE = 'pickpocket'
+
+/**
+ * Gli effetti a runtime delle passive (afterHit, onDodge, extraMods, …) stanno in tabelle non esportate,
+ * raggiungibili solo con la funzione del gioco `passiva → effetti`: la si cerca tra le funzioni di moves-*
+ * (risultato = oggetto con funzioni, tra cui `extraMods`, per HOOK_PROBE_PASSIVE) e la si chiama per ogni
+ * passiva; quelle con effetti diventano `conditional`. Se non si trova, si avvisa e non si cambia nulla.
+ */
+async function markConditionalPassives(session: Pick<Awaited<ReturnType<typeof openGame>>, 'call'>, ex: Extraction, warn: (m: string) => void = m => console.warn(`Attenzione: ${m}`)): Promise<void> {
+  const hasFns = (v: unknown) => isObj(v) && Object.values(v).some(x => x instanceof FnHandle)
+  let finder: FnRef | null = null
+  for (const ref of ex.functions.filter(r => r.file.startsWith('moves-'))) {
+    try {
+      const v = await session.call(ref.fn, [HOOK_PROBE_PASSIVE], { timeoutMs: 500 })
+      if (hasFns(v) && isObj(v) && v.extraMods instanceof FnHandle) { finder = ref; break }
+    } catch { /* probe fallita: si prova la successiva */ }
+  }
+  if (!finder) { warn('funzione degli effetti a runtime delle passive non trovata: le passive con soli effetti a runtime non sono segnalate'); return }
+  let n = 0
+  for (const p of ex.data.passives) {
+    try {
+      if (hasFns(await session.call(finder.fn, [p.key], { timeoutMs: 500 }))) { if (!p.conditional) n++; p.conditional = true }
+    } catch { warn(`passive/${p.key}: effetti a runtime non verificabili`) }
+  }
+  console.log(`Passive con effetti a runtime: ${n} in più (funzione ${finder.path} di ${finder.file})`)
+}
+
+/** Regole "passiva + specie" dal testo dei bundle (mai eseguito): la prima cartella di asset che ne contiene. */
+export function readPassiveSpeciesRules(dir: string): PassiveSpeciesRule[] {
+  let files: string[]
+  try { files = readdirSync(join(dir, 'assets')).filter(f => f.endsWith('.js')).sort() } catch { return [] }
+  for (const f of files) {
+    const rules = findPassiveSpeciesRules(readFileSync(join(dir, 'assets', f), 'utf8'))
+    if (rules.length) return rules
+  }
+  return []
 }
 
 const writeJson = (p: string, v: unknown) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, JSON.stringify(v, null, 2) + '\n') }
@@ -697,7 +842,7 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
     if (session.stubbed?.length) console.log(`  file di /data/ non scaricati e serviti vuoti al registro: ${session.stubbed.join(', ')}`)
     for (const w of runWarnings) console.warn(`Attenzione: ${w}`)
     const modules = built ? { ...session.modules, [`${built.file}#mosse-costruite`]: { moves: built.moves } } : session.modules
-    const ex = extractGameData(modules, { version, extractedAt: new Date().toISOString() }, readDataFiles(dir))
+    const ex = extractGameData(modules, { version, extractedAt: new Date().toISOString() }, readDataFiles(dir), { passiveSpeciesRules: readPassiveSpeciesRules(dir) })
     console.log(formatSummary(ex.data, [...runWarnings, ...ex.warnings]))
     if (ex.notes?.maxDex) console.log(`  specie fino alla n. ${ex.notes.maxDex} (maxDex della stagione); ${ex.notes.speciesOutsideDex} specie di pokemon.json oltre il limite non incluse`)
     try {
@@ -708,6 +853,7 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
       throw new Error(`${(e as Error).message}. Attenzione: ${failed.length} bundle non importati (${failed.join(', ')}), `
         + 'i conteggi bassi possono dipendere da questo e non dai detector (vedi gli avvisi sopra).')
     }
+    await markConditionalPassives(session, ex)
     // Si valida con lo schema ma si scrive l'oggetto originale: l'output di zod scarta le chiavi "__proto__" del dizionario.
     gameDataSchema.parse(ex.data)
     const golden = await generateGolden((fn, args) => session.call(fn, args), ex)

@@ -79,12 +79,13 @@ describe('ScoreBars', () => {
   })
   const axes = { dps: 120, ehp: 900, clear: 3 }
   const cases: ['survival' | 'speed' | 'damage', string][] = [
-    ['survival', 'Resistenza'], ['speed', 'Pulizia'], ['damage', 'DPS'],
+    // Speedrun: DPS sui boss; Danno massimo: danno alle ondate (Pulizia); Sopravvivenza: PS effettivi.
+    ['survival', 'Resistenza'], ['speed', 'DPS sui boss'], ['damage', 'Pulizia'],
   ]
   it.each(cases)('obiettivo %s evidenzia %s', (objective, label) => {
     const w = mount(ScoreBars, { props: { axes, objective } })
     const bars = w.findAll('.score-bar')
-    expect(bars.map(b => b.find('.score-bar__name').text())).toEqual(['DPS', 'Resistenza', 'Pulizia'])
+    expect(bars.map(b => b.find('.score-bar__name').text())).toEqual(['DPS sui boss', 'Resistenza', 'Pulizia'])
     const main = w.findAll('.score-bar--main')
     expect(main).toHaveLength(1)
     expect(main[0].text()).toContain(label)

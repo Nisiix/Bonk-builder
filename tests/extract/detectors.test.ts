@@ -4,7 +4,7 @@ import {
   isMoveDef, isFusionDef, isItemDef, isRelicDef, isMon, isPassiveMap, isDict, isTypeChart,
   isStatsFn, isClassFn, isFusionResolver, findBaseStats, withBase, monTypes,
   isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
-  isRosterEntry, isSeasonConfig, statsCallArgs,
+  isRosterEntry, isSeasonConfig, statsCallArgs, isVitaminDef, isFormList, isSpeciesExtraMap, findPassiveSpeciesRules,
 } from '../../scripts/extract/detectors'
 
 // Casi del brief (verbatim)
@@ -225,5 +225,40 @@ describe('mappe e Laboratorio', () => {
     expect(isLabList(list.slice(0, 7))).toBe(false)
     expect(isLabList(list.map(u => ({ ...u, stat: undefined, per: undefined })))).toBe(false)
     expect(isLabUpgrade({ ...up('x'), rarity: 1 })).toBe(false)
+  })
+})
+
+// Forme INVENTATE con la stessa struttura dei dati del gioco (nessun codice del gioco).
+describe('vitamine, forme e mod per specie', () => {
+  const vit = { key: 'protein', name: 'Proteína', icon: 'p', stat: 'physical', per: 0.1, kind: 'mul', desc: 'x' }
+  test('isVitaminDef', () => {
+    expect(isVitaminDef(vit)).toBe(true)
+    expect(isVitaminDef({ ...vit, kind: 'pow' })).toBe(false)
+    expect(isVitaminDef({ ...vit, rarity: 1 })).toBe(false) // è uno strumento
+    const { icon: _i, ...noIcon } = vit
+    expect(isVitaminDef(noIcon)).toBe(false)
+  })
+  test('isFormList', () => {
+    const f = (form: number) => ({ form, member: 1, from: 2, at: 'evo' })
+    expect(isFormList([f(1), f(2), f(3)])).toBe(true)
+    expect(isFormList([f(1), f(2)])).toBe(false)
+    expect(isFormList([f(1), f(2), { form: 3 }])).toBe(false)
+  })
+  test('isSpeciesExtraMap', () => {
+    const e = { desc: 'x', mods: [{ stat: 'special', mul: 1.1 }] }
+    expect(isSpeciesExtraMap({ 1: e, 2: e, 3: { ...e, rain: [{ stat: 'damage', mul: 1.2 }] } })).toBe(true)
+    expect(isSpeciesExtraMap({ a: e, 2: e, 3: e })).toBe(false)
+    expect(isSpeciesExtraMap({ 1: e, 2: e })).toBe(false)
+  })
+  test('findPassiveSpeciesRules: tabella {passiva: {forms, mods}} e {passiva: id} usata con speciesId', () => {
+    const code = 'var Q={"aa-b":{forms:[7,8],mods:[{stat:`armor`,add:2}]},cc:{forms:[9],mods:[{stat:`damage`,mul:1.1}]}},' +
+      'Z$={dd:12,ee:13};function f(p,o,n){p.player?.speciesId===Z$[o]&&n.push({stat:`regen`,add:0.5})}'
+    expect(findPassiveSpeciesRules(code)).toEqual([
+      { passive: 'aa-b', species: [7, 8], mods: [{ stat: 'armor', add: 2 }] },
+      { passive: 'cc', species: [9], mods: [{ stat: 'damage', mul: 1.1 }] },
+      { passive: 'dd', species: [12], mods: [{ stat: 'regen', add: 0.5 }] },
+      { passive: 'ee', species: [13], mods: [{ stat: 'regen', add: 0.5 }] },
+    ])
+    expect(findPassiveSpeciesRules('var A={x:1,y:2};')).toEqual([])
   })
 })

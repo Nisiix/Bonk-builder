@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest'
 import { adviseOffer } from '../../src/engine/advisor'
 import type { Offer } from '../../src/engine/advisor'
-import { VITAMINS, VITAMIN_BUDGET } from '../../src/engine/optimizer'
+import { VITAMIN_MAX_LEVEL, vitaminLevelBudget } from '../../src/engine/optimizer'
 import { evaluate, scoreTotal } from '../../src/engine/objectives'
 import type { Build } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
@@ -50,14 +50,24 @@ describe('consigliere', () => {
     expect(r.gain).toBeCloseTo(scoreTotal(after, data, 'damage') - scoreTotal(b, data, 'damage'), 12)
     expect(r.why).toContain('punteggio Danno massimo')
   })
-  test('vitamine: sconosciuta, budget esaurito, disponibile', () => {
-    expect(one(b, { kind: 'vitamin', key: 'zzz' }).available).toBe(false)
-    const v = VITAMINS[0]
-    const spent = { ...b, vitamins: { [v.stat]: v.amount * VITAMIN_BUDGET } }
-    expect(one(spent, { kind: 'vitamin', key: v.key }).available).toBe(false)
+  test('vitamine (tabella del gioco): sconosciuta, slot pieni, livello massimo, livelli esauriti, disponibile', () => {
+    expect(one(b, { kind: 'vitamin', key: 'zzz' })).toMatchObject({ available: false, reason: expect.stringContaining('sconosciuta') })
+    // 3 slot senza Laboratorio
+    const three = { ...b, vitamins: { protein: 1, iron: 1, 'hp-up': 1 } }
+    expect(one(three, { kind: 'vitamin', key: 'calcium' })).toMatchObject({ available: false, reason: 'slot vitamine pieni (3)' })
+    expect(one(three, { kind: 'vitamin', key: 'protein' }).available).toBe(true)
+    // con il Laboratorio al massimo (slot-vit 2) → 5 slot
+    expect(one({ ...three, labMax: true }, { kind: 'vitamin', key: 'calcium' }).available).toBe(true)
+    expect(one({ ...b, vitamins: { protein: VITAMIN_MAX_LEVEL } }, { kind: 'vitamin', key: 'protein' }))
+      .toMatchObject({ available: false, reason: expect.stringContaining('livello massimo') })
+    // livello 40 con 2 mosse al massimo: 39 scelte − (1 + 2 × 7) = 24 livelli di vitamina
+    expect(vitaminLevelBudget(40, 2, 3)).toBe(24)
+    const spent = { ...b, vitamins: { protein: 10, iron: 10, 'hp-up': 4 } }
+    expect(one(spent, { kind: 'vitamin', key: 'hp-up' })).toMatchObject({ available: false, reason: expect.stringContaining('livelli esauriti') })
     const ok = one(b, { kind: 'vitamin', key: 'protein' })
     expect(ok.available).toBe(true)
-    expect(one(b, { kind: 'vitamin', key: 'physical' }).gain).toBe(ok.gain)
+    expect(ok.gain).toBeGreaterThan(0)
+    expect(ok.why).toMatch(/\(rarità comune\)$/)
   })
   test('ordinamento per guadagno, non disponibili in fondo', () => {
     const offers: Offer[] = [
@@ -89,8 +99,19 @@ describe('consigliere', () => {
     expect(r.why).toMatch(/^[+−]\d/)
     expect(r.why).toContain('parte non valutata')
   })
-test('Unione: parte non valutata accodata', () => {
-    expect(one(b, { kind: 'union', key: 'tackle+razor-leaf' }).why).toContain('parte non valutata')
+  test('Unione: fusione valutata con la formula del gioco (niente stima, niente parte non valutata)', () => {
+    const r = one(b, { kind: 'union', key: 'tackle+razor-leaf' })
+    expect(r.why).not.toContain('parte non valutata')
+    expect(r.why).not.toContain('stima')
+  })
+  test('Unione che ripeterebbe una fusione già creata: motivo del gioco (la glitch invece si ripete)', () => {
+    // vine-2: copia di Látigo Cepa fuori dalla firma → Planta + Planta = fusione di tipo, come razor-leaf + vine-whip
+    const d = { ...data, moves: [...data.moves, { ...data.moves.find(m => m.key === 'vine-whip')!, key: 'vine-2' }] }
+    const cur: Build = { ...b, moves: ['razor-leaf', 'vine-whip', 'vine-2', 'solar-beam'], unions: [['razor-leaf', 'vine-whip']] }
+    const r = adviseOffer(d, cur, [{ kind: 'union', key: 'vine-2+solar-beam' }], 'damage', true)[0]
+    expect(r.why).toBe('non valutato: fusione già creata: il gioco non la ripete')
+    const gl: Build = { ...b, moves: ['tackle', 'razor-leaf', 'quick-attack', 'bite'], unions: [['tackle', 'razor-leaf']] }
+    expect(adviseOffer(data, gl, [{ kind: 'union', key: 'quick-attack+bite' }], 'damage', true)[0].why).not.toContain('già creata')
   })
   test('effetto speciale con costante provvisoria: "(stima)"', () => {
     const r = one(b, { kind: 'item', key: 'rage-candy-bar' })
@@ -99,11 +120,11 @@ test('Unione: parte non valutata accodata', () => {
   })
   test('Reliquia con sola passiva non modellata: "non valutato", guadagno nullo', () => {
     const r = one(b, { kind: 'relic', key: 'lucky-coin' })
-    expect(r.why).toBe('non valutato: passiva della reliquia non modellata')
+    expect(r.why).toBe('non valutato: statistica non valutata: gold; passiva della reliquia non modellata')
     expect(Math.abs(r.gain)).toBeLessThan(1e-9)
   })
   test('non modifica current', () => {
-    const cur: Build = JSON.parse(JSON.stringify({ ...b, unions: [], vitamins: { physical: 0.05 } }))
+    const cur: Build = JSON.parse(JSON.stringify({ ...b, unions: [], vitamins: { protein: 1 } }))
     const snap = JSON.stringify(cur)
     adviseOffer(data, cur, [{ kind: 'move', key: 'vine-whip' }, { kind: 'item', key: 'muscle-band' }, { kind: 'union', key: 'tackle+razor-leaf' }, { kind: 'vitamin', key: 'iron' }, { kind: 'relic', key: 'moon-shard' }], 'damage', false)
     expect(JSON.stringify(cur)).toBe(snap)

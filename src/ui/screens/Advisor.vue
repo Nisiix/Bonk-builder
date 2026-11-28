@@ -3,8 +3,7 @@ import { computed, ref } from 'vue'
 import { adviseOffer } from '../../engine/advisor'
 import type { Offer } from '../../engine/advisor'
 import { normalize, searchIndex } from '../../engine/i18n'
-import { OBJECTIVE_LABEL, VITAMINS } from '../../engine/optimizer'
-import type { StatKey } from '../../engine/types'
+import { OBJECTIVE_LABEL, vitaminChoices } from '../../engine/optimizer'
 import type { Store } from '../../store'
 import type { Names } from '../names'
 import Panel from '../components/Panel.vue'
@@ -64,7 +63,7 @@ const pickerResults = computed<{ key: string; label: string }[]>(() => {
     const list = kind === 'item' ? data.items : data.relics
     return list.slice(0, LIST_LIMIT).map(x => ({ key: x.key, label: offerName({ kind, key: x.key }) }))
   }
-  if (kind === 'vitamin') return VITAMINS.filter(v => matches(v.name, q)).map(v => ({ key: v.key, label: v.name }))
+  if (kind === 'vitamin') return vitaminChoices(data).map(v => ({ key: v.key, label: props.names.vitamin(v.key) })).filter(v => matches(v.label, q))
   const moves = build.value?.moves ?? []
   const pairs: { key: string; label: string }[] = []
   for (let i = 0; i < moves.length; i++) for (let j = i + 1; j < moves.length; j++) {
@@ -112,10 +111,8 @@ const take = (o: Offer) => {
 }
 
 const items = computed(() => Object.entries(build.value?.items ?? {}).filter(([, n]) => n > 0))
-const vitamins = computed(() => VITAMINS
-  .map(v => ({ v, amount: build.value?.vitamins[v.stat as StatKey] ?? 0 }))
-  .filter(x => x.amount > 0)
-  .map(x => ({ stat: x.v.stat as StatKey, name: x.v.name, doses: Math.round(x.amount / x.v.amount) })))
+const vitamins = computed(() => Object.entries(build.value?.vitamins ?? {}).filter(([, n]) => n > 0)
+  .map(([key, n]) => ({ key, name: props.names.vitamin(key), levels: n })))
 </script>
 
 <template>
@@ -168,9 +165,9 @@ const vitamins = computed(() => VITAMINS
         <div v-if="vitamins.length" class="build-group">
           <h3>Vitamine</h3>
           <button
-            v-for="v in vitamins" :key="v.stat" type="button" class="build-chip"
-            :aria-label="`Rimuovi ${v.name}`" @click="store.removeVitamin(v.stat)"
-          >{{ v.name }} ×{{ v.doses }} <span aria-hidden="true">✕</span></button>
+            v-for="v in vitamins" :key="v.key" type="button" class="build-chip"
+            :aria-label="`Rimuovi ${v.name}`" @click="store.removeVitamin(v.key)"
+          >{{ v.name }} Nv. {{ v.levels }} <span aria-hidden="true">✕</span></button>
         </div>
       </Panel>
 

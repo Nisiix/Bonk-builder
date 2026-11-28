@@ -16,9 +16,9 @@ const rows = computed(() => {
   const s = buildStats(props.build, props.data, props.objective)
   const out: { group: string; items: { label: string; value: string }[] }[] = [
     { group: 'Stime del motore', items: [
-      { label: 'Danni al secondo', value: n0(props.axes.dps) },
+      { label: 'Danni al secondo sui boss', value: n0(props.axes.dps) },
       { label: 'Resistenza (PS effettivi)', value: n0(props.axes.ehp) },
-      { label: 'Pulizia delle ondate', value: n0(props.axes.clear) },
+      { label: 'Danno alle ondate (DPS × area)', value: n0(props.axes.clear) },
     ] },
   ]
   if (s) {

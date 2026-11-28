@@ -1,11 +1,13 @@
 import { describe, test, expect } from 'vitest'
 import {
   ARMOR_IS_ESTIMATED, ARMOR_MAX_REDUCTION, ARMOR_MIN_REDUCTION, FUSION_IS_ESTIMATED,
-  TYPE_CHART_CONVERSION, TYPE_CHART_MAX, TYPE_CHART_MIN, UNION_BONUS_UNMODELED, UNION_DAMAGE_MULT,
-  ARCH_USES_PROJECTILES, INCOMING_TYPE_IS_ESTIMATED, MIN_COOLDOWN, STAB_ADAPTABILITY_MULT, STAB_MULT,
-  armorReduction, effectiveHp, fusionDps, incomingTypeFactor, moveDps, resolveFusion, typeEffectiveness, unionMoveDps,
+  TYPE_CHART_CONVERSION, TYPE_CHART_MAX, TYPE_CHART_MIN, FUSION_BASE_DMG, FUSION_MIN_COOLDOWN, MEGA_CRIT_K,
+  ARCH_USES_PROJECTILES, ARCH_DPS_ESTIMATED, ARCH_UNMODELED, INCOMING_MAX, INCOMING_MIN, INCOMING_TYPE_IS_ESTIMATED,
+  MIN_COOLDOWN, STAB_ADAPTABILITY_MULT, STAB_MULT,
+  armorReduction, critFactor, effectiveHp, fusionAreaCdFactor, fusionDps, fusionTypeCls, hitsPerUse, incomingTypeFactor,
+  levelFactor, moveDps, moveLevelDmg, resolveFusion, typeEffectiveness,
 } from '../../src/engine/combat'
-import { computeBaseStats } from '../../src/engine/stats'
+import { FUSION_LEVEL, MOVE_LEVEL, computeBaseStats } from '../../src/engine/stats'
 import type { GameData, Mon, MoveDef, StatBlock } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
 import { loadGolden } from '../golden/load'
@@ -37,6 +39,13 @@ describe('resolveFusion', () => {
     // rain-dance (water/electric) + water-gun condividono water, ma water+water non ha fusione di tipo → glitch
     expect(resolveFusion(mv('rain-dance'), mv('water-gun'), data.fusions).key).toBe('glitch')
   })
+  test('come il gioco: contano solo i tipi primari (type2 non attiva reazioni né fusioni di tipo)', () => {
+    // il secondo tipo Fuoco non basta per la reazione Acqua + Fuoco, né il secondo tipo Planta per la fusione di tipo
+    const wf: MoveDef = { ...mv('tackle'), key: 'x-wf', type: 'normal', type2: 'fire' }
+    expect(resolveFusion(mv('bubble'), wf, data.fusions).key).toBe('glitch')
+    const ng: MoveDef = { ...mv('tackle'), key: 'x-ng', type: 'normal', type2: 'grass' }
+    expect(resolveFusion(mv('razor-leaf'), ng, data.fusions).key).toBe('glitch')
+  })
   test('glitch', () => expect(resolveFusion(mv('tackle'), mv('bite'), data.fusions).key).toBe('glitch'))
   test('deterministico: prima in ordine dati', () => {
     const f = [...data.fusions]
@@ -62,11 +71,48 @@ describe('golden fusioni', () => {
 })
 
 describe('moveDps', () => {
-  test('formula di base (anteprima del gioco): dmg × 1,3 × danno × classe × colpi / ricarica, più il critico atteso', () => {
+  test('formula di base (anteprima del gioco): dmg × 1,3 × livello × danno × classe × colpi / ricarica, più il critico atteso', () => {
     const m: MoveDef = { ...mv('razor-leaf'), arch: 'bolt', critBonus: 0 }
-    const expected = m.dmg * 1.3 * stats.damage * (m.cls === 'physical' ? stats.physical : stats.special)
+    const expected = m.dmg * 1.3 * moveLevelDmg(MOVE_LEVEL) * levelFactor(MOVE_LEVEL) * stats.damage * (m.cls === 'physical' ? stats.physical : stats.special)
       * (1 + stats.critChance * (stats.critDamage - 1)) * Math.max(1, Math.floor(m.count + stats.projectiles)) / (m.cd / stats.attackSpeed)
     expect(moveDps(m, stats, ctx)).toBeCloseTo(expected)
+  })
+  test('livello della mossa (gioco): mods.dmg = 1 + 0,08 × (L − 1), fattore 1 + 0,04 × (L − 1); fusioni +7 livelli', () => {
+    expect(MOVE_LEVEL).toBe(8)
+    expect(FUSION_LEVEL).toBe(1)
+    expect(moveLevelDmg(1)).toBe(1)
+    expect(moveLevelDmg(8)).toBeCloseTo(1.56)
+    expect(levelFactor(8)).toBeCloseTo(1.28)
+    expect(levelFactor(1, true)).toBeCloseTo(1.28)
+    const m: MoveDef = { ...mv('tackle'), arch: 'bolt' }
+    expect(moveDps(m, stats, { ...ctx, moveLevel: 8 }) / moveDps(m, stats, { ...ctx, moveLevel: 1 })).toBeCloseTo(1.56 * 1.28)
+  })
+  test('nova e trottola con impulsi: danno × 0,4 × impulsi; colpi per uso = impulsi', () => {
+    const m: MoveDef = { ...mv('tackle'), arch: 'nova', critBonus: 0 }
+    expect(moveDps({ ...m, pulses: 3 }, stats, ctx) / moveDps(m, stats, ctx)).toBeCloseTo(1.2)
+    expect(moveDps({ ...m, arch: 'spin', pulses: 2 }, stats, ctx) / moveDps({ ...m, arch: 'spin' }, stats, ctx)).toBeCloseTo(0.8)
+    expect(hitsPerUse({ ...m, pulses: 3 }, stats)).toBe(3)
+    expect(hitsPerUse(m, stats)).toBe(1)
+  })
+  test('archetipi senza anteprima del gioco: clima/potenziamento/casuale non valutati (0), gli altri stimati', () => {
+    expect([...ARCH_UNMODELED].sort()).toEqual(['buff', 'random', 'weather'])
+    expect([...ARCH_DPS_ESTIMATED].sort()).toEqual(['orbit', 'trail', 'trap', 'vortex'])
+    expect(moveDps(mv('rain-dance'), stats, ctx)).toBe(0)
+    expect(hitsPerUse(mv('growth'), stats)).toBe(0)
+    expect(moveDps({ ...mv('tackle'), arch: 'trap' }, stats, ctx)).toBeGreaterThan(0)
+  })
+  test('critico e megacritico attesi (gioco): oltre il 100% la parte in più megacritica', () => {
+    const s = { ...stats, critChance: 0.5, megaCrit: 0, critDamage: 2 }
+    expect(critFactor(s)).toBeCloseTo(1.5)
+    expect(critFactor(s, 0.2)).toBeCloseTo(1.7)
+    const mega = 2 * (1 + MEGA_CRIT_K * (2 - 1)) // 3
+    // e = 1,3: 70% critico normale, 30% megacritico
+    expect(critFactor({ ...s, megaCrit: 0.8 })).toBeCloseTo(1 + 0.7 * 1 + 0.3 * (mega - 1))
+    expect(critFactor({ ...s, critChance: 3 })).toBeCloseTo(mega)
+  })
+  test('eliteDamage nel contesto dei boss: moltiplica il DPS (dmgMul)', () => {
+    const m = mv('tackle')
+    expect(moveDps(m, stats, { ...ctx, dmgMul: 1.3 }) / moveDps(m, stats, ctx)).toBeCloseTo(1.3)
   })
   test('power non scala più il danno (è già nel dmg delle mosse costruite dal gioco)', () => {
     const m: MoveDef = { ...mv('razor-leaf'), arch: 'bolt' }
@@ -107,13 +153,20 @@ describe('moveDps', () => {
     const mix = [{ types: ['grass' as const], w: 0.5 }, { types: ['water' as const], w: 0.5 }]
     expect(moveDps(m, s, { ...ctx, enemyMix: mix }) / moveDps(m, s, ctx)).toBeCloseTo(0.5 * 1.35 * 1.2 + 0.5 * 0.8)
   })
-  test('danno subito dai nemici di una mappa (stima): media sui tipi del nemico', () => {
-    expect(INCOMING_TYPE_IS_ESTIMATED).toBe(true)
-    // fire contro grass = 2 → 1,35; grass contro grass = 0.5 nel fixture? si usa la tabella
+  test('danno subito dai nemici di una mappa (gioco): solo il primo tipo del nemico, limitato a [0,5; 1,6]', () => {
+    expect(INCOMING_TYPE_IS_ESTIMATED).toBe(false)
+    expect([INCOMING_MIN, INCOMING_MAX]).toEqual([0.5, 1.6])
     const f = incomingTypeFactor(['grass'], [{ types: ['fire'], w: 1 }], data.typeChart)
     expect(f).toBeCloseTo(typeEffectiveness('fire', ['grass'], data.typeChart))
-    const two = incomingTypeFactor(['grass'], [{ types: ['fire', 'water'], w: 1 }], data.typeChart)
-    expect(two).toBeCloseTo((typeEffectiveness('fire', ['grass'], data.typeChart) + typeEffectiveness('water', ['grass'], data.typeChart)) / 2)
+    // il secondo tipo del nemico non conta
+    expect(incomingTypeFactor(['grass'], [{ types: ['fire', 'water'], w: 1 }], data.typeChart)).toBeCloseTo(f)
+    // pesi: media pesata
+    const mix = incomingTypeFactor(['grass'], [{ types: ['fire'], w: 0.5 }, { types: ['normal'], w: 0.5 }], data.typeChart)
+    expect(mix).toBeCloseTo(0.5 * f + 0.5)
+    // limiti
+    const chart = { ...data.typeChart, fire: { grass: 2, bug: 2 }, normal: { ghost: 0 } }
+    expect(incomingTypeFactor(['grass', 'bug'], [{ types: ['fire'], w: 1 }], chart)).toBeCloseTo(1.6) // 1,8225
+    expect(incomingTypeFactor(['ghost'], [{ types: ['normal'], w: 1 }], chart)).toBeCloseTo(0.5)
   })
   test('classe: usa il moltiplicatore della classe della mossa, non il bias del mon', () => {
     const s = { ...stats, physical: 1.3, special: 0.9 }
@@ -225,18 +278,50 @@ describe('armorReduction / effectiveHp', () => {
   })
 })
 
-describe('fusioni e unioni', () => {
-  test('fusionDps = 2 × (dps a + dps b) × power', () => {
+describe('fusioni (formula del gioco)', () => {
+  test('costanti: stima tolta, dmg base 17, ricarica minima 0,3', () => {
+    expect(FUSION_IS_ESTIMATED).toBe(false)
+    expect(FUSION_BASE_DMG).toBe(17)
+    expect(FUSION_MIN_COOLDOWN).toBe(0.3)
+  })
+  test('fusione = mossa a sé: 17 × power × 1,3 × mods sommati delle mosse d\'origine × livello × classe × colpi / ricarica', () => {
+    const f = data.fusions.find(x => x.key === 'fu-1')! // speciale, Planta, cd 3,4, hits 4,6
+    const a = mv('razor-leaf'), b = mv('solar-beam')
+    const mods = 2 * moveLevelDmg(MOVE_LEVEL) - 1 // 2,12
+    expect(mods).toBeCloseTo(2.12)
+    const expected = FUSION_BASE_DMG * f.power * 1.3 * mods * levelFactor(FUSION_LEVEL, true) * fusionAreaCdFactor(stats.area, f.cd)
+      * stats.damage * stats.special * f.hits * critFactor(stats) / f.cd
+    expect(fusionDps(f, a, b, stats, ctx)).toBeCloseTo(expected)
+    // non dipende dal dmg delle mosse d'origine
+    expect(fusionDps(f, { ...a, dmg: 999 }, b, stats, ctx)).toBeCloseTo(expected)
+    expect(fusionDps({ ...f, power: 1.5 }, a, b, stats, ctx) / expected).toBeCloseTo(1.5)
+  })
+  test('STAB e bonus di tipo sul tipo della fusione; ricarica max(0,3, cd / velocità d\'attacco)', () => {
     const f = data.fusions.find(x => x.key === 'fu-1')!
     const a = mv('razor-leaf'), b = mv('solar-beam')
-    expect(fusionDps(f, a, b, stats, ctx)).toBeCloseTo(2 * (moveDps(a, stats, ctx) + moveDps(b, stats, ctx)) * f.power)
-    const g = { ...f, power: 1.5 }
-    expect(fusionDps(g, a, b, stats, ctx) / fusionDps(f, a, b, stats, ctx)).toBeCloseTo(1.5)
+    const base = fusionDps(f, a, b, stats, ctx)
+    expect(fusionDps(f, a, b, stats, { ...ctx, monTypes: ['grass'] }) / base).toBeCloseTo(STAB_MULT)
+    expect(fusionDps(f, a, b, { ...stats, typeBoost: { grass: 1.2 } }, ctx) / base).toBeCloseTo(1.2)
+    const fast = { ...stats, attackSpeed: 100 }
+    expect(fusionDps({ ...f, cd: 1 }, a, b, fast, ctx) / fusionDps({ ...f, cd: 2 }, a, b, fast, ctx)).toBeCloseTo(1) // entrambe a 0,3 s
   })
-  test('unione ×1.15 e costanti', () => {
-    expect(UNION_DAMAGE_MULT).toBe(1.15)
-    expect(unionMoveDps(mv('tackle'), stats, ctx)).toBeCloseTo(moveDps(mv('tackle'), stats, ctx) * 1.15)
-    expect(FUSION_IS_ESTIMATED).toBe(true)
-    expect(UNION_BONUS_UNMODELED).toBe("bonus dell'Unione non valutato")
+  test('compensazione di area e ricarica (gioco)', () => {
+    expect(fusionAreaCdFactor(1, 2)).toBe(1) // raggio 1,25 ≤ 3,4
+    const r = 1.25 * 4 ** 0.9
+    expect(fusionAreaCdFactor(4, 2)).toBeCloseTo((r / 3.4) ** 0.7)
+    expect(fusionAreaCdFactor(1, 0.15)).toBeCloseTo(0.3 / 0.15)
+    expect(fusionAreaCdFactor(1, 0.05)).toBeCloseTo(0.3 / 0.12)
+  })
+  test('tipo e classe: glitch i suoi; reazione il tipo del primo della coppia; classe delle mosse se uguale', () => {
+    const steam = data.fusions.find(x => x.key === 're-steam')!
+    expect(fusionTypeCls(steam, mv('ember'), mv('bubble'))).toEqual({ type: 'water', cls: 'special' })
+    const fu2 = data.fusions.find(x => x.key === 'fu-2')!
+    // water-gun speciale + bite fisico: classi diverse → classe della fusione
+    expect(fusionTypeCls(fu2, mv('water-gun'), mv('bite'))).toEqual({ type: 'water', cls: 'physical' })
+    const ty = data.fusions.find(x => x.key === 'ty-grass')!
+    // razor-leaf e vine-whip entrambe fisiche → fisica, anche se la fusione dice speciale
+    expect(fusionTypeCls(ty, mv('razor-leaf'), mv('vine-whip'))).toEqual({ type: 'grass', cls: 'physical' })
+    const g = data.fusions.find(x => x.key === 'glitch')!
+    expect(fusionTypeCls(g, mv('ember'), mv('ember'))).toEqual({ type: 'normal', cls: 'physical' })
   })
 })

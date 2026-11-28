@@ -28,14 +28,18 @@ const classValues = (mon: Mon) => {
   }
 }
 
+/**
+ * Statistiche iniziali come la funzione del gioco: `mon.base` sono le statistiche passate al gioco (per una
+ * build sono quelle della linea, vedi lineStatsMon), `growth` lo stadio di crescita (0–2, vedi growthStage).
+ */
 export function computeBaseStats(
   mon: Mon,
-  level: number,
+  growth: number,
   extra: Partial<Record<StatKey, number>> = {},
 ): StatBlock {
   const { norm, physical, special } = classValues(mon)
   const b = mon.base
-  const s = 1 + level * 0.12
+  const s = 1 + growth * 0.12
 
   const block = blankBlock()
 
@@ -61,21 +65,38 @@ export function classBias(mon: Mon): MoveClass | null {
   return physical > special ? 'physical' : 'special'
 }
 
+/**
+ * Il gioco calcola statistiche e classe del kit con `lineStats`: le statistiche della forma finale della
+ * linea (media se si ramifica), non quelle della specie. Ritorna il Pokémon con `base` = statistiche della linea.
+ */
+export function lineStatsMon(mon: Mon): Mon {
+  return mon.lineBase ? { ...mon, base: mon.lineBase } : mon
+}
+
 /** Soglie della Madurez: le linee che evolvono meno crescono ai livelli 24 e 44 (gioco). */
 export const MATURITY_LEVELS = [24, 44] as const
 
 /**
- * Crescita usata dal gioco per le statistiche (`evoStage + growth`, al massimo 2): ogni evoluzione o
- * Madurez dà +12% di danno e PS. Il livello del giocatore conta solo tramite la Madurez; lo stadio
- * evolutivo del Pokémon scelto viene dai dati. Stima: la Madurez si somma allo stadio fino a 2.
+ * Crescita usata dal gioco per le statistiche: `evoStage + max(0, Madurez − evoStage)` = max(stadio, Madurez),
+ * dove la Madurez conta le soglie 24 e 44 raggiunte e vale 0 mentre un'evoluzione è in attesa
+ * (`pendingEvo`). Ogni punto dà +12% di danno e PS.
  */
-export function growthStage(level: number, evoStage = 0): number {
-  const maturity = MATURITY_LEVELS.filter(l => level >= l).length
-  return Math.min(2, Math.max(0, evoStage) + maturity)
+export function growthStage(level: number, evoStage = 0, pendingEvo = false): number {
+  const maturity = pendingEvo ? 0 : MATURITY_LEVELS.filter(l => level >= l).length
+  return Math.max(Math.max(0, evoStage), maturity)
 }
 
 /**
- * Livello usato per la build di fine partita. Conta solo per la crescita (Madurez a 24 e 44): da 44 in
- * su il Pokémon è completamente cresciuto, quindi ogni livello di fine partita dà lo stesso risultato.
+ * Livello usato per la build di fine partita. Conta per la crescita (Madurez a 24 e 44: da 44 in su il
+ * Pokémon è completamente cresciuto) e per le subite di livello disponibili (una scelta per livello).
  */
 export const ENDGAME_LEVEL = 50
+
+/**
+ * Livello delle mosse di una build di fine partita: il massimo del gioco (8; 10 con l'Estuche MT, non
+ * modellato). La Macchina di Bill fonde o unisce solo due mosse a questo livello.
+ */
+export const MOVE_LEVEL = 8
+
+/** Livello di una fusione appena creata (il gioco la crea a livello 1, con i mod sommati delle due mosse). */
+export const FUSION_LEVEL = 1

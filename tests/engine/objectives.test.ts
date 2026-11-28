@@ -1,7 +1,10 @@
 import { describe, test, expect } from 'vitest'
-import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, UNION_BONUS_UNMODELED } from '../../src/engine/combat'
-import { LEADERBOARD_MODE, OBJECTIVE_WEIGHTS, evaluate, scoreTotal } from '../../src/engine/objectives'
-import type { Build, Objective } from '../../src/engine/types'
+import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, damageTakenFraction, fusionDps, moveDps } from '../../src/engine/combat'
+import {
+  LEADERBOARD_MODE, LEECH_BUDGET_PER_SEC, OBJECTIVE_WEIGHTS, PCT_REGEN_ITEMS, WINDOW_SECONDS,
+  buildStats, evaluate, scoreTotal, sustainedEhp, validUnions,
+} from '../../src/engine/objectives'
+import type { Build, GameData, MoveDef, Objective } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
 
 const b: Build = {
@@ -10,24 +13,32 @@ const b: Build = {
   unions: [['razor-leaf', 'solar-beam']],
   items: { 'oran-berry': 2, 'rage-candy-bar': 1, 'muscle-band': 1 },
   relics: ['ancient-amber'],
-  vitamins: { damage: 0.1 },
+  vitamins: { protein: 2 },
 }
 
 describe('obiettivi', () => {
-  test('pesi e classifiche verbatim', () => {
+  test('pesi (sommano a 1) e classifiche del gioco', () => {
     expect(OBJECTIVE_WEIGHTS).toEqual({
-      survival: { dps: 0.25, ehp: 0.6, clear: 0.15 },
-      speed: { dps: 0.3, ehp: 0.15, clear: 0.55 },
-      damage: { dps: 0.8, ehp: 0.15, clear: 0.05 },
+      speed: { dps: 0.6, ehp: 0.15, clear: 0.05, move: 0.2 },
+      damage: { dps: 0.05, ehp: 0.15, clear: 0.8, move: 0 },
+      survival: { dps: 0.1, ehp: 0.75, clear: 0.15, move: 0 },
     })
-    expect(LEADERBOARD_MODE).toEqual({ survival: ['endless'], speed: ['time'], damage: ['kills', 'bossrush'] })
+    for (const w of Object.values(OBJECTIVE_WEIGHTS)) expect(w.dps + w.ehp + w.clear + w.move).toBeCloseTo(1)
+    expect(LEADERBOARD_MODE).toEqual({ survival: ['endless'], speed: ['fast', 'nightmare'], damage: ['kills'] })
   })
 
   test('survival premia l\'armatura più di damage', () => {
-    const plus: Build = { ...b, vitamins: { ...b.vitamins, armor: 20 } }
+    const plus: Build = { ...b, vitamins: { ...b.vitamins, iron: 4 } }
     const gain = (o: Objective) => evaluate(plus, data, o).total - evaluate(b, data, o).total
     expect(gain('survival')).toBeGreaterThan(gain('damage'))
     expect(gain('damage')).toBeGreaterThan(0)
+  })
+
+  test('speed conta la velocità di movimento, damage e survival no', () => {
+    const plus: Build = { ...b, vitamins: { ...b.vitamins, carbos: 4 } }
+    const gain = (o: Objective) => evaluate(plus, data, o).total - evaluate(b, data, o).total
+    expect(gain('speed')).toBeCloseTo(OBJECTIVE_WEIGHTS.speed.move * Math.log(1.28))
+    expect(gain('damage')).toBeCloseTo(0)
   })
 
   test('contributi ordinati e con etichetta italiana', () => {
@@ -39,7 +50,7 @@ describe('obiettivi', () => {
     expect(labels).toContain('Strumento: Bacca Arancia')
     expect(labels).toContain('Reliquia: Ámbar Antiguo ·ES')
     expect(labels).toContain('Passiva: Fotosintesi')
-    expect(labels).toContain('Vitamina: damage')
+    expect(labels).toContain('Vitamina: Proteina')
     expect(r.contributions.find(c => c.source === 'razor-leaf')!.delta).toBeGreaterThan(0)
   })
 
@@ -56,11 +67,11 @@ describe('obiettivi', () => {
 
   test('deterministico', () => expect(evaluate(b, data, 'speed')).toEqual(evaluate(b, data, 'speed')))
 
-  test('unmodeled: effetto condizionale e bonus Unione', () => {
+  test('unmodeled: effetto condizionale; l\'Unione valida è valutata (fusione)', () => {
     const u = evaluate(b, data, 'survival').unmodeled
     expect(u.some(x => x.source === 'rage-candy-bar')).toBe(true)
     expect(evaluate(b, data, 'damage').unmodeled.some(x => x.source === 'rage-candy-bar')).toBe(false)
-    expect(u).toContainEqual({ source: 'razor-leaf+solar-beam', reason: UNION_BONUS_UNMODELED })
+    expect(u.some(x => x.source === 'razor-leaf+solar-beam')).toBe(false)
   })
 
   test('mon bilanciato senza passiva funziona', () => {
@@ -77,7 +88,7 @@ describe('obiettivi', () => {
 
   test('unione con mosse fuori dalla build: non valutata', () => {
     const r = evaluate({ ...b, moves: ['tackle'] }, data, 'damage')
-    expect(r.unmodeled.some(x => x.source === 'razor-leaf+solar-beam' && x.reason !== UNION_BONUS_UNMODELED)).toBe(true)
+    expect(r.unmodeled).toContainEqual({ source: 'razor-leaf+solar-beam', reason: 'Unione con mosse non presenti nella build: non valutata' })
   })
 
   test('scoreTotal coincide con evaluate().total', () => {
@@ -104,5 +115,86 @@ describe('mappa e Laboratorio', () => {
     const on = evaluate({ ...b, labMax: true }, data, 'survival')
     expect(on.axes.dps).toBeGreaterThan(off.axes.dps)
     expect(on.axes.ehp).toBeGreaterThan(off.axes.ehp)
+  })
+})
+
+describe('fusioni nella build (gioco)', () => {
+  const mv = (k: string): MoveDef => data.moves.find(m => m.key === k)!
+  const fu1 = data.fusions.find(f => f.key === 'fu-1')!
+  const plain: Build = { monKey: 'eevee', level: 50, moves: ['razor-leaf', 'solar-beam', 'tackle'], unions: [], items: {}, relics: [], vitamins: {} }
+  test('le mosse d\'origine smettono di sparare: spara solo la fusione', () => {
+    const fused: Build = { ...plain, unions: [['razor-leaf', 'solar-beam']] }
+    const s = buildStats(fused, data, 'damage')!
+    const ctx = { typeChart: data.typeChart, monTypes: ['normal' as const], adaptability: false, dmgMul: s.eliteDamage }
+    expect(evaluate(fused, data, 'damage').axes.dps).toBeCloseTo(fusionDps(fu1, mv('razor-leaf'), mv('solar-beam'), s, ctx) + moveDps(mv('tackle'), s, ctx))
+  })
+  test('la stessa fusione non si crea due volte (tranne la glitch); mossa in due Unioni rifiutata', () => {
+    const d: GameData = { ...data, moves: [...data.moves, { ...mv('razor-leaf'), key: 'razor-2' }, { ...mv('solar-beam'), key: 'solar-2' }] }
+    // le copie non sono nella firma: Planta + Planta → fusione di tipo; due volte la stessa → la seconda rifiutata
+    const twice: Build = { ...plain, moves: ['razor-leaf', 'vine-whip', 'razor-2', 'solar-2'], unions: [['razor-leaf', 'vine-whip'], ['razor-2', 'solar-2']] }
+    const un: { source: string; reason: string }[] = []
+    expect(validUnions(twice, d, un).map(u => u.fusion.key)).toEqual(['ty-grass'])
+    expect(un).toContainEqual({ source: 'razor-2+solar-2', reason: 'fusione già creata: il gioco non la ripete' })
+    const glitch: Build = { ...plain, moves: ['tackle', 'bite', 'quick-attack', 'karate-chop'], unions: [['tackle', 'bite'], ['quick-attack', 'karate-chop']] }
+    expect(validUnions(glitch, data).map(u => u.fusion.key)).toEqual(['glitch', 'glitch'])
+    const overlap: Build = { ...plain, unions: [['razor-leaf', 'solar-beam'], ['solar-beam', 'tackle']] }
+    expect(validUnions(overlap, data)).toHaveLength(1)
+  })
+})
+
+describe('assi del punteggio', () => {
+  const plain: Build = { monKey: 'eevee', level: 50, moves: ['tackle', 'ember'], unions: [], items: {}, relics: [], vitamins: {} }
+  test('dps = boss × danno a élite e boss; clear = DPS sulle ondate × area', () => {
+    const r = evaluate(plain, data, 'damage')
+    const lure = evaluate({ ...plain, vitamins: { 'super-lure': 2 } }, data, 'damage')
+    expect(lure.axes.dps / r.axes.dps).toBeCloseTo(1.1)
+    expect(lure.axes.clear).toBeCloseTo(r.axes.clear)
+    const d = { ...data, items: [...data.items, { key: 'big', name: 'x', desc: '', rarity: 1 as const, mods: [{ stat: 'area' as const, mul: 1.5 }], max: 1 }] }
+    const big = evaluate({ ...plain, items: { big: 1 } }, d, 'damage')
+    expect(big.axes.clear / r.axes.clear).toBeCloseTo(1.5)
+    expect(big.axes.dps).toBeCloseTo(r.axes.dps)
+  })
+  test('sulla mappa i boss contano per il DPS, tutti i nemici per le ondate', () => {
+    // prato: boss squirtle (Acqua), nemici Planta/Veleno e Acqua; Ascuas (Fuoco) è poco efficace sui boss
+    const fire: Build = { ...plain, moves: ['ember'], map: 'prato' }
+    const r = evaluate(fire, data, 'damage')
+    const neutral = evaluate({ ...fire, map: undefined }, data, 'damage')
+    expect(r.axes.dps / neutral.axes.dps).toBeCloseTo(0.8)
+    expect(r.axes.clear / neutral.axes.clear).toBeGreaterThan(0.8)
+  })
+})
+
+describe('PS effettivi con recupero (sustainedEhp)', () => {
+  const mon = data.mons.find(m => m.key === 'eevee')!
+  const plain: Build = { monKey: 'eevee', level: 50, moves: [], unions: [], items: {}, relics: [], vitamins: {} }
+  const s0 = buildStats(plain, data, 'survival')!
+  const s = { ...s0, regen: 0, lifesteal: 0, shieldMax: 0 }
+  const taken = damageTakenFraction(s)
+  test('senza recupero: (PS + scudo) / danno che arriva', () => {
+    expect(sustainedEhp(plain, data, mon, s, 1, 0, 0)).toBeCloseTo(s.maxHp / taken)
+    expect(sustainedEhp(plain, data, mon, { ...s, shieldMax: 30 }, 1, 0, 0)).toBeCloseTo((s.maxHp + 30) / taken)
+    expect(sustainedEhp(plain, data, mon, s, 0.8, 0, 0)).toBeCloseTo(s.maxHp / taken / 0.8)
+  })
+  test('rigenerazione × cura per WINDOW_SECONDS', () => {
+    expect(WINDOW_SECONDS).toBe(60)
+    expect(sustainedEhp(plain, data, mon, { ...s, regen: 2, healing: 1.5 }, 1, 0, 0)).toBeCloseTo((s.maxHp + 60 * 3) / taken)
+  })
+  test('robo di vita: probabilità per colpo × (1 + 0,5% PS), budget 5% PS/s condiviso con i drenaggi', () => {
+    const one = sustainedEhp(plain, data, mon, { ...s, lifesteal: 0.1 }, 1, 2, 0)
+    expect(one).toBeCloseTo((s.maxHp + 60 * 2 * 0.1 * (1 + 0.005 * s.maxHp)) / taken)
+    const capped = sustainedEhp(plain, data, mon, { ...s, lifesteal: 1 }, 1, 1000, 1000)
+    expect(capped).toBeCloseTo((s.maxHp + 60 * LEECH_BUDGET_PER_SEC * s.maxHp) / taken)
+    expect(sustainedEhp(plain, data, mon, s, 1, 0, 1)).toBeCloseTo((s.maxHp + 60) / taken)
+  })
+  test('strumenti che rigenerano una % dei PS (Poción, Restos, Cascabel Alivio)', () => {
+    expect(PCT_REGEN_ITEMS).toEqual({ potion: 0.0008, leftovers: 0.0015, 'soothe-bell': 0.0005 })
+    const withRestos = sustainedEhp({ ...plain, items: { leftovers: 2 } }, data, mon, s, 1, 0, 0)
+    expect(withRestos).toBeCloseTo((s.maxHp + 60 * 2 * 0.0015 * s.maxHp) / taken)
+  })
+  test('sulla mappa: × tipo dei nemici in arrivo', () => {
+    // Squirtle (Acqua) sul prato: nemici Planta (×1,35) per 2/3 e Acqua (×0,8) per 1/3
+    const sq = data.mons.find(m => m.key === 'squirtle')!
+    const onMap = sustainedEhp({ ...plain, map: 'prato' }, data, sq, s, 1, 0, 0)
+    expect(onMap).toBeCloseTo(s.maxHp / taken / (2 / 3 * 1.35 + 1 / 3 * 0.8))
   })
 })

@@ -417,3 +417,84 @@ describe('extractGameData: mappe, Laboratorio e stadio evolutivo', () => {
     expect(ex2.warnings).toContain('Laboratorio non trovato nei bundle: niente opzione "Laboratorio al massimo"')
   })
 })
+
+describe('extractGameData: vitamine, statistiche della linea, mod per specie, passive e impulsi', () => {
+  const st = (n: number) => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n })
+  // 1 → 2 (lineare); 3 → 4 e 3 → 5 (ramificata); 6 forma di Johto di 3 (non è un'evoluzione)
+  const species = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, key: `sp-${i + 1}`, name: `Esp ${i + 1}`, types: ['grass'], stats: st(40 + i), evoFrom: null as number | null, abilities: [] }))
+  species[1]!.evoFrom = 1
+  species[3]!.evoFrom = 3
+  species[4]!.evoFrom = 3
+  species[5]!.evoFrom = 3
+  const gameMove = (key: string, extra: object = {}) => ({ key, name: key, type: 'grass', cls: 'special', arch: 'nova', dmg: 10, cd: 1, ...extra })
+  const modules = {
+    'assets-1.js': {
+      season: { season: 4, maxDex: 20 },
+      vit: [
+        { key: 'protein', name: 'Proteína', icon: 'p', stat: 'physical', per: 0.1, kind: 'mul', desc: 'Daño físico' },
+        { key: 'lure', name: 'Cebo', icon: 'l', stat: 'eliteSpawn', per: 0.18, kind: 'mul', desc: 'x', extra: [{ stat: 'eliteDamage', mul: 0.05 }] },
+        { key: 'dice', name: 'Dado', icon: 'd', stat: 'luck', per: 0, kind: 'add', desc: 'x', dice: true },
+        { key: 'weird', name: 'Raro', icon: 'w', stat: 'nonexistent', per: 1, kind: 'add', desc: 'x' },
+      ],
+      forms: [{ form: 6, member: 1, from: 3, at: 'evo' }, { form: 19, member: 1, from: 18, at: 'grow' }, { form: 20, member: 1, from: 18, at: 'grow' }],
+      extras: { 2: { desc: 'x', mods: [{ stat: 'special', mul: 1.2 }] }, 4: { desc: 'y', mods: [], rain: [{ stat: 'damage', mul: 1.3 }] }, 99: { desc: 'z', mods: [{ stat: 'armor', add: 1 }] } },
+    },
+    'buildplan-1.js': {
+      passives: {
+        plain: { name: 'Uno', desc: 'a', mods: [{ stat: 'armor', add: 1 }] },
+        boost: { name: 'Due', desc: 'b', mods: [], typeBoost: { fire: 0.2, cosmic: 1 }, dmgTaken: 0.8 },
+        hook: { name: 'Tre', desc: 'c', mods: [], lowHp: 0.4 },
+      },
+    },
+    'moves-1.js': {
+      m: [gameMove('m-a', { pulses: 3 }), gameMove('m-b', { pulses: 1 }), gameMove('m-c')],
+      c: Object.fromEntries((['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'] as const).map(t => [t, {}])),
+    },
+  }
+  const files = { 'pokemon.json': species }
+  const rules = [{ passive: 'plain', species: [1], mods: [{ stat: 'regen', add: 0.5 }] }]
+  const ex = extractGameData(modules, { version: 'v-test', extractedAt: '2026-11-28T00:00:00.000Z' }, files, { passiveSpeciesRules: rules })
+  const d = ex.data
+  const mon = (k: string) => d.mons.find(m => m.key === k)!
+  test('il risultato rispetta lo schema', () => expect(gameDataSchema.safeParse(d).error?.issues).toBeUndefined())
+  test('vitamine: tabella del gioco, con extra e dado; statistica sconosciuta scartata con avviso', () => {
+    expect(d.vitamins).toEqual([
+      { key: 'protein', name: 'Proteína', desc: 'Daño físico', stat: 'physical', per: 0.1, kind: 'mul' },
+      { key: 'lure', name: 'Cebo', desc: 'x', stat: 'eliteSpawn', per: 0.18, kind: 'mul', extra: [{ stat: 'eliteDamage', mul: 0.05 }] },
+      { key: 'dice', name: 'Dado', desc: 'x', stat: 'luck', per: 0, kind: 'add', dice: true },
+    ])
+    expect(ex.warnings.some(w => /vitamine\/weird/.test(w))).toBe(true)
+  })
+  test('statistiche della linea: forma finale, media se ramificata, forme di Johto escluse', () => {
+    expect(mon('sp-1').lineBase).toEqual(st(41))
+    expect(mon('sp-2').lineBase).toEqual(st(41))
+    expect(mon('sp-3').lineBase).toEqual(st((43 + 44) / 2))
+    expect(mon('sp-6').lineBase).toEqual(st(45))
+    expect(mon('sp-7').lineBase).toEqual(st(46))
+  })
+  test('mod per specie: tabella per id (con pioggia) e regole passiva + specie; id sconosciuti ignorati', () => {
+    expect(d.speciesExtras).toEqual([
+      { mon: 'sp-2', mods: [{ stat: 'special', mul: 1.2 }] },
+      { mon: 'sp-4', mods: [], rain: [{ stat: 'damage', mul: 1.3 }] },
+      { mon: 'sp-1', passive: 'plain', mods: [{ stat: 'regen', add: 0.5 }] },
+    ])
+  })
+  test('passive: bonus di tipo e danno subito; campi in più → condizionale', () => {
+    const p = (k: string) => d.passives.find(x => x.key === k)!
+    expect(p('plain').conditional).toBeUndefined()
+    expect(p('boost')).toMatchObject({ typeBoost: { fire: 0.2 }, dmgTaken: 0.8 })
+    expect(p('boost').conditional).toBeUndefined()
+    expect(p('hook').conditional).toBe(true)
+  })
+  test('impulsi delle mosse solo se > 1', () => {
+    expect(d.moves.find(m => m.key === 'm-a')!.pulses).toBe(3)
+    expect(d.moves.find(m => m.key === 'm-b')!.pulses).toBeUndefined()
+    expect(d.moves.find(m => m.key === 'm-c')!.pulses).toBeUndefined()
+  })
+  test('senza tabelle: avvisi, nessun campo', () => {
+    const ex2 = extractGameData({ 'moves-1.js': { m: modules['moves-1.js'].m } }, { version: 'v', extractedAt: 'x' }, {})
+    expect(ex2.data.vitamins).toBeUndefined()
+    expect(ex2.data.speciesExtras).toBeUndefined()
+    expect(ex2.warnings).toContain('vitamine non trovate nei bundle: niente vitamine nelle build')
+  })
+})

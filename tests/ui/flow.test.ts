@@ -102,7 +102,7 @@ describe('flusso principale', () => {
         { order: 2, kind: 'union', key: 'razor-leaf+solar-beam', why: 'w2' },
         { order: 3, kind: 'item', key: 'oran-berry', why: 'w3' },
         { order: 4, kind: 'relic', key: 'lucky-coin', why: 'w4' },
-        { order: 5, kind: 'vitamin', key: 'physical', why: 'w5' },
+        { order: 5, kind: 'vitamin', key: 'protein', why: 'w5' },
       ],
     }
     store.go('plan')
@@ -144,7 +144,10 @@ describe('flusso principale', () => {
     expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, map: fixtureData.maps![0].key }])
     expect(w.text()).toContain(`Mappa: ${fixtureData.maps![0].name}`)
     expect(w.findAll('.build-section').length).toBeGreaterThan(0)
-    expect(w.findAll('.plan-step').filter(s => s.text().includes('Mossa:'))).toHaveLength(4)
+    // le fusioni liberano slot: le mosse imparate possono essere più di 4 (4 slot occupati al massimo)
+    const res = optimize(fixtureData, seen[0] as Parameters<typeof optimize>[1])
+    expect(res.build.moves.length - res.build.unions.length).toBeLessThanOrEqual(4)
+    expect(w.findAll('.plan-step').filter(s => s.text().includes('Mossa:'))).toHaveLength(res.build.moves.length)
   })
 
   it('"Nessuna mappa" toglie la mappa dalla richiesta', async () => {
@@ -200,12 +203,12 @@ describe('risultato', () => {
     return s
   }
 
-  it('la nota di stima nomina la causa reale (fusioni; l\'armatura è la formula del gioco)', async () => {
+  it('la nota di stima: le fusioni usano la formula del gioco, nessuna nota sulle Unioni né sull\'armatura', async () => {
     const withUnion = { ...base.build, unions: [['razor-leaf', 'solar-beam']] as [string, string][] }
     const t = (await showPlan({ ...withScore({ estimated: true }), build: withUnion })).wrapper.find('.plan').text()
-    expect(t).toContain('Danno delle Unioni stimato')
-    expect(t).toContain('formula delle fusioni')
+    expect(t).not.toContain('Danno delle Unioni stimato')
     expect(t).not.toContain('armatura')
+    expect(t).toContain('Punteggio stimato')
     expect((await showPlan(withScore({ estimated: false }))).wrapper.text()).not.toMatch(/stimat[oa]:/)
   })
 
@@ -331,10 +334,10 @@ describe('risultato', () => {
 
   it('le etichette delle vitamine nei contributi non mostrano la chiave della statistica', async () => {
     const { wrapper: w } = await showPlan(withScore({
-      contributions: [{ source: 'vitamin:physical', label: 'Vitamina: physical', delta: 0.5 }, ...base.score.contributions],
+      contributions: [{ source: 'vitamin:protein', label: 'Vitamina: protein', delta: 5 }, ...base.score.contributions],
     }))
     expect(w.find('.top-contributions').text()).toContain('Vitamina: Proteina')
-    expect(w.text()).not.toContain('Vitamina: physical')
+    expect(w.text()).not.toContain('Vitamina: protein')
   })
 })
 
@@ -515,7 +518,7 @@ describe('dati e info', () => {
 
 describe('salvataggio', () => {
   it(`salva in localStorage con la chiave ${STORAGE_KEY} e ripristina`, async () => {
-    expect(STORAGE_KEY).toBe('bonk-builder:v2')
+    expect(STORAGE_KEY).toBe('bonk-builder:v3')
     const storage = memoryStorage()
     const { wrapper: w } = setup({ storage })
     await toPlan(w)

@@ -40,6 +40,7 @@ const mon = z.strictObject({
   passive: z.string().optional(),
   learnable: z.array(z.string()),
   evoStage: z.number().optional(),
+  lineBase: baseStats.optional(),
 })
 
 const moveDef = z.strictObject({
@@ -47,7 +48,7 @@ const moveDef = z.strictObject({
   arch: z.enum(MOVE_ARCHS),
   dmg: z.number(), cd: z.number(), count: z.number(), area: z.number(), speed: z.number(), dur: z.number(),
   pierce: z.number(), status: z.string().nullable(), statusChance: z.number(), drain: z.number(),
-  critBonus: z.number(), flinch: z.number(), power: z.number(),
+  critBonus: z.number(), flinch: z.number(), power: z.number(), pulses: z.number().optional(),
 })
 
 const fusionDef = z.strictObject({
@@ -73,6 +74,16 @@ const relicDef = z.strictObject({
 
 const passiveDef = z.strictObject({
   key: z.string(), name: z.string(), desc: z.string(), mods: z.array(mod), hasTick: z.boolean(),
+  typeBoost: z.partialRecord(pkType, z.number()).optional(), dmgTaken: z.number().optional(), conditional: z.boolean().optional(),
+})
+
+const vitaminDef = z.strictObject({
+  key: z.string(), name: z.string(), desc: z.string(), stat: statKey, per: z.number(), kind: z.enum(['add', 'mul']),
+  extra: z.array(z.strictObject({ stat: statKey, mul: z.number() })).optional(), dice: z.boolean().optional(),
+})
+
+const speciesExtra = z.strictObject({
+  mon: z.string(), passive: z.string().optional(), mods: z.array(mod), rain: z.array(mod).optional(),
 })
 
 const mapDef = z.strictObject({
@@ -99,4 +110,6 @@ export const gameDataSchema = z.strictObject({
   dict: z.record(z.string(), z.string()).optional(),
   maps: z.array(mapDef).optional(),
   lab: z.array(labUpgrade).optional(),
+  vitamins: z.array(vitaminDef).optional(),
+  speciesExtras: z.array(speciesExtra).optional(),
 }) satisfies z.ZodType<GameData>

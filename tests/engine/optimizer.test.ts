@@ -1,10 +1,11 @@
 import { describe, test, expect } from 'vitest'
-import { optimize, VITAMINS, VITAMIN_BUDGET } from '../../src/engine/optimizer'
+import {
+  VITAMIN_MAX_LEVEL, levelUps, movePicks, optimize, vitaminChoices, vitaminLevelBudget, vitaminSlots,
+} from '../../src/engine/optimizer'
 import type { OptimizeRequest } from '../../src/engine/optimizer'
 import { handleMessage } from '../../src/engine/optimizer.worker'
 import type { WorkerState } from '../../src/engine/optimizer.worker'
 import { evaluate } from '../../src/engine/objectives'
-import { UNION_BONUS_UNMODELED } from '../../src/engine/combat'
 import type { Build } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
 import { makeScaleData } from '../fixtures/scale-data.fixture'
@@ -14,6 +15,8 @@ const r = optimize(data, req)
 const item = (k: string) => data.items.find(i => i.key === k)!
 const totalCopies = (b: Build) => Object.values(b.items).reduce((a, n) => a + n, 0)
 const moveSet = (b: Build) => [...b.moves].sort().join(',')
+/** Slot occupati: ogni Unione mette due mosse in un solo slot (la fusione). */
+const usedSlots = (b: Build) => b.moves.length - b.unions.length
 
 const fixedBuild: Build = {
   monKey: 'bulbasaur', level: 40,
@@ -25,11 +28,32 @@ const fixedBuild: Build = {
 }
 
 describe('ottimizzatore', () => {
-  test('rispetta gli slot', () => {
-    expect(r.build.moves.length).toBe(3)
+  test('rispetta gli slot: la fusione occupa uno slot e libera quello dell\'altra mossa', () => {
+    expect(usedSlots(r.build)).toBeLessThanOrEqual(3)
+    expect(r.build.moves.length).toBeGreaterThanOrEqual(3)
+    expect(r.build.unions.length).toBeGreaterThan(0)
+    expect(r.build.moves.length).toBeGreaterThan(usedSlots(r.build))
   })
 
-  test('4° slot con Laboratorio', () => expect(optimize(data, { ...req, fourthSlot: true }).build.moves.length).toBe(4))
+  test('mosse limitate dalle scelte di livello: ognuna portata al livello massimo', () => {
+    // livello 40: 39 scelte; 4 mosse al livello 8 = 3 + 4 × 7 = 31, 5 mosse = 39
+    expect(levelUps(40)).toBe(39)
+    expect(movePicks(1)).toBe(7)
+    expect(movePicks(4)).toBe(31)
+    for (const o of ['survival', 'speed', 'damage'] as const) {
+      for (const level of [10, 20, 40]) {
+        const b = optimize(data, { ...req, objective: o, level, beamWidth: 20 }).build
+        expect(movePicks(b.moves.length), `${o} ${level}`).toBeLessThanOrEqual(levelUps(level))
+      }
+    }
+    expect(optimize(data, { ...req, level: 10, beamWidth: 20 }).build.moves.length).toBe(1)
+  })
+
+  test('4° slot con Laboratorio', () => {
+    const b = optimize(data, { ...req, fourthSlot: true }).build
+    expect(usedSlots(b)).toBeLessThanOrEqual(4)
+    expect(usedSlots(b)).toBeGreaterThan(usedSlots(r.build))
+  })
 
   test('solo mosse apprendibili', () => {
     const m = data.mons.find(x => x.key === 'bulbasaur')!
@@ -97,18 +121,32 @@ describe('ottimizzatore', () => {
     expect(() => optimize(data, { ...req, ownedItems: many })).toThrow(/al massimo 6/)
   })
 
-  test('vitamine: budget rispettato, somme per statistica', () => {
-    const perStat = new Map(VITAMINS.map(v => [v.stat, v.amount]))
-    let doses = 0
-    for (const [stat, amount] of Object.entries(r.build.vitamins)) {
-      const per = perStat.get(stat as (typeof VITAMINS)[number]['stat'])!
-      expect(per).toBeDefined()
-      const n = Math.round(amount! / per)
-      expect(amount).toBeCloseTo(n * per, 9)
-      doses += n
+  test('vitamine (tabella del gioco): slot, livello massimo e livelli avanzati dalle mosse', () => {
+    const keys = vitaminChoices(data).map(v => v.key)
+    expect(keys).not.toContain('loaded-dice')
+    for (const o of ['survival', 'speed', 'damage'] as const) {
+      for (const labMax of [false, true]) {
+        const b = optimize(data, { ...req, objective: o, level: 50, labMax }).build
+        const levels = Object.values(b.vitamins)
+        for (const k of Object.keys(b.vitamins)) expect(keys).toContain(k)
+        for (const n of levels) { expect(n).toBeGreaterThan(0); expect(n).toBeLessThanOrEqual(VITAMIN_MAX_LEVEL) }
+        expect(levels.length).toBeLessThanOrEqual(vitaminSlots(data, labMax))
+        expect(levels.reduce((a, n) => a + n, 0)).toBeLessThanOrEqual(vitaminLevelBudget(50, b.moves.length, vitaminSlots(data, labMax)))
+      }
     }
-    expect(doses).toBeLessThanOrEqual(VITAMIN_BUDGET)
-    expect(doses).toBeGreaterThan(0)
+    expect(vitaminSlots(data, false)).toBe(3)
+    expect(vitaminSlots(data, true)).toBe(5)
+    expect(Object.keys(r.build.vitamins).length).toBeGreaterThan(0)
+  })
+
+  test('obiettivi: Speedrun premia il danno a élite e capi, Danno massimo l\'area (build diverse)', () => {
+    const speed = optimize(data, { ...req, objective: 'speed' }).build
+    const damage = optimize(data, { ...req, objective: 'damage' }).build
+    expect(speed).not.toEqual(damage)
+    expect(speed.items['expert-belt']).toBeGreaterThan(0)
+    expect(damage.items['expert-belt']).toBeUndefined()
+    expect(damage.items['wide-lens']).toBeGreaterThan(0)
+    expect(speed.items['wide-lens']).toBeUndefined()
   })
 
   test('deterministico', () => {
@@ -129,7 +167,7 @@ describe('ottimizzatore', () => {
     for (const a of r.alternatives) {
       expect(a.score).toEqual(evaluate(a.build, data, 'damage'))
       expect(a.score.total).toBeLessThanOrEqual(r.score.total)
-      expect(a.build.moves.length).toBe(3)
+      expect(usedSlots(a.build)).toBeLessThanOrEqual(3)
     }
     expect(r.alternatives[0].score.total).toBeGreaterThanOrEqual(r.alternatives[1].score.total)
   })
@@ -137,7 +175,7 @@ describe('ottimizzatore', () => {
   test('alternative impossibili: nessuna se c\'è un solo insieme di mosse', () => {
     // Machop ha 3 mosse apprendibili e 3 slot: un solo insieme possibile.
     const m = optimize(data, { ...req, monKey: 'machop' })
-    expect(m.build.moves.length).toBe(3)
+    expect(usedSlots(m.build)).toBeLessThanOrEqual(3)
     expect(m.alternatives).toEqual([])
   })
 
@@ -159,7 +197,7 @@ describe('ottimizzatore', () => {
     const d = rr.steps.map(s => delta.get(s.kind === 'vitamin' ? `vitamin:${s.key}` : s.key)!)
     for (let i = 1; i < d.length; i++) expect(d[i - 1]).toBeGreaterThanOrEqual(d[i])
     for (const s of rr.steps) expect(s.why).toMatch(/punteggio Danno massimo/)
-    for (const s of rr.steps.filter(x => x.kind === 'vitamin')) expect(s.why).toMatch(/\(stima\)/)
+    for (const s of rr.steps.filter(x => x.kind === 'vitamin')) expect(s.why).toMatch(/^\d+ livell(o|i) di .+ \(rarità comune\) · /)
     for (const s of rr.steps.filter(x => x.kind === 'item')) expect(s.why).toMatch(/^\d+ cop(ia|ie) · /)
   })
 
@@ -181,10 +219,10 @@ describe('ottimizzatore', () => {
       expect(step('relic', 'ancient-amber').why).toContain(`parte non valutata (${reason})`)
     })
 
-    test('Unione → fusione stimata e bonus dell\'Unione non valutato', () => {
+    test('Unione → fusione con la formula del gioco: nessuna nota di stima', () => {
       expect(surv.build.unions.length).toBeGreaterThan(0)
       const [a, b] = surv.build.unions[0]
-      expect(step('union', `${a}+${b}`).why).toMatch(new RegExp(`% punteggio Sopravvivenza \\(fusione stimata\\) · parte non valutata \\(${UNION_BONUS_UNMODELED}\\)$`))
+      expect(step('union', `${a}+${b}`).why).toMatch(/^\+[\d,]+% punteggio Sopravvivenza$/)
     })
 
     test('elementi interamente modellati: nessuna nota', () => {
@@ -202,7 +240,7 @@ describe('ottimizzatore', () => {
       expect(surv.build.relics).not.toContain('ember-core')
       expect(reasonOf(surv, 'ember-core')).toEqual(['Reliquia senza effetti noti: non valutata'])
       expect(surv.build.relics).not.toContain('lucky-coin')
-      expect(reasonOf(surv, 'lucky-coin')).toEqual(['passiva della reliquia non modellata'])
+      expect(reasonOf(surv, 'lucky-coin')).toEqual(['passiva della reliquia non modellata', 'statistica non valutata: gold'])
     })
 
     test('nessun escluso è nella build finale; nessun duplicato; ordine deterministico', () => {
@@ -237,7 +275,7 @@ describe('ottimizzatore', () => {
 
   test('beamWidth piccolo funziona ancora', () => {
     const s = optimize(data, { ...req, beamWidth: 1 })
-    expect(s.build.moves.length).toBe(3)
+    expect(usedSlots(s.build)).toBeLessThanOrEqual(3)
     expect(r.score.total).toBeGreaterThanOrEqual(s.score.total)
   })
 })
@@ -285,7 +323,7 @@ describe('prestazioni su dati di dimensioni realistiche (fixture sintetica)', ()
     const ms = performance.now() - t
     console.info(`[prestazioni] scala, 4 slot, damage: ${ms.toFixed(0)} ms`)
     expect(ms).toBeLessThan(1500)
-    expect(out.build.moves.length).toBe(4)
+    expect(usedSlots(out.build)).toBe(4)
     expect(totalCopies(out.build)).toBeLessThanOrEqual(6)
     expect(out.alternatives.length).toBe(2)
   })
@@ -303,7 +341,7 @@ describe('Laboratorio e mappa nella richiesta', () => {
     const r = optimize(data, { ...req, labMax: true, map: 'prato', beamWidth: 20 })
     expect(r.build.labMax).toBe(true)
     expect(r.build.map).toBe('prato')
-    const learn = data.mons.find(m => m.key === 'bulbasaur')!.learnable.length
-    expect(r.build.moves.length).toBe(Math.min(4, learn))
+    expect(usedSlots(r.build)).toBeLessThanOrEqual(4)
+    expect(r.build.moves.length).toBeGreaterThanOrEqual(4)
   })
 })

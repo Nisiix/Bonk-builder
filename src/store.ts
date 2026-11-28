@@ -4,11 +4,11 @@ import { applyOffer } from './engine/advisor'
 import type { Offer } from './engine/advisor'
 import { optimize } from './engine/optimizer'
 import type { OptimizeRequest, OptimizeResult } from './engine/optimizer'
-import { STAT_KEYS } from './engine/schema'
 import { ENDGAME_LEVEL } from './engine/stats'
-import type { Build, GameData, Objective, StatKey } from './engine/types'
+import type { Build, GameData, Objective } from './engine/types'
 
-export const STORAGE_KEY = 'bonk-builder:v2'
+// v3: vitamine come livelli della tabella del gioco e punteggi col nuovo motore (i salvataggi v2 non valgono più).
+export const STORAGE_KEY = 'bonk-builder:v3'
 export { ENDGAME_LEVEL }
 
 export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'advisor' | 'about'
@@ -61,7 +61,8 @@ const buildSchema = z.object({
   unions: z.array(z.tuple([z.string(), z.string()])),
   items: z.record(z.string(), z.number()),
   relics: z.array(z.string()),
-  vitamins: z.partialRecord(z.enum(STAT_KEYS), z.number()),
+  /** Vitamina (chiave della tabella del gioco) → livelli. */
+  vitamins: z.record(z.string(), z.number()),
   map: z.string().optional(),
   labMax: z.boolean().optional(),
 })
@@ -224,10 +225,10 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     removeRelic(key: string) {
       editBuild(b => ({ ...b, relics: b.relics.filter(r => r !== key) }))
     },
-    removeVitamin(stat: StatKey) {
+    removeVitamin(key: string) {
       editBuild(b => {
         const vitamins = { ...b.vitamins }
-        delete vitamins[stat]
+        delete vitamins[key]
         return { ...b, vitamins }
       })
     },

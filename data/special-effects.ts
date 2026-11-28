@@ -10,7 +10,10 @@ export const RAGE_CANDY_BAR_DAMAGE_PER_COPY = 0.25
 /** PS assunti per gli effetti "PS bassi" (obiettivo Danno massimo). */
 export const LOW_HP_ASSUMED_FRACTION = 0.4
 
-export const THICK_CLUB_MAX_FACTOR = 1.5
+/** Hueso Grueso: bonus per copia = min(0,5, armatura / 200) (armatura negativa = 0). */
+export const THICK_CLUB_MAX_BONUS = 0.5
+export const THICK_CLUB_ARMOR_DIVISOR = 200
+const THICK_CLUB_MAX_BONUS_PER_COPY_CAP = (armor: number) => Math.min(THICK_CLUB_MAX_BONUS, Math.max(0, armor) / THICK_CLUB_ARMOR_DIVISOR)
 
 export const TORRENT_SHELL_SHIELD_FRACTION = 0.08 // ogni 8 s
 
@@ -37,12 +40,17 @@ const typeItemEffects: SpecialEffect[] = Object.entries(TYPE_ITEMS).map(([key, t
 export const specialEffects: SpecialEffect[] = [
   ...typeItemEffects,
   {
-    // ×1.01 al danno fisico ogni 2 di armatura, massimo ×1.5 per copia (le copie si moltiplicano).
+    // Gioco: ogni colpo fisico × (1 + min(0,5, armatura / 200) × copie): le copie si SOMMANO (2 copie → fino a ×2).
     key: 'thick-club',
-    evaluate: ({ stats, copies }) => {
-      const perCopy = Math.min(THICK_CLUB_MAX_FACTOR, 1 + 0.01 * Math.floor(stats.armor / 2))
-      return { physical: stats.physical * (perCopy ** copies - 1) }
-    },
+    evaluate: ({ stats, copies }) => ({
+      physical: stats.physical * THICK_CLUB_MAX_BONUS_PER_COPY_CAP(stats.armor) * copies,
+    }),
+  },
+  {
+    // Gioco: ti curi lo 0,8% del danno inflitto per copia, nello stesso budget del robo di vita: contato nei PS
+    // effettivi (objectives.ts, SHELL_BELL_DRAIN), qui nessun delta di statistica.
+    key: 'shell-bell',
+    evaluate: () => ({}),
   },
   {
     key: 'rage-candy-bar',

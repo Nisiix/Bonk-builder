@@ -1,9 +1,9 @@
 import { specialEffects } from '../../data/special-effects'
-import { computeBaseStats, growthStage } from './stats'
-import type { Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, PkType, RelicDef, StatBlock, StatKey } from './types'
+import { computeBaseStats, growthStage, lineStatsMon } from './stats'
+import type { Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, PkType, RelicDef, SpeciesExtra, StatBlock, StatKey, VitaminDef } from './types'
 
 export interface EffectCtx {
-  /** Statistiche dopo base + vitamine + tutti i mod semplici (strumenti × copie, reliquie, passiva). */
+  /** Statistiche dopo base + tutti i mod semplici (vitamine, strumenti × copie, reliquie, passiva). */
   stats: StatBlock
   build: Build
   data: GameData
@@ -89,11 +89,42 @@ export function labMaxStats(data: GameData): Partial<Record<StatKey, number>> {
   return out
 }
 
-/** Statistiche di base della build: crescita (stadio + Madurez), vitamine e, se attivo, Laboratorio. */
+/**
+ * Statistiche di base della build, come il gioco: statistiche della LINEA evolutiva (lineStatsMon),
+ * crescita max(stadio, Madurez) e, se attivo, Laboratorio. Una build di fine partita non ha evoluzioni in
+ * attesa (chi resta com'è cresce con la Madurez). Le vitamine sono un gruppo di mod a parte (vitaminMods).
+ */
 export function baseStatsFor(build: Build, data: GameData, mon: Mon): StatBlock {
-  const extra: Partial<Record<StatKey, number>> = { ...build.vitamins }
+  const extra: Partial<Record<StatKey, number>> = {}
   if (build.labMax) for (const [k, v] of Object.entries(labMaxStats(data)) as [StatKey, number][]) extra[k] = (extra[k] ?? 0) + v
-  return computeBaseStats(mon, growthStage(build.level, mon.evoStage), extra)
+  return computeBaseStats(lineStatsMon(mon), growthStage(build.level, mon.evoStage), extra)
+}
+
+/**
+ * Ogni livello di vitamina somma la rarità dell'offerta all'accumulo (comune 1; poi 1,2 / 1,45 / 1,75 / 2,1).
+ * La rarità è tirata a caso: il motore conta ogni livello a rarità comune (valore minimo garantito).
+ */
+export const VITAMIN_LEVEL_ACC = 1
+
+/** Mod di una vitamina con `levels` livelli, come il gioco: per × acc (add) o 1 + per × acc (mul), più gli extra. */
+export function vitaminModsOf(v: VitaminDef, levels: number): Mod[] {
+  const acc = levels * VITAMIN_LEVEL_ACC
+  const r = v.per * acc
+  return [v.kind === 'add' ? { stat: v.stat, add: r } : { stat: v.stat, mul: 1 + r }, ...(v.extra ?? []).map(e => ({ stat: e.stat, mul: 1 + e.mul * acc }))]
+}
+
+/**
+ * Statistiche che il punteggio usa. Un mod su un'altra statistica (oro, esperienza, fortuna, stati,
+ * difficoltà, …) non cambia il punteggio: la sorgente lo dichiara come "non valutato" invece di contarlo 0.
+ */
+export const SCORED_STATS: ReadonlySet<StatKey> = new Set<StatKey>([
+  'maxHp', 'regen', 'armor', 'evasion', 'shieldMax', 'moveSpeed', 'damage', 'physical', 'special', 'attackSpeed',
+  'projectiles', 'area', 'duration', 'critChance', 'critDamage', 'lifesteal', 'eliteDamage', 'healing', 'superEffective', 'megaCrit',
+])
+/** Motivo per i mod di `mods` su statistiche che il punteggio non usa (null se non ce ne sono). */
+export function unscoredReason(mods: Mod[]): string | null {
+  const stats = [...new Set(mods.map(m => m.stat).filter(st => !SCORED_STATS.has(st)))]
+  return stats.length ? `statistica non valutata: ${stats.join(', ')}` : null
 }
 
 const REASON_CONDITIONAL = 'effetto condizionale non modellato'
@@ -102,16 +133,22 @@ const REASON_PARAMS = 'passiva della reliquia con parametri non modellata'
 const REASON_RELIC_PASSIVE = 'passiva della reliquia non modellata'
 const REASON_NO_EFFECTS = 'Reliquia senza effetti noti: non valutata'
 const REASON_UNKNOWN = 'chiave sconosciuta nei dati di gioco'
+const REASON_PASSIVE_RUNTIME = 'effetti a runtime della passiva (condizioni, colpi, schivate…) non modellati'
+const REASON_RAIN = 'bonus con la pioggia non valutato'
+const REASON_DICE = 'Dado Trucado: statistica a caso, non valutata'
 
 const specialByKey = new Map(specialEffects.map(e => [e.key, e]))
 
-interface Source { key: string; copies: number; mods: Mod[]; unmodeledReason: string | null; group: 0 | 1 | 2 }
+interface Source { key: string; copies: number; mods: Mod[]; unmodeledReason: string | null; group: 0 | 1 | 2 | 3 }
 
-/** Gruppi del gioco: 0 strumenti, 1 passiva, 2 Reliquie. */
-const GROUPS = 3
+/**
+ * Gruppi di mod del gioco modellati: 0 strumenti, 1 passiva (con i mod per specie), 2 Reliquie, 3 vitamine.
+ * Il gioco ne ha altri (potenziamenti temporanei, alleati, spedizione, Forma Massima): condizionali.
+ */
+const GROUPS = 4
 
 /** Indici per chiave (a parità di chiave vince il primo, come `Array.find`). Cache per oggetto GameData. */
-interface Lookup { items: Map<string, ItemDef>; relics: Map<string, RelicDef>; mons: Map<string, Mon>; passives: Map<string, PassiveDef> }
+interface Lookup { items: Map<string, ItemDef>; relics: Map<string, RelicDef>; mons: Map<string, Mon>; passives: Map<string, PassiveDef>; vitamins: Map<string, VitaminDef>; extras: Map<string, SpeciesExtra[]> }
 // GameData è trattato come immutabile: le cache per identità non si invalidano.
 const lookupCache = new WeakMap<GameData, Lookup>()
 function byKey<T extends { key: string }>(xs: T[]): Map<string, T> {
@@ -122,7 +159,9 @@ function byKey<T extends { key: string }>(xs: T[]): Map<string, T> {
 function lookupOf(data: GameData): Lookup {
   let l = lookupCache.get(data)
   if (!l) {
-    l = { items: byKey(data.items), relics: byKey(data.relics), mons: byKey(data.mons), passives: byKey(data.passives) }
+    const extras = new Map<string, SpeciesExtra[]>()
+    for (const e of data.speciesExtras ?? []) extras.set(e.mon, [...(extras.get(e.mon) ?? []), e])
+    l = { items: byKey(data.items), relics: byKey(data.relics), mons: byKey(data.mons), passives: byKey(data.passives), vitamins: byKey(data.vitamins ?? []), extras }
     lookupCache.set(data, l)
   }
   return l
@@ -139,10 +178,14 @@ function relicReason(r: RelicDef): string | null {
   return r.passiveName.trim() !== '' || r.passiveDesc.trim() !== '' ? REASON_RELIC_PASSIVE : null
 }
 
-/** Una passiva del Pokémon (senza effetto speciale) senza mods né tick è un effetto condizionale. */
+/**
+ * Motivo per cui una passiva (senza effetto speciale) non è del tutto valutata: effetto periodico, effetti a
+ * runtime del gioco, oppure nessun effetto valutabile (né mods né bonus di tipo né danno subito).
+ */
 function passiveReason(p: PassiveDef): string | null {
   if (p.hasTick) return REASON_TICK
-  return p.mods.length === 0 ? REASON_CONDITIONAL : null
+  if (p.conditional) return REASON_PASSIVE_RUNTIME
+  return p.mods.length === 0 && !p.typeBoost && p.dmgTaken === undefined ? REASON_CONDITIONAL : null
 }
 
 export interface CollectedEffects {
@@ -152,8 +195,10 @@ export interface CollectedEffects {
   estimatedSources: string[]
   /** Somma dei bonus di tipo (additivi, da applicare con applyTypeBoost). */
   typeBoost: Partial<Record<PkType, number>>
-  /** I mod divisi nei gruppi del gioco (strumenti, Reliquie, passiva): da applicare con applyModGroups. */
+  /** I mod divisi nei gruppi del gioco (strumenti, passiva, Reliquie, vitamine): da applicare con applyModGroups. */
   groups: Mod[][]
+  /** Prodotto dei moltiplicatori del danno subito delle passive (es. 0,8). */
+  dmgTaken: number
 }
 
 /** Somma i bonus di tipo al moltiplicatore (partenza 1). Ritorna un nuovo StatBlock. */
@@ -183,10 +228,32 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   }
   const mon = ix.mons.get(build.monKey)
   if (!mon) unmodeled.push({ source: build.monKey, reason: REASON_UNKNOWN })
+  const typeBoost: Partial<Record<PkType, number>> = {}
+  let dmgTaken = 1
   if (mon?.passive) {
     const passive = ix.passives.get(mon.passive)
     if (!passive) unmodeled.push({ source: mon.passive, reason: REASON_UNKNOWN })
-    else sources.push({ key: passive.key, copies: 1, mods: passive.mods, unmodeledReason: passiveReason(passive), group: 1 })
+    else {
+      // Gruppo della passiva (gioco): i suoi mods più quelli legati alla specie (forme di Johto, passiva + specie).
+      const extras = (ix.extras.get(mon.key) ?? []).filter(e => !e.passive || e.passive === passive.key)
+      const mods = [...passive.mods, ...extras.flatMap(e => e.mods)]
+      sources.push({ key: passive.key, copies: 1, mods, unmodeledReason: passiveReason(passive), group: 1 })
+      if (extras.some(e => e.rain?.length)) unmodeled.push({ source: passive.key, reason: REASON_RAIN })
+      for (const t of Object.keys(passive.typeBoost ?? {}) as PkType[]) typeBoost[t] = (typeBoost[t] ?? 0) + (passive.typeBoost![t] ?? 0)
+      if (passive.dmgTaken !== undefined) dmgTaken *= passive.dmgTaken
+    }
+  } else if (mon) {
+    // Senza passiva i mod per specie (non legati a una passiva) valgono comunque.
+    const extras = (ix.extras.get(mon.key) ?? []).filter(e => !e.passive)
+    if (extras.length) sources.push({ key: mon.key, copies: 1, mods: extras.flatMap(e => e.mods), unmodeledReason: null, group: 1 })
+  }
+  for (const [key, levels] of Object.entries(build.vitamins)) {
+    if (!(levels > 0)) continue
+    const src = `vitamin:${key}`
+    const v = ix.vitamins.get(key)
+    if (!v) { unmodeled.push({ source: src, reason: REASON_UNKNOWN }); continue }
+    if (v.dice) { unmodeled.push({ source: src, reason: REASON_DICE }); continue }
+    sources.push({ key: src, copies: 1, mods: vitaminModsOf(v, levels), unmodeledReason: null, group: 3 })
   }
 
   const groups: Mod[][] = Array.from({ length: GROUPS }, () => [])
@@ -194,9 +261,10 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
 
   const stats = mon ? finalizeStats(applyModGroups(baseStatsFor(build, data, mon), groups)) : null
   const special: Mod[] = []
-  const typeBoost: Partial<Record<PkType, number>> = {}
 
   for (const s of sources) {
+    const unscored = unscoredReason(s.mods)
+    if (unscored) unmodeled.push({ source: s.key, reason: unscored })
     const effect = specialByKey.get(s.key)
     if (!effect) {
       if (s.unmodeledReason) unmodeled.push({ source: s.key, reason: s.unmodeledReason })
@@ -229,5 +297,5 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   }
 
   groups[0].push(...special)
-  return { mods: [...plain, ...special], unmodeled, estimatedSources, typeBoost, groups }
+  return { mods: [...plain, ...special], unmodeled, estimatedSources, typeBoost, groups, dmgTaken }
 }

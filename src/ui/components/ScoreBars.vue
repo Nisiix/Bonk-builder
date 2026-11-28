@@ -8,7 +8,7 @@ const props = defineProps<{ axes: ScoreBreakdown['axes']; objective: Objective }
 
 type Axis = keyof ScoreBreakdown['axes']
 const AXES: { key: Axis; label: string }[] = [
-  { key: 'dps', label: 'DPS' },
+  { key: 'dps', label: 'DPS sui boss' },
   { key: 'ehp', label: 'Resistenza' },
   { key: 'clear', label: 'Pulizia' },
 ]

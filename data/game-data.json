@@ -1,6 +1,6 @@
 {
   "version": "v0.10.42",
-  "extractedAt": "2026-11-28T15:18:42.939Z",
+  "extractedAt": "2026-11-28T15:50:03.650Z",
   "mons": [
     {
       "key": "bulbasaur",
@@ -33,7 +33,15 @@
         "worry-seed",
         "power-whip"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 83,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "ivysaur",
@@ -66,7 +74,15 @@
         "worry-seed",
         "power-whip"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 83,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "venusaur",
@@ -101,7 +117,15 @@
         "worry-seed",
         "power-whip"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 83,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "charmander",
@@ -131,7 +155,15 @@
         "inferno",
         "flare-blitz"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     {
       "key": "charmeleon",
@@ -161,7 +193,15 @@
         "inferno",
         "flare-blitz"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     {
       "key": "charizard",
@@ -195,7 +235,15 @@
         "inferno",
         "flare-blitz"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     {
       "key": "squirtle",
@@ -225,7 +273,15 @@
         "shell-smash",
         "wave-crash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 79,
+        "atk": 83,
+        "def": 100,
+        "spa": 85,
+        "spd": 105,
+        "spe": 78
+      }
     },
     {
       "key": "wartortle",
@@ -255,7 +311,15 @@
         "shell-smash",
         "wave-crash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 79,
+        "atk": 83,
+        "def": 100,
+        "spa": 85,
+        "spd": 105,
+        "spe": 78
+      }
     },
     {
       "key": "blastoise",
@@ -286,7 +350,15 @@
         "shell-smash",
         "wave-crash"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 79,
+        "atk": 83,
+        "def": 100,
+        "spa": 85,
+        "spd": 105,
+        "spe": 78
+      }
     },
     {
       "key": "caterpie",
@@ -310,7 +382,15 @@
         "bug-buzz",
         "tackle"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     {
       "key": "metapod",
@@ -334,7 +414,15 @@
         "bug-buzz",
         "tackle"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     {
       "key": "butterfree",
@@ -371,7 +459,15 @@
         "rage-powder",
         "quiver-dance"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 60,
+        "atk": 45,
+        "def": 50,
+        "spa": 90,
+        "spd": 80,
+        "spe": 70
+      }
     },
     {
       "key": "weedle",
@@ -397,7 +493,15 @@
         "string-shot",
         "bug-bite"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 40,
+        "spa": 45,
+        "spd": 80,
+        "spe": 75
+      }
     },
     {
       "key": "kakuna",
@@ -423,7 +527,15 @@
         "string-shot",
         "bug-bite"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 40,
+        "spa": 45,
+        "spd": 80,
+        "spe": 75
+      }
     },
     {
       "key": "beedrill",
@@ -457,7 +569,15 @@
         "endeavor",
         "fell-stinger"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 40,
+        "spa": 45,
+        "spd": 80,
+        "spe": 75
+      }
     },
     {
       "key": "pidgey",
@@ -489,7 +609,15 @@
         "aerial-ace",
         "air-slash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 83,
+        "atk": 80,
+        "def": 75,
+        "spa": 70,
+        "spd": 70,
+        "spe": 101
+      }
     },
     {
       "key": "pidgeotto",
@@ -521,7 +649,15 @@
         "aerial-ace",
         "air-slash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 83,
+        "atk": 80,
+        "def": 75,
+        "spa": 70,
+        "spd": 70,
+        "spe": 101
+      }
     },
     {
       "key": "pidgeot",
@@ -553,7 +689,15 @@
         "aerial-ace",
         "air-slash"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 83,
+        "atk": 80,
+        "def": 75,
+        "spa": 70,
+        "spd": 70,
+        "spe": 101
+      }
     },
     {
       "key": "rattata",
@@ -584,7 +728,15 @@
         "sucker-punch",
         "endeavor"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 81,
+        "def": 60,
+        "spa": 50,
+        "spd": 70,
+        "spe": 97
+      }
     },
     {
       "key": "raticate",
@@ -617,7 +769,15 @@
         "sucker-punch",
         "endeavor"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 81,
+        "def": 60,
+        "spa": 50,
+        "spd": 70,
+        "spe": 97
+      }
     },
     {
       "key": "spearow",
@@ -646,7 +806,15 @@
         "take-down",
         "agility"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 65,
+        "spa": 61,
+        "spd": 61,
+        "spe": 100
+      }
     },
     {
       "key": "fearow",
@@ -676,7 +844,15 @@
         "take-down",
         "agility"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 65,
+        "spa": 61,
+        "spd": 61,
+        "spe": 100
+      }
     },
     {
       "key": "ekans",
@@ -709,7 +885,15 @@
         "belch",
         "coil"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 95,
+        "def": 69,
+        "spa": 65,
+        "spd": 79,
+        "spe": 80
+      }
     },
     {
       "key": "arbok",
@@ -746,7 +930,15 @@
         "belch",
         "coil"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 95,
+        "def": 69,
+        "spa": 65,
+        "spd": 79,
+        "spe": 80
+      }
     },
     {
       "key": "pikachu",
@@ -782,7 +974,15 @@
         "discharge",
         "light-screen"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 90,
+        "def": 55,
+        "spa": 90,
+        "spd": 80,
+        "spe": 110
+      }
     },
     {
       "key": "raichu",
@@ -819,7 +1019,15 @@
         "play-nice",
         "nuzzle"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 60,
+        "atk": 90,
+        "def": 55,
+        "spa": 90,
+        "spd": 80,
+        "spe": 110
+      }
     },
     {
       "key": "sandshrew",
@@ -854,7 +1062,15 @@
         "sandstorm",
         "earthquake"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 100,
+        "def": 110,
+        "spa": 45,
+        "spd": 55,
+        "spe": 65
+      }
     },
     {
       "key": "sandslash",
@@ -890,7 +1106,15 @@
         "earthquake",
         "agility"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 100,
+        "def": 110,
+        "spa": 45,
+        "spd": 55,
+        "spe": 65
+      }
     },
     {
       "key": "nidoran-f",
@@ -920,7 +1144,15 @@
         "crunch",
         "earth-power"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 92,
+        "def": 87,
+        "spa": 75,
+        "spd": 85,
+        "spe": 76
+      }
     },
     {
       "key": "nidorina",
@@ -950,7 +1182,15 @@
         "crunch",
         "earth-power"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 92,
+        "def": 87,
+        "spa": 75,
+        "spd": 85,
+        "spe": 76
+      }
     },
     {
       "key": "nidoqueen",
@@ -982,7 +1222,15 @@
         "toxic-spikes",
         "earth-power"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 92,
+        "def": 87,
+        "spa": 75,
+        "spd": 85,
+        "spe": 76
+      }
     },
     {
       "key": "nidoran-m",
@@ -1012,7 +1260,15 @@
         "toxic",
         "poison-jab"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 81,
+        "atk": 102,
+        "def": 77,
+        "spa": 85,
+        "spd": 75,
+        "spe": 85
+      }
     },
     {
       "key": "nidorino",
@@ -1042,7 +1298,15 @@
         "toxic",
         "poison-jab"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 81,
+        "atk": 102,
+        "def": 77,
+        "spa": 85,
+        "spd": 75,
+        "spe": 85
+      }
     },
     {
       "key": "nidoking",
@@ -1075,7 +1339,15 @@
         "poison-jab",
         "sludge-wave"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 81,
+        "atk": 102,
+        "def": 77,
+        "spa": 85,
+        "spd": 75,
+        "spe": 85
+      }
     },
     {
       "key": "clefairy",
@@ -1111,7 +1383,15 @@
         "follow-me",
         "cosmic-power"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 70,
+        "def": 73,
+        "spa": 95,
+        "spd": 90,
+        "spe": 60
+      }
     },
     {
       "key": "clefable",
@@ -1147,7 +1427,15 @@
         "follow-me",
         "cosmic-power"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 95,
+        "atk": 70,
+        "def": 73,
+        "spa": 95,
+        "spd": 90,
+        "spe": 60
+      }
     },
     {
       "key": "vulpix",
@@ -1180,7 +1468,15 @@
         "inferno",
         "fire-blast"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 73,
+        "atk": 76,
+        "def": 75,
+        "spa": 81,
+        "spd": 100,
+        "spe": 100
+      }
     },
     {
       "key": "ninetales",
@@ -1213,7 +1509,15 @@
         "inferno",
         "fire-blast"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 73,
+        "atk": 76,
+        "def": 75,
+        "spa": 81,
+        "spd": 100,
+        "spe": 100
+      }
     },
     {
       "key": "jigglypuff",
@@ -1250,7 +1554,15 @@
         "gyro-ball",
         "double-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 140,
+        "atk": 70,
+        "def": 45,
+        "spa": 85,
+        "spd": 50,
+        "spe": 45
+      }
     },
     {
       "key": "wigglytuff",
@@ -1288,7 +1600,15 @@
         "disarming-voice",
         "play-rough"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 140,
+        "atk": 70,
+        "def": 45,
+        "spa": 85,
+        "spd": 50,
+        "spe": 45
+      }
     },
     {
       "key": "zubat",
@@ -1317,7 +1637,15 @@
         "cross-poison",
         "air-slash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 70,
+        "spa": 65,
+        "spd": 75,
+        "spe": 90
+      }
     },
     {
       "key": "golbat",
@@ -1346,7 +1674,15 @@
         "cross-poison",
         "air-slash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 70,
+        "spa": 65,
+        "spd": 75,
+        "spe": 90
+      }
     },
     {
       "key": "oddish",
@@ -1380,7 +1716,15 @@
         "moonblast",
         "moonlight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 85,
+        "spa": 110,
+        "spd": 90,
+        "spe": 50
+      }
     },
     {
       "key": "gloom",
@@ -1414,7 +1758,15 @@
         "moonblast",
         "moonlight"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 85,
+        "spa": 110,
+        "spd": 90,
+        "spe": 50
+      }
     },
     {
       "key": "vileplume",
@@ -1448,7 +1800,15 @@
         "moonlight",
         "moonblast"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 85,
+        "spa": 110,
+        "spd": 90,
+        "spe": 50
+      }
     },
     {
       "key": "paras",
@@ -1476,7 +1836,15 @@
         "venoshock",
         "x-scissor"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 95,
+        "def": 80,
+        "spa": 60,
+        "spd": 80,
+        "spe": 30
+      }
     },
     {
       "key": "parasect",
@@ -1504,7 +1872,15 @@
         "venoshock",
         "x-scissor"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 95,
+        "def": 80,
+        "spa": 60,
+        "spd": 80,
+        "spe": 30
+      }
     },
     {
       "key": "venonat",
@@ -1540,7 +1916,15 @@
         "poison-fang",
         "psychic"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 65,
+        "def": 60,
+        "spa": 90,
+        "spd": 75,
+        "spe": 90
+      }
     },
     {
       "key": "venomoth",
@@ -1578,7 +1962,15 @@
         "poison-fang",
         "psychic"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 65,
+        "def": 60,
+        "spa": 90,
+        "spd": 75,
+        "spe": 90
+      }
     },
     {
       "key": "diglett",
@@ -1610,7 +2002,15 @@
         "earth-power",
         "earthquake"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 35,
+        "atk": 100,
+        "def": 50,
+        "spa": 50,
+        "spd": 70,
+        "spe": 120
+      }
     },
     {
       "key": "dugtrio",
@@ -1644,7 +2044,15 @@
         "earth-power",
         "earthquake"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 35,
+        "atk": 100,
+        "def": 50,
+        "spa": 50,
+        "spd": 70,
+        "spe": 120
+      }
     },
     {
       "key": "meowth",
@@ -1674,7 +2082,15 @@
         "slash",
         "nasty-plot"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 70,
+        "def": 60,
+        "spa": 65,
+        "spd": 65,
+        "spe": 115
+      }
     },
     {
       "key": "persian",
@@ -1705,7 +2121,15 @@
         "slash",
         "nasty-plot"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 70,
+        "def": 60,
+        "spa": 65,
+        "spd": 65,
+        "spe": 115
+      }
     },
     {
       "key": "psyduck",
@@ -1735,7 +2159,15 @@
         "disable",
         "screech"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 78,
+        "spa": 95,
+        "spd": 80,
+        "spe": 85
+      }
     },
     {
       "key": "golduck",
@@ -1767,7 +2199,15 @@
         "screech",
         "hydro-pump"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 78,
+        "spa": 95,
+        "spd": 80,
+        "spe": 85
+      }
     },
     {
       "key": "mankey",
@@ -1800,7 +2240,15 @@
         "screech",
         "outrage"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 105,
+        "def": 60,
+        "spa": 60,
+        "spd": 70,
+        "spe": 95
+      }
     },
     {
       "key": "primeape",
@@ -1834,7 +2282,15 @@
         "outrage",
         "covet"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 105,
+        "def": 60,
+        "spa": 60,
+        "spd": 70,
+        "spe": 95
+      }
     },
     {
       "key": "growlithe",
@@ -1867,7 +2323,15 @@
         "play-rough",
         "reversal"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 110,
+        "def": 80,
+        "spa": 100,
+        "spd": 80,
+        "spe": 95
+      }
     },
     {
       "key": "arcanine",
@@ -1900,7 +2364,15 @@
         "play-rough",
         "flamethrower"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 110,
+        "def": 80,
+        "spa": 100,
+        "spd": 80,
+        "spe": 95
+      }
     },
     {
       "key": "poliwag",
@@ -1932,7 +2404,15 @@
         "belly-drum",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 95,
+        "def": 95,
+        "spa": 70,
+        "spd": 90,
+        "spe": 70
+      }
     },
     {
       "key": "poliwhirl",
@@ -1964,7 +2444,15 @@
         "belly-drum",
         "double-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 95,
+        "def": 95,
+        "spa": 70,
+        "spd": 90,
+        "spe": 70
+      }
     },
     {
       "key": "poliwrath",
@@ -1998,7 +2486,15 @@
         "belly-drum",
         "double-edge"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 95,
+        "def": 95,
+        "spa": 70,
+        "spd": 90,
+        "spe": 70
+      }
     },
     {
       "key": "abra",
@@ -2021,7 +2517,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 50,
+        "def": 45,
+        "spa": 135,
+        "spd": 95,
+        "spe": 120
+      }
     },
     {
       "key": "kadabra",
@@ -2048,7 +2552,15 @@
         "psycho-cut",
         "zen-headbutt"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 50,
+        "def": 45,
+        "spa": 135,
+        "spd": 95,
+        "spe": 120
+      }
     },
     {
       "key": "alakazam",
@@ -2075,7 +2587,15 @@
         "psycho-cut",
         "zen-headbutt"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 55,
+        "atk": 50,
+        "def": 45,
+        "spa": 135,
+        "spd": 95,
+        "spe": 120
+      }
     },
     {
       "key": "machop",
@@ -2106,7 +2626,15 @@
         "double-edge",
         "close-combat"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 130,
+        "def": 80,
+        "spa": 65,
+        "spd": 85,
+        "spe": 55
+      }
     },
     {
       "key": "machoke",
@@ -2137,7 +2665,15 @@
         "double-edge",
         "close-combat"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 130,
+        "def": 80,
+        "spa": 65,
+        "spd": 85,
+        "spe": 55
+      }
     },
     {
       "key": "machamp",
@@ -2169,7 +2705,15 @@
         "double-edge",
         "close-combat"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 130,
+        "def": 80,
+        "spa": 65,
+        "spd": 85,
+        "spe": 55
+      }
     },
     {
       "key": "bellsprout",
@@ -2203,7 +2747,15 @@
         "razor-leaf",
         "poison-jab"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 105,
+        "def": 65,
+        "spa": 100,
+        "spd": 70,
+        "spe": 70
+      }
     },
     {
       "key": "weepinbell",
@@ -2237,7 +2789,15 @@
         "razor-leaf",
         "poison-jab"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 105,
+        "def": 65,
+        "spa": 100,
+        "spd": 70,
+        "spe": 70
+      }
     },
     {
       "key": "victreebel",
@@ -2273,7 +2833,15 @@
         "acid",
         "poison-jab"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 80,
+        "atk": 105,
+        "def": 65,
+        "spa": 100,
+        "spd": 70,
+        "spe": 70
+      }
     },
     {
       "key": "tentacool",
@@ -2311,7 +2879,15 @@
         "sludge-wave",
         "hydro-pump"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 70,
+        "def": 65,
+        "spa": 80,
+        "spd": 120,
+        "spe": 100
+      }
     },
     {
       "key": "tentacruel",
@@ -2349,7 +2925,15 @@
         "sludge-wave",
         "hydro-pump"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 70,
+        "def": 65,
+        "spa": 80,
+        "spd": 120,
+        "spe": 100
+      }
     },
     {
       "key": "geodude",
@@ -2384,7 +2968,15 @@
         "double-edge",
         "stone-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 120,
+        "def": 130,
+        "spa": 55,
+        "spd": 65,
+        "spe": 45
+      }
     },
     {
       "key": "graveler",
@@ -2419,7 +3011,15 @@
         "double-edge",
         "stone-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 120,
+        "def": 130,
+        "spa": 55,
+        "spd": 65,
+        "spe": 45
+      }
     },
     {
       "key": "golem",
@@ -2455,7 +3055,15 @@
         "double-edge",
         "stone-edge"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 80,
+        "atk": 120,
+        "def": 130,
+        "spa": 55,
+        "spd": 65,
+        "spe": 45
+      }
     },
     {
       "key": "ponyta",
@@ -2486,7 +3094,15 @@
         "double-edge",
         "flare-blitz"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 100,
+        "def": 70,
+        "spa": 80,
+        "spd": 80,
+        "spe": 105
+      }
     },
     {
       "key": "rapidash",
@@ -2517,7 +3133,15 @@
         "double-edge",
         "flare-blitz"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 100,
+        "def": 70,
+        "spa": 80,
+        "spd": 80,
+        "spe": 105
+      }
     },
     {
       "key": "slowpoke",
@@ -2551,7 +3175,15 @@
         "psychic",
         "rain-dance"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 95,
+        "atk": 75,
+        "def": 110,
+        "spa": 100,
+        "spd": 80,
+        "spe": 30
+      }
     },
     {
       "key": "slowbro",
@@ -2585,7 +3217,15 @@
         "psychic",
         "rain-dance"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 75,
+        "def": 110,
+        "spa": 100,
+        "spd": 80,
+        "spe": 30
+      }
     },
     {
       "key": "magnemite",
@@ -2620,7 +3260,15 @@
         "lock-on",
         "zap-cannon"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 50,
+        "atk": 60,
+        "def": 95,
+        "spa": 120,
+        "spd": 70,
+        "spe": 70
+      }
     },
     {
       "key": "magneton",
@@ -2657,7 +3305,15 @@
         "lock-on",
         "zap-cannon"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 60,
+        "def": 95,
+        "spa": 120,
+        "spd": 70,
+        "spe": 70
+      }
     },
     {
       "key": "farfetchd",
@@ -2691,7 +3347,15 @@
         "leaf-blade",
         "agility"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 52,
+        "atk": 90,
+        "def": 55,
+        "spa": 58,
+        "spd": 62,
+        "spe": 60
+      }
     },
     {
       "key": "doduo",
@@ -2723,7 +3387,15 @@
         "endeavor",
         "thrash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 110,
+        "def": 70,
+        "spa": 60,
+        "spd": 60,
+        "spe": 110
+      }
     },
     {
       "key": "dodrio",
@@ -2756,7 +3428,15 @@
         "endeavor",
         "thrash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 110,
+        "def": 70,
+        "spa": 60,
+        "spd": 60,
+        "spe": 110
+      }
     },
     {
       "key": "seel",
@@ -2791,7 +3471,15 @@
         "safeguard",
         "snowscape"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 70,
+        "def": 80,
+        "spa": 70,
+        "spd": 95,
+        "spe": 70
+      }
     },
     {
       "key": "dewgong",
@@ -2827,7 +3515,15 @@
         "snowscape",
         "charm"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 70,
+        "def": 80,
+        "spa": 70,
+        "spd": 95,
+        "spe": 70
+      }
     },
     {
       "key": "grimer",
@@ -2860,7 +3556,15 @@
         "gunk-shot",
         "acid-armor"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 105,
+        "atk": 105,
+        "def": 75,
+        "spa": 65,
+        "spd": 100,
+        "spe": 50
+      }
     },
     {
       "key": "muk",
@@ -2893,7 +3597,15 @@
         "gunk-shot",
         "acid-armor"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 105,
+        "atk": 105,
+        "def": 75,
+        "spa": 65,
+        "spd": 100,
+        "spe": 50
+      }
     },
     {
       "key": "shellder",
@@ -2926,7 +3638,15 @@
         "shell-smash",
         "hydro-pump"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 50,
+        "atk": 95,
+        "def": 180,
+        "spa": 85,
+        "spd": 45,
+        "spe": 70
+      }
     },
     {
       "key": "cloyster",
@@ -2962,7 +3682,15 @@
         "shell-smash",
         "razor-shell"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 95,
+        "def": 180,
+        "spa": 85,
+        "spd": 45,
+        "spe": 70
+      }
     },
     {
       "key": "gastly",
@@ -2994,7 +3722,15 @@
         "destiny-bond",
         "dream-eater"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 65,
+        "def": 60,
+        "spa": 130,
+        "spd": 75,
+        "spe": 110
+      }
     },
     {
       "key": "haunter",
@@ -3027,7 +3763,15 @@
         "destiny-bond",
         "dream-eater"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 65,
+        "def": 60,
+        "spa": 130,
+        "spd": 75,
+        "spe": 110
+      }
     },
     {
       "key": "gengar",
@@ -3061,7 +3805,15 @@
         "destiny-bond",
         "dream-eater"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 60,
+        "atk": 65,
+        "def": 60,
+        "spa": 130,
+        "spd": 75,
+        "spe": 110
+      }
     },
     {
       "key": "onix",
@@ -3090,7 +3842,15 @@
         "rock-slide",
         "high-horsepower"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 35,
+        "atk": 45,
+        "def": 160,
+        "spa": 30,
+        "spd": 45,
+        "spe": 70
+      }
     },
     {
       "key": "drowzee",
@@ -3125,7 +3885,15 @@
         "psyshock",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 85,
+        "atk": 73,
+        "def": 70,
+        "spa": 73,
+        "spd": 115,
+        "spe": 67
+      }
     },
     {
       "key": "hypno",
@@ -3160,7 +3928,15 @@
         "psyshock",
         "future-sight"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 85,
+        "atk": 73,
+        "def": 70,
+        "spa": 73,
+        "spd": 115,
+        "spe": 67
+      }
     },
     {
       "key": "krabby",
@@ -3192,7 +3968,15 @@
         "slam",
         "swords-dance"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 130,
+        "def": 115,
+        "spa": 50,
+        "spd": 50,
+        "spe": 75
+      }
     },
     {
       "key": "kingler",
@@ -3226,7 +4010,15 @@
         "slam",
         "swords-dance"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 130,
+        "def": 115,
+        "spa": 50,
+        "spd": 50,
+        "spe": 75
+      }
     },
     {
       "key": "voltorb",
@@ -3263,7 +4055,15 @@
         "gyro-ball",
         "mirror-coat"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 50,
+        "def": 70,
+        "spa": 80,
+        "spd": 80,
+        "spe": 150
+      }
     },
     {
       "key": "electrode",
@@ -3300,7 +4100,15 @@
         "gyro-ball",
         "mirror-coat"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 50,
+        "def": 70,
+        "spa": 80,
+        "spd": 80,
+        "spe": 150
+      }
     },
     {
       "key": "exeggcute",
@@ -3334,7 +4142,15 @@
         "worry-seed",
         "solar-beam"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 95,
+        "atk": 95,
+        "def": 85,
+        "spa": 125,
+        "spd": 75,
+        "spe": 55
+      }
     },
     {
       "key": "exeggutor",
@@ -3371,7 +4187,15 @@
         "leaf-storm",
         "psyshock"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 95,
+        "def": 85,
+        "spa": 125,
+        "spd": 75,
+        "spe": 55
+      }
     },
     {
       "key": "cubone",
@@ -3403,7 +4227,15 @@
         "thrash",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 80,
+        "def": 110,
+        "spa": 50,
+        "spd": 80,
+        "spe": 45
+      }
     },
     {
       "key": "marowak",
@@ -3435,7 +4267,15 @@
         "thrash",
         "double-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 80,
+        "def": 110,
+        "spa": 50,
+        "spd": 80,
+        "spe": 45
+      }
     },
     {
       "key": "hitmonlee",
@@ -3471,7 +4311,15 @@
         "reversal",
         "axe-kick"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 120,
+        "def": 53,
+        "spa": 35,
+        "spd": 110,
+        "spe": 87
+      }
     },
     {
       "key": "hitmonchan",
@@ -3506,7 +4354,15 @@
         "close-combat",
         "counter"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 105,
+        "def": 79,
+        "spa": 35,
+        "spd": 110,
+        "spe": 76
+      }
     },
     {
       "key": "lickitung",
@@ -3535,7 +4391,15 @@
         "rollout",
         "giga-impact"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 55,
+        "def": 75,
+        "spa": 60,
+        "spd": 75,
+        "spe": 30
+      }
     },
     {
       "key": "koffing",
@@ -3566,7 +4430,15 @@
         "belch",
         "destiny-bond"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 120,
+        "spa": 85,
+        "spd": 70,
+        "spe": 60
+      }
     },
     {
       "key": "weezing",
@@ -3599,7 +4471,15 @@
         "belch",
         "destiny-bond"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 90,
+        "def": 120,
+        "spa": 85,
+        "spd": 70,
+        "spe": 60
+      }
     },
     {
       "key": "rhyhorn",
@@ -3634,7 +4514,15 @@
         "megahorn",
         "horn-drill"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 105,
+        "atk": 130,
+        "def": 120,
+        "spa": 45,
+        "spd": 45,
+        "spe": 40
+      }
     },
     {
       "key": "rhydon",
@@ -3670,7 +4558,15 @@
         "megahorn",
         "horn-drill"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 105,
+        "atk": 130,
+        "def": 120,
+        "spa": 45,
+        "spd": 45,
+        "spe": 40
+      }
     },
     {
       "key": "chansey",
@@ -3705,7 +4601,15 @@
         "double-edge",
         "last-resort"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 250,
+        "atk": 5,
+        "def": 5,
+        "spa": 35,
+        "spd": 105,
+        "spe": 50
+      }
     },
     {
       "key": "tangela",
@@ -3736,7 +4640,15 @@
         "ancient-power",
         "sleep-powder"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 55,
+        "def": 115,
+        "spa": 100,
+        "spd": 40,
+        "spe": 60
+      }
     },
     {
       "key": "kangaskhan",
@@ -3769,7 +4681,15 @@
         "outrage",
         "last-resort"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 105,
+        "atk": 95,
+        "def": 80,
+        "spa": 40,
+        "spd": 80,
+        "spe": 90
+      }
     },
     {
       "key": "horsea",
@@ -3802,7 +4722,15 @@
         "dragon-dance",
         "rain-dance"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 65,
+        "def": 95,
+        "spa": 95,
+        "spd": 45,
+        "spe": 85
+      }
     },
     {
       "key": "seadra",
@@ -3835,7 +4763,15 @@
         "dragon-dance",
         "rain-dance"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 65,
+        "def": 95,
+        "spa": 95,
+        "spd": 45,
+        "spe": 85
+      }
     },
     {
       "key": "goldeen",
@@ -3869,7 +4805,15 @@
         "megahorn",
         "horn-drill"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 92,
+        "def": 65,
+        "spa": 65,
+        "spd": 80,
+        "spe": 68
+      }
     },
     {
       "key": "seaking",
@@ -3903,7 +4847,15 @@
         "megahorn",
         "horn-drill"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 92,
+        "def": 65,
+        "spa": 65,
+        "spd": 80,
+        "spe": 68
+      }
     },
     {
       "key": "staryu",
@@ -3938,7 +4890,15 @@
         "cosmic-power",
         "hydro-pump"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 75,
+        "def": 85,
+        "spa": 100,
+        "spd": 85,
+        "spe": 115
+      }
     },
     {
       "key": "starmie",
@@ -3974,7 +4934,15 @@
         "brine",
         "power-gem"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 75,
+        "def": 85,
+        "spa": 100,
+        "spd": 85,
+        "spe": 115
+      }
     },
     {
       "key": "mr-mime",
@@ -4005,7 +4973,15 @@
         "calm-mind",
         "dazzling-gleam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 40,
+        "atk": 45,
+        "def": 65,
+        "spa": 100,
+        "spd": 120,
+        "spe": 90
+      }
     },
     {
       "key": "scyther",
@@ -4036,7 +5012,15 @@
         "agility",
         "swords-dance"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 110,
+        "def": 80,
+        "spa": 55,
+        "spd": 80,
+        "spe": 105
+      }
     },
     {
       "key": "jynx",
@@ -4072,7 +5056,15 @@
         "mean-look",
         "blizzard"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 50,
+        "def": 35,
+        "spa": 115,
+        "spd": 95,
+        "spe": 95
+      }
     },
     {
       "key": "electabuzz",
@@ -4108,7 +5100,15 @@
         "thunder",
         "giga-impact"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 83,
+        "def": 57,
+        "spa": 95,
+        "spd": 85,
+        "spe": 105
+      }
     },
     {
       "key": "magmar",
@@ -4142,7 +5142,15 @@
         "fire-blast",
         "hyper-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 95,
+        "def": 57,
+        "spa": 100,
+        "spd": 85,
+        "spe": 93
+      }
     },
     {
       "key": "pinsir",
@@ -4175,7 +5183,15 @@
         "submission",
         "guillotine"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 125,
+        "def": 100,
+        "spa": 55,
+        "spd": 70,
+        "spe": 85
+      }
     },
     {
       "key": "tauros",
@@ -4207,7 +5223,15 @@
         "double-edge",
         "giga-impact"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 100,
+        "def": 95,
+        "spa": 40,
+        "spd": 70,
+        "spe": 110
+      }
     },
     {
       "key": "magikarp",
@@ -4230,7 +5254,15 @@
         "waterfall",
         "hyper-beam"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 95,
+        "atk": 125,
+        "def": 79,
+        "spa": 60,
+        "spd": 100,
+        "spe": 81
+      }
     },
     {
       "key": "gyarados",
@@ -4267,7 +5299,15 @@
         "hurricane",
         "thrash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 125,
+        "def": 79,
+        "spa": 60,
+        "spd": 100,
+        "spe": 81
+      }
     },
     {
       "key": "lapras",
@@ -4303,7 +5343,15 @@
         "perish-song",
         "sheer-cold"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 130,
+        "atk": 85,
+        "def": 80,
+        "spa": 85,
+        "spd": 95,
+        "spe": 60
+      }
     },
     {
       "key": "ditto",
@@ -4326,7 +5374,15 @@
         "copycat",
         "sketch"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 48,
+        "atk": 48,
+        "def": 48,
+        "spa": 48,
+        "spd": 48,
+        "spe": 48
+      }
     },
     {
       "key": "eevee",
@@ -4356,7 +5412,15 @@
         "charm",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 86.66666666666667,
+        "atk": 86.66666666666667,
+        "def": 60,
+        "spa": 105,
+        "spd": 100,
+        "spe": 86.66666666666667
+      }
     },
     {
       "key": "vaporeon",
@@ -4393,7 +5457,15 @@
         "acid-armor",
         "hydro-pump"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 130,
+        "atk": 65,
+        "def": 60,
+        "spa": 110,
+        "spd": 95,
+        "spe": 65
+      }
     },
     {
       "key": "jolteon",
@@ -4431,7 +5503,15 @@
         "agility",
         "thunder"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 65,
+        "def": 60,
+        "spa": 110,
+        "spd": 95,
+        "spe": 130
+      }
     },
     {
       "key": "flareon",
@@ -4468,7 +5548,15 @@
         "scary-face",
         "flare-blitz"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 130,
+        "def": 60,
+        "spa": 95,
+        "spd": 110,
+        "spe": 65
+      }
     },
     {
       "key": "porygon",
@@ -4499,7 +5587,15 @@
         "double-edge",
         "zap-cannon"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 60,
+        "def": 70,
+        "spa": 85,
+        "spd": 75,
+        "spe": 40
+      }
     },
     {
       "key": "omanyte",
@@ -4533,7 +5629,15 @@
         "shell-smash",
         "hydro-pump"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 60,
+        "def": 125,
+        "spa": 115,
+        "spd": 70,
+        "spe": 55
+      }
     },
     {
       "key": "omastar",
@@ -4568,7 +5672,15 @@
         "shell-smash",
         "hydro-pump"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 60,
+        "def": 125,
+        "spa": 115,
+        "spd": 70,
+        "spe": 55
+      }
     },
     {
       "key": "kabuto",
@@ -4601,7 +5713,15 @@
         "metal-sound",
         "stone-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 115,
+        "def": 105,
+        "spa": 65,
+        "spd": 70,
+        "spe": 80
+      }
     },
     {
       "key": "kabutops",
@@ -4637,7 +5757,15 @@
         "metal-sound",
         "stone-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 115,
+        "def": 105,
+        "spa": 65,
+        "spd": 70,
+        "spe": 80
+      }
     },
     {
       "key": "aerodactyl",
@@ -4674,7 +5802,15 @@
         "hyper-beam",
         "giga-impact"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 105,
+        "def": 65,
+        "spa": 60,
+        "spd": 75,
+        "spe": 130
+      }
     },
     {
       "key": "snorlax",
@@ -4715,7 +5851,15 @@
         "belly-drum",
         "belch"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 160,
+        "atk": 110,
+        "def": 65,
+        "spa": 65,
+        "spd": 110,
+        "spe": 30
+      }
     },
     {
       "key": "articuno",
@@ -4750,7 +5894,15 @@
         "blizzard",
         "sheer-cold"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 85,
+        "def": 100,
+        "spa": 95,
+        "spd": 125,
+        "spe": 85
+      }
     },
     {
       "key": "zapdos",
@@ -4787,7 +5939,15 @@
         "thunder",
         "zap-cannon"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 90,
+        "def": 85,
+        "spa": 125,
+        "spd": 90,
+        "spe": 100
+      }
     },
     {
       "key": "moltres",
@@ -4822,7 +5982,15 @@
         "hurricane",
         "sky-attack"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 100,
+        "def": 90,
+        "spa": 125,
+        "spd": 85,
+        "spe": 90
+      }
     },
     {
       "key": "dratini",
@@ -4857,7 +6025,15 @@
         "outrage",
         "hyper-beam"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 91,
+        "atk": 134,
+        "def": 95,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "dragonair",
@@ -4892,7 +6068,15 @@
         "outrage",
         "hyper-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 91,
+        "atk": 134,
+        "def": 95,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "dragonite",
@@ -4933,7 +6117,15 @@
         "dragon-dance",
         "hyper-beam"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 91,
+        "atk": 134,
+        "def": 95,
+        "spa": 100,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "mewtwo",
@@ -4966,7 +6158,15 @@
         "mist",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 106,
+        "atk": 110,
+        "def": 90,
+        "spa": 154,
+        "spd": 90,
+        "spe": 130
+      }
     },
     {
       "key": "mew",
@@ -4994,7 +6194,15 @@
         "metronome",
         "transform"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 100,
+        "atk": 100,
+        "def": 100,
+        "spa": 100,
+        "spd": 100,
+        "spe": 100
+      }
     },
     {
       "key": "chikorita",
@@ -5027,7 +6235,15 @@
         "giga-drain",
         "solar-beam"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 100,
+        "spa": 83,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "bayleef",
@@ -5060,7 +6276,15 @@
         "giga-drain",
         "solar-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 100,
+        "spa": 83,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "meganium",
@@ -5095,7 +6319,15 @@
         "giga-drain",
         "solar-beam"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 80,
+        "atk": 82,
+        "def": 100,
+        "spa": 83,
+        "spd": 100,
+        "spe": 80
+      }
     },
     {
       "key": "cyndaquil",
@@ -5131,7 +6363,15 @@
         "overheat",
         "eruption"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     {
       "key": "quilava",
@@ -5167,7 +6407,15 @@
         "overheat",
         "eruption"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     {
       "key": "typhlosion",
@@ -5204,7 +6452,15 @@
         "rollout",
         "overheat"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 78,
+        "atk": 84,
+        "def": 78,
+        "spa": 109,
+        "spd": 85,
+        "spe": 100
+      }
     },
     {
       "key": "totodile",
@@ -5239,7 +6495,15 @@
         "superpower",
         "hydro-pump"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 85,
+        "atk": 105,
+        "def": 100,
+        "spa": 79,
+        "spd": 83,
+        "spe": 78
+      }
     },
     {
       "key": "croconaw",
@@ -5274,7 +6538,15 @@
         "superpower",
         "hydro-pump"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 85,
+        "atk": 105,
+        "def": 100,
+        "spa": 79,
+        "spd": 83,
+        "spe": 78
+      }
     },
     {
       "key": "feraligatr",
@@ -5310,7 +6582,15 @@
         "superpower",
         "hydro-pump"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 85,
+        "atk": 105,
+        "def": 100,
+        "spa": 79,
+        "spd": 83,
+        "spe": 78
+      }
     },
     {
       "key": "sentret",
@@ -5339,7 +6619,15 @@
         "double-edge",
         "hyper-voice"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 85,
+        "atk": 76,
+        "def": 64,
+        "spa": 45,
+        "spd": 55,
+        "spe": 90
+      }
     },
     {
       "key": "furret",
@@ -5370,7 +6658,15 @@
         "double-edge",
         "hyper-voice"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 85,
+        "atk": 76,
+        "def": 64,
+        "spa": 45,
+        "spd": 55,
+        "spe": 90
+      }
     },
     {
       "key": "hoothoot",
@@ -5405,7 +6701,15 @@
         "hypnosis",
         "dream-eater"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 100,
+        "atk": 50,
+        "def": 50,
+        "spa": 86,
+        "spd": 96,
+        "spe": 70
+      }
     },
     {
       "key": "noctowl",
@@ -5440,7 +6744,15 @@
         "hypnosis",
         "dream-eater"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 100,
+        "atk": 50,
+        "def": 50,
+        "spa": 86,
+        "spd": 96,
+        "spe": 70
+      }
     },
     {
       "key": "ledyba",
@@ -5473,7 +6785,15 @@
         "air-slash",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 35,
+        "def": 50,
+        "spa": 55,
+        "spd": 110,
+        "spe": 85
+      }
     },
     {
       "key": "ledian",
@@ -5506,7 +6826,15 @@
         "air-slash",
         "double-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 35,
+        "def": 50,
+        "spa": 55,
+        "spd": 110,
+        "spe": 85
+      }
     },
     {
       "key": "spinarak",
@@ -5544,7 +6872,15 @@
         "poison-jab",
         "sticky-web"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 90,
+        "def": 70,
+        "spa": 60,
+        "spd": 70,
+        "spe": 40
+      }
     },
     {
       "key": "ariados",
@@ -5584,7 +6920,15 @@
         "poison-jab",
         "sticky-web"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 90,
+        "def": 70,
+        "spa": 60,
+        "spd": 70,
+        "spe": 40
+      }
     },
     {
       "key": "crobat",
@@ -5613,7 +6957,15 @@
         "cross-poison",
         "air-slash"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 85,
+        "atk": 90,
+        "def": 80,
+        "spa": 70,
+        "spd": 80,
+        "spe": 130
+      }
     },
     {
       "key": "chinchou",
@@ -5649,7 +7001,15 @@
         "take-down",
         "hydro-pump"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 125,
+        "atk": 58,
+        "def": 58,
+        "spa": 76,
+        "spd": 76,
+        "spe": 67
+      }
     },
     {
       "key": "lanturn",
@@ -5688,7 +7048,15 @@
         "take-down",
         "hydro-pump"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 125,
+        "atk": 58,
+        "def": 58,
+        "spa": 76,
+        "spd": 76,
+        "spe": 67
+      }
     },
     {
       "key": "pichu",
@@ -5715,7 +7083,15 @@
         "nasty-plot",
         "charm"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 90,
+        "def": 55,
+        "spa": 90,
+        "spd": 80,
+        "spe": 110
+      }
     },
     {
       "key": "cleffa",
@@ -5744,7 +7120,15 @@
         "encore",
         "charm"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 95,
+        "atk": 70,
+        "def": 73,
+        "spa": 95,
+        "spd": 90,
+        "spe": 60
+      }
     },
     {
       "key": "igglybuff",
@@ -5774,7 +7158,15 @@
         "disable",
         "charm"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 140,
+        "atk": 70,
+        "def": 45,
+        "spa": 85,
+        "spd": 50,
+        "spe": 45
+      }
     },
     {
       "key": "togepi",
@@ -5803,7 +7195,15 @@
         "extrasensory",
         "moonblast"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 40,
+        "def": 85,
+        "spa": 80,
+        "spd": 105,
+        "spe": 40
+      }
     },
     {
       "key": "togetic",
@@ -5835,7 +7235,15 @@
         "extrasensory",
         "moonblast"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 55,
+        "atk": 40,
+        "def": 85,
+        "spa": 80,
+        "spd": 105,
+        "spe": 40
+      }
     },
     {
       "key": "natu",
@@ -5865,7 +7273,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 75,
+        "def": 70,
+        "spa": 95,
+        "spd": 70,
+        "spe": 95
+      }
     },
     {
       "key": "xatu",
@@ -5897,7 +7313,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 75,
+        "def": 70,
+        "spa": 95,
+        "spd": 70,
+        "spe": 95
+      }
     },
     {
       "key": "mareep",
@@ -5932,7 +7356,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 85,
+        "spa": 115,
+        "spd": 90,
+        "spe": 55
+      }
     },
     {
       "key": "flaaffy",
@@ -5967,7 +7399,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 85,
+        "spa": 115,
+        "spd": 90,
+        "spe": 55
+      }
     },
     {
       "key": "ampharos",
@@ -6006,7 +7446,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 85,
+        "spa": 115,
+        "spd": 90,
+        "spe": 55
+      }
     },
     {
       "key": "bellossom",
@@ -6040,7 +7488,15 @@
         "quiver-dance",
         "moonblast"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 75,
+        "atk": 80,
+        "def": 95,
+        "spa": 90,
+        "spd": 100,
+        "spe": 50
+      }
     },
     {
       "key": "marill",
@@ -6078,7 +7534,15 @@
         "double-edge",
         "superpower"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 100,
+        "atk": 50,
+        "def": 80,
+        "spa": 60,
+        "spd": 80,
+        "spe": 50
+      }
     },
     {
       "key": "azumarill",
@@ -6116,7 +7580,15 @@
         "double-edge",
         "superpower"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 100,
+        "atk": 50,
+        "def": 80,
+        "spa": 60,
+        "spd": 80,
+        "spe": 50
+      }
     },
     {
       "key": "sudowoodo",
@@ -6153,7 +7625,15 @@
         "double-edge",
         "head-smash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 100,
+        "def": 115,
+        "spa": 30,
+        "spd": 65,
+        "spe": 30
+      }
     },
     {
       "key": "politoed",
@@ -6186,7 +7666,15 @@
         "earth-power",
         "double-edge"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 90,
+        "atk": 75,
+        "def": 75,
+        "spa": 90,
+        "spd": 100,
+        "spe": 70
+      }
     },
     {
       "key": "hoppip",
@@ -6224,7 +7712,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     {
       "key": "skiploom",
@@ -6262,7 +7758,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     {
       "key": "jumpluff",
@@ -6300,7 +7804,15 @@
         "giga-drain",
         "bounce"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 75,
+        "atk": 55,
+        "def": 70,
+        "spa": 55,
+        "spd": 95,
+        "spe": 110
+      }
     },
     {
       "key": "aipom",
@@ -6332,7 +7844,15 @@
         "nasty-plot",
         "last-resort"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 70,
+        "def": 55,
+        "spa": 40,
+        "spd": 55,
+        "spe": 85
+      }
     },
     {
       "key": "sunkern",
@@ -6366,7 +7886,15 @@
         "double-edge",
         "seed-bomb"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 75,
+        "def": 55,
+        "spa": 105,
+        "spd": 85,
+        "spe": 30
+      }
     },
     {
       "key": "sunflora",
@@ -6406,7 +7934,15 @@
         "endeavor",
         "seed-bomb"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 75,
+        "def": 55,
+        "spa": 105,
+        "spd": 85,
+        "spe": 30
+      }
     },
     {
       "key": "yanma",
@@ -6442,7 +7978,15 @@
         "air-slash",
         "bug-buzz"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 65,
+        "def": 45,
+        "spa": 75,
+        "spd": 45,
+        "spe": 95
+      }
     },
     {
       "key": "wooper",
@@ -6474,7 +8018,15 @@
         "muddy-water",
         "toxic"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 95,
+        "atk": 85,
+        "def": 85,
+        "spa": 65,
+        "spd": 65,
+        "spe": 35
+      }
     },
     {
       "key": "quagsire",
@@ -6506,7 +8058,15 @@
         "muddy-water",
         "toxic"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 85,
+        "def": 85,
+        "spa": 65,
+        "spd": 65,
+        "spe": 35
+      }
     },
     {
       "key": "espeon",
@@ -6540,7 +8100,15 @@
         "psychic",
         "future-sight"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 65,
+        "atk": 65,
+        "def": 60,
+        "spa": 130,
+        "spd": 95,
+        "spe": 110
+      }
     },
     {
       "key": "umbreon",
@@ -6577,7 +8145,15 @@
         "screech",
         "mean-look"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 65,
+        "def": 110,
+        "spa": 60,
+        "spd": 130,
+        "spe": 65
+      }
     },
     {
       "key": "murkrow",
@@ -6609,7 +8185,15 @@
         "mean-look",
         "sucker-punch"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 85,
+        "def": 42,
+        "spa": 85,
+        "spd": 42,
+        "spe": 91
+      }
     },
     {
       "key": "slowking",
@@ -6645,7 +8229,15 @@
         "rain-dance",
         "zen-headbutt"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 95,
+        "atk": 75,
+        "def": 80,
+        "spa": 100,
+        "spd": 110,
+        "spe": 30
+      }
     },
     {
       "key": "misdreavus",
@@ -6678,7 +8270,15 @@
         "perish-song",
         "power-gem"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 60,
+        "def": 60,
+        "spa": 85,
+        "spd": 85,
+        "spe": 85
+      }
     },
     {
       "key": "unown",
@@ -6701,7 +8301,15 @@
         "eerie-spell",
         "hyperspace-hole"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 48,
+        "atk": 72,
+        "def": 48,
+        "spa": 72,
+        "spd": 48,
+        "spe": 48
+      }
     },
     {
       "key": "wobbuffet",
@@ -6726,7 +8334,15 @@
         "safeguard",
         "charm"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 190,
+        "atk": 33,
+        "def": 58,
+        "spa": 33,
+        "spd": 58,
+        "spe": 33
+      }
     },
     {
       "key": "girafarig",
@@ -6761,7 +8377,15 @@
         "nasty-plot",
         "psychic"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 70,
+        "atk": 80,
+        "def": 65,
+        "spa": 90,
+        "spd": 65,
+        "spe": 85
+      }
     },
     {
       "key": "pineco",
@@ -6794,7 +8418,15 @@
         "gyro-ball",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 90,
+        "def": 140,
+        "spa": 60,
+        "spd": 60,
+        "spe": 40
+      }
     },
     {
       "key": "forretress",
@@ -6831,7 +8463,15 @@
         "gyro-ball",
         "double-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 90,
+        "def": 140,
+        "spa": 60,
+        "spd": 60,
+        "spe": 40
+      }
     },
     {
       "key": "dunsparce",
@@ -6864,7 +8504,15 @@
         "double-edge",
         "endeavor"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 100,
+        "atk": 70,
+        "def": 70,
+        "spa": 65,
+        "spd": 65,
+        "spe": 45
+      }
     },
     {
       "key": "gligar",
@@ -6899,7 +8547,15 @@
         "crabhammer",
         "swords-dance"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 75,
+        "def": 105,
+        "spa": 35,
+        "spd": 65,
+        "spe": 85
+      }
     },
     {
       "key": "steelix",
@@ -6928,7 +8584,15 @@
         "rock-slide",
         "high-horsepower"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 85,
+        "def": 200,
+        "spa": 55,
+        "spd": 65,
+        "spe": 30
+      }
     },
     {
       "key": "snubbull",
@@ -6964,7 +8628,15 @@
         "payback",
         "crunch"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 120,
+        "def": 75,
+        "spa": 60,
+        "spd": 60,
+        "spe": 45
+      }
     },
     {
       "key": "granbull",
@@ -7001,7 +8673,15 @@
         "payback",
         "crunch"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 120,
+        "def": 75,
+        "spa": 60,
+        "spd": 60,
+        "spe": 45
+      }
     },
     {
       "key": "qwilfish",
@@ -7037,7 +8717,15 @@
         "aqua-tail",
         "destiny-bond"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 95,
+        "def": 85,
+        "spa": 55,
+        "spd": 55,
+        "spe": 85
+      }
     },
     {
       "key": "scizor",
@@ -7071,7 +8759,15 @@
         "iron-head",
         "swords-dance"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 70,
+        "atk": 130,
+        "def": 100,
+        "spa": 55,
+        "spd": 80,
+        "spe": 65
+      }
     },
     {
       "key": "shuckle",
@@ -7104,7 +8800,15 @@
         "gastro-acid",
         "stone-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 20,
+        "atk": 10,
+        "def": 230,
+        "spa": 10,
+        "spd": 230,
+        "spe": 5
+      }
     },
     {
       "key": "heracross",
@@ -7137,7 +8841,15 @@
         "swords-dance",
         "close-combat"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 80,
+        "atk": 125,
+        "def": 75,
+        "spa": 40,
+        "spd": 95,
+        "spe": 85
+      }
     },
     {
       "key": "sneasel",
@@ -7170,7 +8882,15 @@
         "screech",
         "slash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 95,
+        "def": 55,
+        "spa": 35,
+        "spd": 75,
+        "spe": 115
+      }
     },
     {
       "key": "teddiursa",
@@ -7206,7 +8926,15 @@
         "snore",
         "thrash"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 130,
+        "def": 75,
+        "spa": 75,
+        "spd": 75,
+        "spe": 55
+      }
     },
     {
       "key": "ursaring",
@@ -7245,7 +8973,15 @@
         "baby-doll-eyes",
         "charm"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 130,
+        "def": 75,
+        "spa": 75,
+        "spd": 75,
+        "spe": 55
+      }
     },
     {
       "key": "slugma",
@@ -7280,7 +9016,15 @@
         "flamethrower",
         "earth-power"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 60,
+        "atk": 50,
+        "def": 120,
+        "spa": 90,
+        "spd": 80,
+        "spe": 30
+      }
     },
     {
       "key": "magcargo",
@@ -7317,7 +9061,15 @@
         "body-slam",
         "flamethrower"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 60,
+        "atk": 50,
+        "def": 120,
+        "spa": 90,
+        "spd": 80,
+        "spe": 30
+      }
     },
     {
       "key": "swinub",
@@ -7350,7 +9102,15 @@
         "earthquake",
         "blizzard"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 100,
+        "atk": 100,
+        "def": 80,
+        "spa": 60,
+        "spd": 60,
+        "spe": 50
+      }
     },
     {
       "key": "piloswine",
@@ -7386,7 +9146,15 @@
         "blizzard",
         "thrash"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 100,
+        "atk": 100,
+        "def": 80,
+        "spa": 60,
+        "spd": 60,
+        "spe": 50
+      }
     },
     {
       "key": "corsola",
@@ -7417,7 +9185,15 @@
         "earth-power",
         "mirror-coat"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 55,
+        "def": 95,
+        "spa": 65,
+        "spd": 95,
+        "spe": 35
+      }
     },
     {
       "key": "remoraid",
@@ -7447,7 +9223,15 @@
         "hydro-pump",
         "hyper-beam"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 105,
+        "def": 75,
+        "spa": 105,
+        "spd": 75,
+        "spe": 45
+      }
     },
     {
       "key": "octillery",
@@ -7478,7 +9262,15 @@
         "hydro-pump",
         "hyper-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 105,
+        "def": 75,
+        "spa": 105,
+        "spd": 75,
+        "spe": 45
+      }
     },
     {
       "key": "delibird",
@@ -7503,7 +9295,15 @@
         "avalanche",
         "drill-peck"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 45,
+        "atk": 55,
+        "def": 45,
+        "spa": 65,
+        "spd": 45,
+        "spe": 75
+      }
     },
     {
       "key": "mantine",
@@ -7534,7 +9334,15 @@
         "hydro-pump",
         "double-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 85,
+        "atk": 40,
+        "def": 70,
+        "spa": 80,
+        "spd": 140,
+        "spe": 70
+      }
     },
     {
       "key": "skarmory",
@@ -7568,7 +9376,15 @@
         "spikes",
         "brave-bird"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 80,
+        "def": 140,
+        "spa": 40,
+        "spd": 70,
+        "spe": 70
+      }
     },
     {
       "key": "houndour",
@@ -7605,7 +9421,15 @@
         "nasty-plot",
         "inferno"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 75,
+        "atk": 90,
+        "def": 50,
+        "spa": 110,
+        "spd": 80,
+        "spe": 95
+      }
     },
     {
       "key": "houndoom",
@@ -7643,7 +9467,15 @@
         "crunch",
         "inferno"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 75,
+        "atk": 90,
+        "def": 50,
+        "spa": 110,
+        "spd": 80,
+        "spe": 95
+      }
     },
     {
       "key": "kingdra",
@@ -7680,7 +9512,15 @@
         "rain-dance",
         "wave-crash"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 75,
+        "atk": 95,
+        "def": 95,
+        "spa": 95,
+        "spd": 95,
+        "spe": 85
+      }
     },
     {
       "key": "phanpy",
@@ -7712,7 +9552,15 @@
         "last-resort",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 120,
+        "def": 120,
+        "spa": 60,
+        "spd": 60,
+        "spe": 50
+      }
     },
     {
       "key": "donphan",
@@ -7755,7 +9603,15 @@
         "last-resort",
         "double-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 90,
+        "atk": 120,
+        "def": 120,
+        "spa": 60,
+        "spd": 60,
+        "spe": 50
+      }
     },
     {
       "key": "porygon2",
@@ -7787,7 +9643,15 @@
         "hyper-beam",
         "double-edge"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 85,
+        "atk": 80,
+        "def": 90,
+        "spa": 105,
+        "spd": 95,
+        "spe": 60
+      }
     },
     {
       "key": "stantler",
@@ -7819,7 +9683,15 @@
         "zen-headbutt",
         "double-edge"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 73,
+        "atk": 95,
+        "def": 62,
+        "spa": 85,
+        "spd": 65,
+        "spe": 85
+      }
     },
     {
       "key": "smeargle",
@@ -7843,7 +9715,15 @@
         "judgment",
         "sketch"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 55,
+        "atk": 20,
+        "def": 35,
+        "spa": 20,
+        "spd": 45,
+        "spe": 75
+      }
     },
     {
       "key": "tyrogue",
@@ -7868,7 +9748,15 @@
         "tackle",
         "fake-out"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 50,
+        "atk": 106.66666666666667,
+        "def": 75.66666666666667,
+        "spa": 35,
+        "spd": 110,
+        "spe": 77.66666666666667
+      }
     },
     {
       "key": "hitmontop",
@@ -7904,7 +9792,15 @@
         "counter",
         "endeavor"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 50,
+        "atk": 95,
+        "def": 95,
+        "spa": 35,
+        "spd": 110,
+        "spe": 70
+      }
     },
     {
       "key": "smoochum",
@@ -7940,7 +9836,15 @@
         "perish-song",
         "blizzard"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 50,
+        "def": 35,
+        "spa": 115,
+        "spd": 95,
+        "spe": 95
+      }
     },
     {
       "key": "elekid",
@@ -7975,7 +9879,15 @@
         "light-screen",
         "thunder"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 83,
+        "def": 57,
+        "spa": 95,
+        "spd": 85,
+        "spe": 105
+      }
     },
     {
       "key": "magby",
@@ -8009,7 +9921,15 @@
         "sunny-day",
         "fire-blast"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 65,
+        "atk": 95,
+        "def": 57,
+        "spa": 100,
+        "spd": 85,
+        "spe": 93
+      }
     },
     {
       "key": "miltank",
@@ -8041,7 +9961,15 @@
         "charm",
         "high-horsepower"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 95,
+        "atk": 80,
+        "def": 105,
+        "spa": 40,
+        "spd": 70,
+        "spe": 100
+      }
     },
     {
       "key": "blissey",
@@ -8076,7 +10004,15 @@
         "double-edge",
         "last-resort"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 255,
+        "atk": 10,
+        "def": 10,
+        "spa": 75,
+        "spd": 135,
+        "spe": 55
+      }
     },
     {
       "key": "raikou",
@@ -8113,7 +10049,15 @@
         "thunder",
         "zap-cannon"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 90,
+        "atk": 85,
+        "def": 75,
+        "spa": 115,
+        "spd": 100,
+        "spe": 115
+      }
     },
     {
       "key": "entei",
@@ -8150,7 +10094,15 @@
         "fire-blast",
         "eruption"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 115,
+        "atk": 115,
+        "def": 85,
+        "spa": 90,
+        "spd": 75,
+        "spe": 100
+      }
     },
     {
       "key": "suicune",
@@ -8188,7 +10140,15 @@
         "hydro-pump",
         "blizzard"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 100,
+        "atk": 75,
+        "def": 115,
+        "spa": 90,
+        "spd": 115,
+        "spe": 85
+      }
     },
     {
       "key": "larvitar",
@@ -8224,7 +10184,15 @@
         "thrash",
         "hyper-beam"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 100,
+        "atk": 134,
+        "def": 110,
+        "spa": 95,
+        "spd": 100,
+        "spe": 61
+      }
     },
     {
       "key": "pupitar",
@@ -8260,7 +10228,15 @@
         "thrash",
         "hyper-beam"
       ],
-      "evoStage": 1
+      "evoStage": 1,
+      "lineBase": {
+        "hp": 100,
+        "atk": 134,
+        "def": 110,
+        "spa": 95,
+        "spd": 100,
+        "spe": 61
+      }
     },
     {
       "key": "tyranitar",
@@ -8301,7 +10277,15 @@
         "hyper-beam",
         "giga-impact"
       ],
-      "evoStage": 2
+      "evoStage": 2,
+      "lineBase": {
+        "hp": 100,
+        "atk": 134,
+        "def": 110,
+        "spa": 95,
+        "spd": 100,
+        "spe": 61
+      }
     },
     {
       "key": "lugia",
@@ -8334,7 +10318,15 @@
         "future-sight",
         "sky-attack"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 106,
+        "atk": 90,
+        "def": 130,
+        "spa": 90,
+        "spd": 154,
+        "spe": 110
+      }
     },
     {
       "key": "ho-oh",
@@ -8371,7 +10363,15 @@
         "sky-attack",
         "overheat"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 106,
+        "atk": 130,
+        "def": 90,
+        "spa": 110,
+        "spd": 154,
+        "spe": 90
+      }
     },
     {
       "key": "celebi",
@@ -8402,7 +10402,15 @@
         "future-sight",
         "perish-song"
       ],
-      "evoStage": 0
+      "evoStage": 0,
+      "lineBase": {
+        "hp": 100,
+        "atk": 100,
+        "def": 100,
+        "spa": 100,
+        "spd": 100,
+        "spe": 100
+      }
     }
   ],
   "moves": [
@@ -11744,7 +13752,8 @@
       "drain": 0,
       "critBonus": 0,
       "flinch": 0,
-      "power": 120
+      "power": 120,
+      "pulses": 3
     },
     {
       "key": "sandstorm",
@@ -12644,7 +14653,8 @@
       "drain": 0,
       "critBonus": 0,
       "flinch": 0,
-      "power": 90
+      "power": 90,
+      "pulses": 2
     },
     {
       "key": "stockpile",
@@ -21744,7 +23754,8 @@
       "drain": 0,
       "critBonus": 0,
       "flinch": 0,
-      "power": 20
+      "power": 20,
+      "pulses": 3
     },
     {
       "key": "dual-wingbeat",
@@ -22104,7 +24115,8 @@
       "drain": 0,
       "critBonus": 0,
       "flinch": 0,
-      "power": 120
+      "power": 120,
+      "pulses": 3
     },
     {
       "key": "wave-crash",
@@ -28863,7 +30875,8 @@
           "add": 15
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "phantom",
@@ -28875,7 +30888,8 @@
           "add": 0.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "dmgTaken": 0.8
     },
     {
       "key": "persevere",
@@ -28887,7 +30901,8 @@
           "mul": 1.6
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "vampire",
@@ -28991,7 +31006,8 @@
           "add": 10
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "blessing",
@@ -29127,7 +31143,8 @@
           "add": 1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "serpent-glare",
@@ -29271,7 +31288,8 @@
           "add": 8
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "swift-swim",
@@ -29318,21 +31336,33 @@
       "name": "Espesura",
       "desc": "Con menos del 40% de PS, ×1,4 daño. +10% daño Planta.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "typeBoost": {
+        "grass": 0.1
+      },
+      "conditional": true
     },
     {
       "key": "blaze",
       "name": "Mar Llamas",
       "desc": "Con menos del 40% de PS, ×1,4 daño. +10% daño Fuego.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "typeBoost": {
+        "fire": 0.1
+      },
+      "conditional": true
     },
     {
       "key": "torrent",
       "name": "Torrente",
       "desc": "Con menos del 40% de PS, ×1,4 daño. +10% daño Agua.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "typeBoost": {
+        "water": 0.1
+      },
+      "conditional": true
     },
     {
       "key": "swarm",
@@ -29344,7 +31374,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "levitate",
@@ -29451,7 +31482,8 @@
           "add": 10
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "shed-skin",
@@ -29470,7 +31502,8 @@
       "name": "Electricidad Estática",
       "desc": "Quien te toca queda paralizado. Cada 4 s lanzas una descarga a un enemigo.",
       "mods": [],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "cute-charm",
@@ -29482,7 +31515,8 @@
           "add": 0.05
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "inner-focus",
@@ -29534,7 +31568,10 @@
           "mul": 1.15
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "typeBoost": {
+        "fire": 0.2
+      }
     },
     {
       "key": "water-absorb",
@@ -29546,7 +31583,8 @@
           "add": 0.5
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "dmgTaken": 0.85
     },
     {
       "key": "volt-absorb",
@@ -29558,7 +31596,8 @@
           "add": 0.5
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "dmgTaken": 0.85
     },
     {
       "key": "synchronize",
@@ -29590,7 +31629,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "natural-cure",
@@ -29606,7 +31646,8 @@
           "mul": 1.4
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "hyper-cutter",
@@ -29618,7 +31659,8 @@
           "add": 6
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "beast-boost",
@@ -29645,7 +31687,8 @@
           "mul": 0.92
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "insomnia",
@@ -29789,7 +31832,8 @@
           "mul": 1.25
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "leaf-guard",
@@ -29841,7 +31885,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "battle-armor",
@@ -29853,7 +31898,8 @@
           "add": 15
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "shell-armor",
@@ -29969,7 +32015,8 @@
           "mul": 1.15
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "early-bird",
@@ -30025,7 +32072,8 @@
           "mul": 1.05
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "sap-sipper",
@@ -30053,7 +32101,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "magnet-pull",
@@ -30089,35 +32138,40 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "sand-stream",
       "name": "Chorro Arena",
       "desc": "Invocas una tormenta de arena permanente.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "drizzle",
       "name": "Llovizna",
       "desc": "Invocas lluvia permanente.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "drought",
       "name": "Sequía",
       "desc": "Invocas sol permanente.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "snow-warning",
       "name": "Nevada",
       "desc": "Invocas granizo permanente.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "rough-skin",
@@ -30220,14 +32274,16 @@
           "add": 1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "multiscale",
       "name": "Multiescamas",
       "desc": "Con los PS al máximo recibes -50% daño.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "magic-guard",
@@ -30290,7 +32346,8 @@
           "mul": 0.7
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "tough-claws",
@@ -30326,7 +32383,8 @@
           "add": 0.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "magma-armor",
@@ -30342,7 +32400,8 @@
           "mul": 0.8
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "ice-body",
@@ -30425,7 +32484,8 @@
       "name": "Peluche",
       "desc": "-20% daño recibido.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "dmgTaken": 0.8
     },
     {
       "key": "unaware",
@@ -30448,7 +32508,8 @@
       "name": "Competitivo",
       "desc": "Con menos del 40% de PS, ×1,4 daño.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "justified",
@@ -30567,7 +32628,8 @@
       "name": "Antibalas",
       "desc": "-15% daño recibido.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "dmgTaken": 0.85
     },
     {
       "key": "blazing-hooves",
@@ -30579,7 +32641,8 @@
           "mul": 1.15
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "leek-master",
@@ -30591,7 +32654,8 @@
           "add": 0.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "twin-heads",
@@ -30603,14 +32667,17 @@
           "mul": 1.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "sludge-body",
       "name": "Cuerpo de Lodo",
       "desc": "-15% daño recibido. Al recibir un golpe dejas un charco tóxico 4 s que envenena a quien lo pisa y atrapa a los que estaban encima. Como Muk, los charcos son mayores.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "dmgTaken": 0.85,
+      "conditional": true
     },
     {
       "key": "pendulum",
@@ -30634,7 +32701,8 @@
           "mul": 1.15
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "harvest",
@@ -30646,7 +32714,8 @@
           "mul": 1.2
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "limber-kicks",
@@ -30662,7 +32731,8 @@
           "add": 1
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "long-tongue",
@@ -30697,7 +32767,8 @@
           "add": 15
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "regenerator",
@@ -30709,14 +32780,16 @@
           "add": 2
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "parental-bond",
       "name": "Amor Filial",
       "desc": "Tu cría pelea contigo: cada golpe de tus ataques lo repite al 25% de su daño.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "ink-sniper",
@@ -30732,7 +32805,8 @@
           "add": 0.25
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "star-core",
@@ -30744,7 +32818,8 @@
           "mul": 1.2
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "barrier-wall",
@@ -30758,14 +32833,16 @@
       "name": "Beso Gélido",
       "desc": "Quien te toca queda encantado. Tus golpes a enemigos encantados los congelan poco a poco.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "motor-drive",
       "name": "Electromotor",
       "desc": "Cada vez que paralizas a un enemigo ganas una carga durante 4 s: ×1,02 daño por carga (hasta 15 cargas, ×1,3).",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "stampede",
@@ -30777,7 +32854,8 @@
           "mul": 1.15
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "imposter",
@@ -30797,7 +32875,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "download",
@@ -30813,7 +32892,8 @@
           "mul": 1.12
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "spiral-shell",
@@ -30825,7 +32905,8 @@
           "add": 20
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "ancient-wings",
@@ -30841,7 +32922,8 @@
           "add": 1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "ice-pressure",
@@ -30921,7 +33003,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "calming-aroma",
@@ -30949,7 +33032,8 @@
           "add": -10
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "brute-jaws",
@@ -30961,7 +33045,8 @@
           "mul": 1.2
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "lookout",
@@ -30977,7 +33062,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "tinted-lens",
@@ -30993,7 +33079,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "star-swarm",
@@ -31009,7 +33096,8 @@
           "mul": 0.92
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "spider-silk",
@@ -31021,7 +33109,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "abyssal-lure",
@@ -31037,7 +33126,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "time-eye",
@@ -31049,7 +33139,8 @@
           "mul": 0.85
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "bubble-guard",
@@ -31065,14 +33156,16 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "mimic-tree",
       "name": "Falso Árbol",
       "desc": "Tras 1,5 s quieto te haces pasar por un árbol: los enemigos cercanos se despistan y tu siguiente ataque hace ×1,6 daño con crítico seguro (como mucho cada 3,5 s). A cambio, odia el agua: ×0,85 daño con lluvia.",
       "mods": [],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "cotton-drift",
@@ -31088,7 +33181,8 @@
           "mul": 0.85
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "tail-hand",
@@ -31100,7 +33194,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "solar-power",
@@ -31112,7 +33207,8 @@
           "mul": 1.4
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "slimy-skin",
@@ -31124,7 +33220,8 @@
           "mul": 0.85
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "ill-omen",
@@ -31140,7 +33237,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "wail",
@@ -31152,7 +33250,8 @@
           "add": -10
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "alphabet",
@@ -31164,7 +33263,8 @@
           "mul": 0.85
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "second-head",
@@ -31176,7 +33276,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "shell-bomb",
@@ -31192,7 +33293,8 @@
           "mul": 0.8
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "burrower",
@@ -31208,7 +33310,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "glide-sting",
@@ -31224,7 +33327,8 @@
           "add": 1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "puff-spikes",
@@ -31236,7 +33340,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "berry-juice",
@@ -31256,7 +33361,8 @@
           "mul": 0.8
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "horn-toss",
@@ -31272,7 +33378,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "pickpocket",
@@ -31288,7 +33395,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "honey-paws",
@@ -31300,7 +33408,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "truffle-snout",
@@ -31316,7 +33425,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "reef",
@@ -31328,7 +33438,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "suction-aim",
@@ -31340,7 +33451,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "delivery",
@@ -31356,7 +33468,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "wave-rider",
@@ -31368,7 +33481,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "steel-plumage",
@@ -31396,7 +33510,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "rolling-tusk",
@@ -31412,7 +33527,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "illusion-antlers",
@@ -31424,7 +33540,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "canvas",
@@ -31436,7 +33553,8 @@
           "mul": 0.85
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "spin-top",
@@ -31452,7 +33570,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "moomoo-milk",
@@ -31468,7 +33587,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "thunder-beast",
@@ -31488,7 +33608,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "volcano-beast",
@@ -31528,7 +33649,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": true
+      "hasTick": true,
+      "conditional": true
     },
     {
       "key": "sand-jet",
@@ -31544,7 +33666,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "sea-guardian",
@@ -31564,7 +33687,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "rainbow-phoenix",
@@ -31584,7 +33708,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "time-travel",
@@ -31604,7 +33729,8 @@
           "mul": 1.1
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "pichu-surge",
@@ -31620,7 +33746,8 @@
           "mul": 0.88
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "star-dust",
@@ -31636,7 +33763,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "balloon-bounce",
@@ -31656,7 +33784,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "apprentice",
@@ -31672,7 +33801,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "sweet-smooch",
@@ -31688,7 +33818,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "dynamo",
@@ -31704,7 +33835,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     },
     {
       "key": "tantrum",
@@ -31716,7 +33848,8 @@
           "mul": 0.9
         }
       ],
-      "hasTick": false
+      "hasTick": false,
+      "conditional": true
     }
   ],
   "typeChart": {
@@ -34437,6 +36570,432 @@
       "name": "Afinidad",
       "desc": "Mejora los huecos de tus ataques favoritos: cuanto más rara es su rareza, más a menudo salen.",
       "max": 18
+    }
+  ],
+  "vitamins": [
+    {
+      "key": "protein",
+      "name": "Proteína",
+      "desc": "Daño físico",
+      "stat": "physical",
+      "per": 0.1,
+      "kind": "mul"
+    },
+    {
+      "key": "calcium",
+      "name": "Calcio",
+      "desc": "Daño especial",
+      "stat": "special",
+      "per": 0.1,
+      "kind": "mul"
+    },
+    {
+      "key": "iron",
+      "name": "Hierro",
+      "desc": "Armadura",
+      "stat": "armor",
+      "per": 5,
+      "kind": "add"
+    },
+    {
+      "key": "zinc",
+      "name": "Zinc",
+      "desc": "Escudo regenerable",
+      "stat": "shieldMax",
+      "per": 12,
+      "kind": "add"
+    },
+    {
+      "key": "carbos",
+      "name": "Carburante",
+      "desc": "Velocidad",
+      "stat": "moveSpeed",
+      "per": 0.07,
+      "kind": "mul"
+    },
+    {
+      "key": "hp-up",
+      "name": "Más PS",
+      "desc": "PS máx.",
+      "stat": "maxHp",
+      "per": 18,
+      "kind": "add"
+    },
+    {
+      "key": "pp-up",
+      "name": "Más PP",
+      "desc": "Proyectiles",
+      "stat": "projectiles",
+      "per": 0.5,
+      "kind": "add"
+    },
+    {
+      "key": "ether",
+      "name": "Éter",
+      "desc": "Velocidad de ataque",
+      "stat": "attackSpeed",
+      "per": 0.08,
+      "kind": "mul"
+    },
+    {
+      "key": "dire-hit",
+      "name": "Directo X",
+      "desc": "Probabilidad de crítico",
+      "stat": "critChance",
+      "per": 0.05,
+      "kind": "add"
+    },
+    {
+      "key": "x-speed",
+      "name": "Velocidad X",
+      "desc": "Velocidad de proyectiles",
+      "stat": "projSpeed",
+      "per": 0.12,
+      "kind": "mul"
+    },
+    {
+      "key": "x-defense",
+      "name": "Defensa X",
+      "desc": "Evasión",
+      "stat": "evasion",
+      "per": 0.035,
+      "kind": "add"
+    },
+    {
+      "key": "x-attack",
+      "name": "Ataque X",
+      "desc": "Probabilidad de estados",
+      "stat": "statusChance",
+      "per": 0.15,
+      "kind": "mul"
+    },
+    {
+      "key": "stardust",
+      "name": "Polvo Estelar",
+      "desc": "Área",
+      "stat": "area",
+      "per": 0.1,
+      "kind": "mul"
+    },
+    {
+      "key": "elixir",
+      "name": "Elixir",
+      "desc": "Duración",
+      "stat": "duration",
+      "per": 0.1,
+      "kind": "mul"
+    },
+    {
+      "key": "super-potion",
+      "name": "Superpoción",
+      "desc": "Regeneración",
+      "stat": "regen",
+      "per": 0.7,
+      "kind": "add"
+    },
+    {
+      "key": "nugget",
+      "name": "Pepita",
+      "desc": "Pokédólares",
+      "stat": "gold",
+      "per": 0.15,
+      "kind": "mul"
+    },
+    {
+      "key": "exp-candy",
+      "name": "Caramelo Exp.",
+      "desc": "Experiencia",
+      "stat": "xpGain",
+      "per": 0.1,
+      "kind": "mul"
+    },
+    {
+      "key": "star-piece-v",
+      "name": "Trozo Estrella",
+      "desc": "Suerte",
+      "stat": "luck",
+      "per": 10,
+      "kind": "add"
+    },
+    {
+      "key": "max-potion",
+      "name": "Máx. Poción",
+      "desc": "Robo de vida",
+      "stat": "lifesteal",
+      "per": 0.02,
+      "kind": "add"
+    },
+    {
+      "key": "escape-rope",
+      "name": "Cuerda Huida",
+      "desc": "Recogida",
+      "stat": "pickupRange",
+      "per": 1.2,
+      "kind": "add"
+    },
+    {
+      "key": "cursed",
+      "name": "Incienso Maldito",
+      "desc": "Más enemigos y más fuertes, pero +6% experiencia y +6% Pokédólares por nivel",
+      "stat": "difficulty",
+      "per": 0.12,
+      "kind": "mul",
+      "extra": [
+        {
+          "stat": "xpGain",
+          "mul": 0.06
+        },
+        {
+          "stat": "gold",
+          "mul": 0.06
+        }
+      ]
+    },
+    {
+      "key": "sticky-barb",
+      "name": "Toxiestrella",
+      "desc": "Espinas",
+      "stat": "thorns",
+      "per": 10,
+      "kind": "add"
+    },
+    {
+      "key": "enigma-berry",
+      "name": "Baya Enigma",
+      "desc": "Sobrecuración",
+      "stat": "overheal",
+      "per": 0.05,
+      "kind": "add"
+    },
+    {
+      "key": "super-lure",
+      "name": "Supercebo",
+      "desc": "Aparición de élites",
+      "stat": "eliteSpawn",
+      "per": 0.18,
+      "kind": "mul",
+      "extra": [
+        {
+          "stat": "eliteDamage",
+          "mul": 0.05
+        }
+      ]
+    },
+    {
+      "key": "poke-radar",
+      "name": "Pokéradar",
+      "desc": "Power-ups",
+      "stat": "powerup",
+      "per": 0.15,
+      "kind": "mul"
+    },
+    {
+      "key": "loaded-dice",
+      "name": "Dado Trucado",
+      "desc": "Una estadística al azar",
+      "stat": "luck",
+      "per": 0,
+      "kind": "add",
+      "dice": true
+    }
+  ],
+  "speciesExtras": [
+    {
+      "mon": "crobat",
+      "mods": [
+        {
+          "stat": "moveSpeed",
+          "mul": 1.15
+        },
+        {
+          "stat": "projectiles",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "mon": "bellossom",
+      "mods": [
+        {
+          "stat": "healing",
+          "mul": 1.25
+        },
+        {
+          "stat": "area",
+          "mul": 1.15
+        }
+      ]
+    },
+    {
+      "mon": "politoed",
+      "mods": [
+        {
+          "stat": "special",
+          "mul": 1.1
+        }
+      ]
+    },
+    {
+      "mon": "espeon",
+      "mods": [
+        {
+          "stat": "special",
+          "mul": 1.2
+        }
+      ]
+    },
+    {
+      "mon": "umbreon",
+      "mods": [
+        {
+          "stat": "armor",
+          "add": 25
+        },
+        {
+          "stat": "lifesteal",
+          "add": 0.03
+        }
+      ]
+    },
+    {
+      "mon": "slowking",
+      "mods": [
+        {
+          "stat": "special",
+          "mul": 1.15
+        },
+        {
+          "stat": "statusChance",
+          "mul": 1.25
+        }
+      ]
+    },
+    {
+      "mon": "steelix",
+      "mods": [
+        {
+          "stat": "armor",
+          "add": 40
+        }
+      ]
+    },
+    {
+      "mon": "scizor",
+      "mods": [
+        {
+          "stat": "physical",
+          "mul": 1.15
+        },
+        {
+          "stat": "critChance",
+          "add": 0.08
+        }
+      ]
+    },
+    {
+      "mon": "kingdra",
+      "mods": [
+        {
+          "stat": "damage",
+          "mul": 1.1
+        }
+      ],
+      "rain": [
+        {
+          "stat": "moveSpeed",
+          "mul": 1.2
+        }
+      ]
+    },
+    {
+      "mon": "porygon2",
+      "mods": [
+        {
+          "stat": "attackSpeed",
+          "mul": 1.12
+        },
+        {
+          "stat": "special",
+          "mul": 1.1
+        }
+      ]
+    },
+    {
+      "mon": "blissey",
+      "mods": [
+        {
+          "stat": "healing",
+          "mul": 1.3
+        },
+        {
+          "stat": "regen",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "mon": "venomoth",
+      "passive": "compound-eyes",
+      "mods": [
+        {
+          "stat": "attackSpeed",
+          "mul": 1.12
+        }
+      ]
+    },
+    {
+      "mon": "golbat",
+      "passive": "vampire",
+      "mods": [
+        {
+          "stat": "lifesteal",
+          "add": 0.02
+        },
+        {
+          "stat": "overheal",
+          "add": 0.1
+        }
+      ]
+    },
+    {
+      "mon": "persian",
+      "passive": "pickup",
+      "mods": [
+        {
+          "stat": "moveSpeed",
+          "mul": 1.1
+        }
+      ]
+    },
+    {
+      "mon": "poliwrath",
+      "passive": "swift-swim",
+      "mods": [
+        {
+          "stat": "physical",
+          "mul": 1.15
+        }
+      ]
+    },
+    {
+      "mon": "metapod",
+      "passive": "metamorph",
+      "mods": [
+        {
+          "stat": "armor",
+          "add": 30
+        }
+      ]
+    },
+    {
+      "mon": "kakuna",
+      "passive": "venom-sting",
+      "mods": [
+        {
+          "stat": "armor",
+          "add": 30
+        }
+      ]
     }
   ],
   "dict": {

@@ -324,3 +324,56 @@ export function isFusionResolver(fn: unknown, sample: FusionSample = FAKE_FUSION
     return r.ok && fusionResultKey(r.v) === sample.expectKey
   })
 }
+
+// ---------------------------------------------------------------- vitamine, forme, extra per specie
+
+/** Vitamina: `{key, name, icon, stat, per, kind: 'add'|'mul', desc, extra?, dice?}` (senza rarità né id). */
+export const isVitaminDef = (x: unknown): boolean =>
+  isObj(x) && isStr(x.key) && isStr(x.name) && isStr(x.icon) && isStr(x.stat) && isNum(x.per)
+  && (x.kind === 'add' || x.kind === 'mul') && !has(x, 'rarity') && !has(x, 'id') && !has(x, 'arch')
+
+/** Forme di Johto: `[{form, member, from, at}]` (id di specie e momento: `grow`, `evo`, `eevee`). */
+export const isFormList = (x: unknown): boolean =>
+  Array.isArray(x) && x.length >= 3 && x.every(f => isObj(f) && isInt(f.form) && isInt(f.member) && isInt(f.from) && isStr(f.at))
+
+/** Mod in più per specie: `{<id specie>: {desc, mods, rain?}}`, chiavi tutte intere. */
+export function isSpeciesExtraMap(x: unknown): boolean {
+  const e = entriesOf(x)
+  if (!e || e.length < 3) return false
+  return e.every(([k, v]) => (typeof k === 'number' || (typeof k === 'string' && /^\d+$/.test(k)))
+    && isObj(v) && typeof v.desc === 'string' && isModList(v.mods) && (v.rain === undefined || isModList(v.rain)))
+}
+
+export interface PassiveSpeciesRule { passive: string; species: number[]; mods: { stat: string; add?: number; mul?: number }[] }
+
+/** `{stat:\`x\`,add:1}` → mod; null se non è un mod semplice. */
+function parseModText(t: string): { stat: string; add?: number; mul?: number } | null {
+  const m = /^\{stat:[`"']([\w]+)[`"'],(add|mul):(-?\d*\.?\d+(?:e-?\d+)?)\}$/.exec(t.trim())
+  return m ? { stat: m[1]!, [m[2]!]: Number(m[3]) } : null
+}
+
+/**
+ * Regole "passiva + specie" del gruppo della passiva, lette come TESTO dal bundle (non sono esportate):
+ * una tabella `{passiva: id specie}` usata come `speciesId===T[passiva] && push({stat, add})`, e una
+ * `{passiva: {forms: [id…], mods: [...]}}`. Ritorna [] se la forma non si riconosce.
+ */
+export function findPassiveSpeciesRules(code: string): PassiveSpeciesRule[] {
+  const out: PassiveSpeciesRule[] = []
+  const formRe = /([\w$]+)=\{((?:"?[a-z][\w-]*"?:\{forms:\[[\d,]+\],mods:\[[^\]]*\]\},?)+)\}/g
+  for (const m of code.matchAll(formRe)) {
+    for (const e of m[2]!.matchAll(/"?([a-z][\w-]*)"?:\{forms:\[([\d,]+)\],mods:\[([^\]]*)\]\}/g)) {
+      const mods = [...e[3]!.matchAll(/\{[^{}]*\}/g)].map(x => parseModText(x[0]))
+      if (mods.some(x => !x)) continue
+      out.push({ passive: e[1]!, species: e[2]!.split(',').map(Number), mods: mods as PassiveSpeciesRule['mods'] })
+    }
+  }
+  const tableRe = /([\w$]+)=\{((?:"?[a-z][\w-]*"?:\d+,)*"?[a-z][\w-]*"?:\d+)\}/g
+  for (const m of code.matchAll(tableRe)) {
+    const name = m[1]!.replace(/\$/g, '\\$')
+    const use = new RegExp(String.raw`speciesId===${name}\[[\w$]+\]&&[\w$]+\.push\((\{[^{}]*\})\)`).exec(code)
+    const mod = use ? parseModText(use[1]!) : null
+    if (!mod) continue
+    for (const e of m[2]!.matchAll(/"?([a-z][\w-]*)"?:(\d+)/g)) out.push({ passive: e[1]!, species: [Number(e[2])], mods: [mod] })
+  }
+  return out
+}

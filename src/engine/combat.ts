@@ -1,4 +1,5 @@
-import type { FusionDef, GameData, MoveDef, PkType, StatBlock } from './types'
+import { FUSION_LEVEL, MOVE_LEVEL } from './stats'
+import type { FusionDef, GameData, MoveClass, MoveDef, PkType, StatBlock } from './types'
 
 /**
  * La formula dell'armatura è quella del gioco: riduzione = armor / (armor + 45), al massimo 0.99999
@@ -23,40 +24,59 @@ export const TYPE_CHART_CONVERSION: Readonly<Record<number, number>> = { 2: 1.35
 /** Il prodotto sui tipi del bersaglio è limitato a [TYPE_CHART_MIN, TYPE_CHART_MAX] (gioco). */
 export const TYPE_CHART_MIN = 0.4
 export const TYPE_CHART_MAX = 1.8
-/** I moltiplicatori delle fusioni (×2 rispetto alle due mosse, × power) sono una stima. */
-export const FUSION_IS_ESTIMATED = true
-/** Le due mosse di un'Unione infliggono ×1.15. */
-export const UNION_DAMAGE_MULT = 1.15
-/** L'eventuale bonus extra dell'Unione (dmg/cd/count/area/dur/crit/status) non ha dati: va mostrato come non valutato. */
-export const UNION_BONUS_UNMODELED = 'bonus dell\'Unione non valutato'
-
-const typesOf = (m: MoveDef): PkType[] => (m.type2 ? [m.type, m.type2] : [m.type])
-const sideMatches = (ts: PkType[], side: PkType[]) => ts.some(t => side.includes(t))
+/**
+ * Le fusioni seguono la formula del gioco (anteprima della mossa e registro delle fusioni): vedi fusionDps.
+ * `boolean` esplicito: la UI ha ancora il ramo "(fusione stimata)".
+ */
+export const FUSION_IS_ESTIMATED: boolean = false
+/** Danno di base dell'archetipo `fusion` del gioco: la fusione è una mossa con dmg = 17 × power. */
+export const FUSION_BASE_DMG = 17
+/** Ricarica minima delle fusioni (le mosse normali: MIN_COOLDOWN). */
+export const FUSION_MIN_COOLDOWN = 0.3
+/** Ogni livello della mossa somma +0,08 al suo moltiplicatore di danno (mods.dmg, partenza 1). */
+export const MOVE_LEVEL_DMG = 0.08
+/** Fattore di livello dell'anteprima: 1 + (livello − 1) × 0,04; per le fusioni il livello conta +7. */
+export const LEVEL_FACTOR_STEP = 0.04
+export const FUSION_LEVEL_OFFSET = 7
+/** Megacritico: danno = critDamage × (1 + 0,5 × (critDamage − 1)). */
+export const MEGA_CRIT_K = 0.5
 
 /**
- * Ordine: (1) firma della coppia in qualsiasi ordine, (2) reazione tra tipi,
- * (3) fusione di tipo se le due mosse condividono un tipo, (4) glitch.
- * A parità di livello vince la prima in ordine dei dati.
+ * Fusione che la Macchina di Bill offre per due mosse, come il gioco: (1) firma della coppia in qualsiasi
+ * ordine, (2) reazione tra i tipi PRINCIPALI delle due mosse, (3) fusione di tipo se il tipo principale è
+ * lo stesso, (4) glitch. A parità vince la prima in ordine dei dati.
  */
 export function resolveFusion(a: MoveDef, b: MoveDef, fusions: FusionDef[]): FusionDef {
   const sig = fusions.find(f => f.kind === 'signature' && f.moves
     && ((f.moves[0] === a.key && f.moves[1] === b.key) || (f.moves[0] === b.key && f.moves[1] === a.key)))
   if (sig) return sig
 
-  const ta = typesOf(a), tb = typesOf(b)
-  const reaction = fusions.find(f => f.kind === 'reaction' && f.pair
-    && ((sideMatches(ta, f.pair[0]) && sideMatches(tb, f.pair[1])) || (sideMatches(ta, f.pair[1]) && sideMatches(tb, f.pair[0]))))
+  const side = (f: FusionDef, x: PkType, y: PkType) => !!f.pair && f.pair[0].includes(x) && f.pair[1].includes(y)
+  const reaction = fusions.find(f => f.kind === 'reaction' && (side(f, a.type, b.type) || side(f, b.type, a.type)))
   if (reaction) return reaction
 
-  const shared = ta.filter(t => tb.includes(t))
-  if (shared.length > 0) {
-    const byType = fusions.find(f => f.kind === 'type' && shared.includes(f.type))
+  if (a.type === b.type) {
+    const byType = fusions.find(f => f.kind === 'type' && f.type === a.type)
     if (byType) return byType
   }
 
   const glitch = fusions.find(f => f.kind === 'glitch')
   if (!glitch) throw new Error('Nessuna fusione glitch nei dati: impossibile risolvere la fusione')
   return glitch
+}
+
+/**
+ * Tipo e classe della fusione creata, come il gioco: la glitch usa i suoi; le altre prendono il tipo della
+ * mossa "dal lato" della fusione (per le reazioni il lato `pair[0]`, per le altre il tipo della fusione) e
+ * la classe delle due mosse se è la stessa, altrimenti quella della fusione. Il danno usa il primo tipo.
+ * Non modellato: la classe del kit per le fusioni firma (il gioco usa l'attacco più alto della linea).
+ */
+export function fusionTypeCls(f: FusionDef, a: MoveDef, b: MoveDef): { type: PkType; cls: MoveClass } {
+  if (f.kind === 'glitch') return { type: f.type, cls: f.cls }
+  const swap = f.kind === 'reaction' && f.pair
+    ? f.pair[0].includes(b.type) && !f.pair[0].includes(a.type)
+    : b.type === f.type && a.type !== f.type
+  return { type: swap ? b.type : a.type, cls: a.cls === b.cls ? a.cls : f.cls }
 }
 
 /** Nemici pesati (pesi normalizzati a somma 1) contro cui si calcola l'efficacia dei tipi. */
@@ -71,6 +91,10 @@ export interface DpsCtx {
   monTypes?: PkType[]
   /** Passiva Adattabilità: STAB ×1,5625, anche sulle mosse Normale. */
   adaptability?: boolean
+  /** Livello delle mosse (predefinito MOVE_LEVEL, il massimo del gioco). */
+  moveLevel?: number
+  /** Moltiplicatore in più su tutto il danno (es. `eliteDamage` contro élite e jefes). */
+  dmgMul?: number
 }
 
 /** Valore della tabella dei tipi come lo usa il gioco (vedi TYPE_CHART_CONVERSION). */
@@ -101,18 +125,56 @@ export const ARCH_USES_PROJECTILES: ReadonlySet<MoveDef['arch']> = new Set([
 /** Danno per uso = danno × colpi (gioco). */
 const ARCH_PER_HIT: ReadonlySet<MoveDef['arch']> = new Set(['bolt', 'drain', 'homing', 'orb', 'lob', 'barrage', 'smite', 'meteor', 'strike'])
 /** Danno per uso = danno, i colpi non si moltiplicano (gioco). */
-const ARCH_SINGLE: ReadonlySet<MoveDef['arch']> = new Set(['dash', 'boomerang', 'wave', 'aura', 'chain', 'nova', 'spin'])
+const ARCH_SINGLE: ReadonlySet<MoveDef['arch']> = new Set(['dash', 'boomerang', 'wave', 'aura', 'chain'])
 /**
- * Archetipi senza anteprima di danno nel gioco (trappole, vortici, orbite, scie, casuali): il motore
- * usa danno × colpi per uso, una stima. Clima e potenziamenti hanno danno 0.
+ * Archetipi per cui il gioco NON mostra un danno (la sua anteprima dà null): trappole, vortici, orbite e
+ * scie. Il motore usa danno × colpi per uso e lo segnala come stima (estimatedSources).
  */
-export const ARCH_DPS_ESTIMATED: ReadonlySet<MoveDef['arch']> = new Set(['trap', 'vortex', 'orbit', 'trail', 'random', 'weather', 'buff'])
+export const ARCH_DPS_ESTIMATED: ReadonlySet<MoveDef['arch']> = new Set(['trap', 'vortex', 'orbit', 'trail'])
+/**
+ * Archetipi il cui effetto non è un danno valutabile: clima (cambia il meteo), potenziamenti (bonus
+ * temporanei) e mosse casuali (diventano un attacco a caso della Lega). Danno 0 e "non valutato".
+ */
+export const ARCH_UNMODELED: ReadonlySet<MoveDef['arch']> = new Set(['weather', 'buff', 'random'])
+export const ARCH_UNMODELED_REASON: Partial<Record<MoveDef['arch'], string>> = {
+  weather: 'mossa di clima: effetto sul meteo non valutato',
+  buff: 'mossa di potenziamento: bonus temporaneo non valutato',
+  random: 'mossa casuale: l\'attacco cambia a caso, non valutato',
+}
 
-const mixCache = new WeakMap<EnemyMix[], Map<string, [number, number]>>()
+/** Moltiplicatore di danno della mossa per livello (mods.dmg senza i miglioramenti scelti). */
+export const moveLevelDmg = (level: number): number => 1 + MOVE_LEVEL_DMG * (level - 1)
+/** Fattore di livello dell'anteprima del gioco (per le fusioni il livello conta FUSION_LEVEL_OFFSET in più). */
+export const levelFactor = (level: number, fusion = false): number => 1 + ((fusion ? level + FUSION_LEVEL_OFFSET : level) - 1) * LEVEL_FACTOR_STEP
+/**
+ * Compensazione del gioco per le fusioni: il raggio cresce come 1,25 × area^0,9 fino a 3,4, oltre il danno
+ * sale come (raggio / 3,4)^0,7; sotto 0,3 s di ricarica il danno sale come 0,3 / max(0,12, ricarica).
+ */
+export function fusionAreaCdFactor(area: number, cd: number): number {
+  const r = 1.25 * (Math.max(0.3, area) || 1) ** 0.9
+  return (r > 3.4 ? (r / 3.4) ** 0.7 : 1) * (cd < FUSION_MIN_COOLDOWN ? FUSION_MIN_COOLDOWN / Math.max(MIN_COOLDOWN, cd) : 1)
+}
+
+/**
+ * Moltiplicatore atteso di critico e megacritico (gioco): probabilità e = critico + megacritico + bonus della
+ * mossa; si critica con min(1, e), si megacritica con min(1, e − 1) e il megacritico vale
+ * critDamage × (1 + 0,5 × (critDamage − 1)).
+ */
+export function critFactor(s: StatBlock, critBonus = 0): number {
+  const e = s.critChance + s.megaCrit + critBonus
+  const p = Math.min(1, Math.max(0, e)), q = Math.min(1, Math.max(0, e - 1))
+  const mega = s.critDamage * (1 + MEGA_CRIT_K * (s.critDamage - 1))
+  return 1 + (p - q) * (s.critDamage - 1) + q * (mega - 1)
+}
+
+// Cache per tabella dei tipi e per elenco di nemici (entrambi immutabili): la stessa mix con un'altra tabella non riusa i valori.
+const mixCache = new WeakMap<GameData['typeChart'], WeakMap<EnemyMix[], Map<string, [number, number]>>>()
 /** Parti dell'efficacia media sotto e sopra 1 (la seconda prende `superEffective`). */
 function mixSplit(attack: PkType, mix: EnemyMix[], chart: GameData['typeChart']): [number, number] {
-  let byType = mixCache.get(mix)
-  if (!byType) { byType = new Map(); mixCache.set(mix, byType) }
+  let byMix = mixCache.get(chart)
+  if (!byMix) { byMix = new WeakMap(); mixCache.set(chart, byMix) }
+  let byType = byMix.get(mix)
+  if (!byType) { byType = new Map(); byMix.set(mix, byType) }
   let v = byType.get(attack)
   if (!v) {
     let lo = 0, hi = 0
@@ -127,62 +189,104 @@ function mixSplit(attack: PkType, mix: EnemyMix[], chart: GameData['typeChart'])
   return v
 }
 
+/** Efficacia del tipo d'attacco contro i bersagli del contesto (con `superEffective` sui colpi superefficaci). */
+function effectiveness(type: PkType, s: StatBlock, ctx: DpsCtx): number {
+  if (ctx.enemyMix) {
+    const [lo, hi] = mixSplit(type, ctx.enemyMix, ctx.typeChart)
+    return lo + hi * s.superEffective
+  }
+  if (ctx.targetTypes) {
+    const chart = typeEffectiveness(type, ctx.targetTypes, ctx.typeChart)
+    return (chart > 1 ? s.superEffective : 1) * chart
+  }
+  return 1
+}
+
+const stabOf = (type: PkType, ctx: DpsCtx) => {
+  const own = ctx.monTypes?.includes(type) || (ctx.adaptability && type === 'normal')
+  return own ? (ctx.adaptability ? STAB_ADAPTABILITY_MULT : STAB_MULT) : 1
+}
+
+/** Colpi per uso (anteprima del gioco), per il robo di vita. Clima, potenziamenti e casuali: 0. */
+export function hitsPerUse(m: MoveDef, s: StatBlock): number {
+  if (ARCH_UNMODELED.has(m.arch) || m.dmg <= 0) return 0
+  const count = Math.max(1, Math.floor(m.count + (ARCH_USES_PROJECTILES.has(m.arch) ? s.projectiles : 0)))
+  const dur = m.dur * s.duration
+  if (m.arch === 'beam') return dur / 0.09
+  if (m.arch === 'cone') return dur / 0.1
+  if (m.arch === 'nova' || m.arch === 'spin') return Math.max(1, m.pulses ?? 1)
+  if (ARCH_SINGLE.has(m.arch)) return 1
+  return count
+}
+
+/** Ricarica effettiva di una mossa: max(0,12, cd / velocità d'attacco). */
+export const moveCooldown = (m: MoveDef, s: StatBlock): number => Math.max(MIN_COOLDOWN, m.cd / Math.max(s.attackSpeed, 1e-6))
+
 /**
- * DPS atteso di una mossa, con la formula dell'anteprima del gioco: danno = dmg × 1,3 × danno ×
- * classe della MOSSA × STAB × bonus di tipo; colpi = count (+ proiettili se l'archetipo li usa);
- * ricarica = max(0,12, cd / velocità d'attacco); danno per uso secondo l'archetipo (raggi e coni
- * scalano con la durata). In più il motore conta il critico atteso. Con `targetTypes` o `enemyMix`:
- * × efficacia; `superEffective` vale solo sui colpi superefficaci.
+ * DPS atteso di una mossa, con la formula dell'anteprima del gioco: danno = dmg × 1,3 × mods.dmg del
+ * livello × fattore di livello × danno × classe della MOSSA × STAB × bonus di tipo; colpi = count (+
+ * proiettili se l'archetipo li usa); ricarica = max(0,12, cd / velocità d'attacco); danno per uso secondo
+ * l'archetipo (raggi e coni scalano con la durata, nova e trottola con gli impulsi). In più il motore
+ * conta critico e megacritico attesi. Con `targetTypes` o `enemyMix`: × efficacia; `superEffective` vale
+ * solo sui colpi superefficaci.
+ *
+ * Livello: le mosse sono al livello massimo (MOVE_LEVEL). I miglioramenti scelti a ogni livello (+danno,
+ * −ricarica, +colpi, …) dipendono dalla rarità tirata a caso e NON sono contati.
  */
 export function moveDps(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
+  if (ARCH_UNMODELED.has(m.arch)) return 0
+  const level = ctx.moveLevel ?? MOVE_LEVEL
   const cls = m.cls === 'physical' ? s.physical : s.special
-  const own = ctx.monTypes?.includes(m.type) || (ctx.adaptability && m.type === 'normal')
-  const stab = own ? (ctx.adaptability ? STAB_ADAPTABILITY_MULT : STAB_MULT) : 1
-  const real = m.dmg * MOVE_BASE_MULT * s.damage * cls * stab * (s.typeBoost[m.type] ?? 1)
+  const real = m.dmg * MOVE_BASE_MULT * moveLevelDmg(level) * levelFactor(level) * s.damage * cls * stabOf(m.type, ctx) * (s.typeBoost[m.type] ?? 1)
   const count = Math.max(1, Math.floor(m.count + (ARCH_USES_PROJECTILES.has(m.arch) ? s.projectiles : 0)))
-  const cd = Math.max(MIN_COOLDOWN, m.cd / Math.max(s.attackSpeed, 1e-6))
   const dur = m.dur * s.duration
+  const pulses = m.pulses ?? 1
   let use: number
   if (m.arch === 'beam') use = real * dur * (m.power >= 110 ? 1.3 : 1) / 0.09
   else if (m.arch === 'cone') use = real * dur / 0.1
+  else if (m.arch === 'nova' || m.arch === 'spin') use = pulses > 1 ? real * 0.4 * pulses : real
   else if (ARCH_SINGLE.has(m.arch)) use = real
   else if (ARCH_PER_HIT.has(m.arch)) use = real * count
-  else use = real * count // stima: ARCH_DPS_ESTIMATED
-  const crit = 1 + Math.min(1, s.critChance + m.critBonus) * (s.critDamage - 1)
-  let dps = use * crit / cd
-  if (ctx.enemyMix) {
-    const [lo, hi] = mixSplit(m.type, ctx.enemyMix, ctx.typeChart)
-    dps *= lo + hi * s.superEffective
-  } else if (ctx.targetTypes) {
-    const chart = typeEffectiveness(m.type, ctx.targetTypes, ctx.typeChart)
-    dps *= (chart > 1 ? s.superEffective : 1) * chart
-  }
-  return dps
+  else use = real * count // stima per ARCH_DPS_ESTIMATED (il gioco non mostra un danno)
+  return use * critFactor(s, m.critBonus) / moveCooldown(m, s) * effectiveness(m.type, s, ctx) * (ctx.dmgMul ?? 1)
+}
+
+/** Ricarica effettiva di una fusione: max(0,3, cd / velocità d'attacco). */
+export const fusionCooldown = (f: FusionDef, s: StatBlock): number => Math.max(FUSION_MIN_COOLDOWN, f.cd / Math.max(s.attackSpeed, 1e-6))
+
+/**
+ * DPS di una fusione, con la formula del gioco: la fusione è una mossa a sé (le due mosse d'origine
+ * vengono tolte), con dmg = 17 × power, i suoi tipo e classe (fusionTypeCls), STAB e bonus di tipo sul suo
+ * tipo, ricarica max(0,3, cd / velocità d'attacco) e danno per uso = danno × colpi (`hits`). Livello: una
+ * fusione nuova (FUSION_LEVEL, fattore di livello con +7) creata da due mosse al livello massimo, i cui
+ * mods.dmg si sommano (a + b − 1). In più la compensazione di area e ricarica (fusionAreaCdFactor) e il
+ * critico atteso. Non contati: le copie di "repite" (fino a 2 al 70%, con i proiettili) e i livelli che la
+ * fusione può guadagnare dopo la creazione.
+ */
+export function fusionDps(f: FusionDef, a: MoveDef, b: MoveDef, s: StatBlock, ctx: DpsCtx): number {
+  const { type, cls } = fusionTypeCls(f, a, b)
+  const parentDmg = moveLevelDmg(ctx.moveLevel ?? MOVE_LEVEL)
+  const mods = parentDmg + parentDmg - 1
+  const cdRaw = f.cd / Math.max(s.attackSpeed, 1e-6)
+  const real = FUSION_BASE_DMG * f.power * MOVE_BASE_MULT * mods * levelFactor(FUSION_LEVEL, true) * fusionAreaCdFactor(s.area, cdRaw)
+    * s.damage * (cls === 'physical' ? s.physical : s.special) * stabOf(type, ctx) * (s.typeBoost[type] ?? 1)
+  return real * f.hits * critFactor(s) / fusionCooldown(f, s) * effectiveness(type, s, ctx) * (ctx.dmgMul ?? 1)
 }
 
 /**
- * Moltiplicatore medio del danno SUBITO dai nemici di una mappa: ogni nemico attacca con i suoi tipi
- * (media sui due tipi) contro i tipi del Pokémon. STIMA: si assume la stessa tabella dei tipi.
+ * Moltiplicatore medio del danno SUBITO dai nemici di una mappa (gioco): ogni nemico colpisce con il suo
+ * PRIMO tipo; l'efficacia contro i tipi del Pokémon è limitata a [0,5; 1,6].
  */
-export const INCOMING_TYPE_IS_ESTIMATED = true
+export const INCOMING_TYPE_IS_ESTIMATED: boolean = false
+export const INCOMING_MIN = 0.5
+export const INCOMING_MAX = 1.6
 export function incomingTypeFactor(defender: PkType[], mix: EnemyMix[], chart: GameData['typeChart']): number {
   let f = 0
   for (const e of mix) {
-    let sum = 0
-    for (const t of e.types) sum += typeEffectiveness(t, defender, chart)
-    f += e.w * (e.types.length ? sum / e.types.length : 1)
+    const t = e.types[0]
+    f += e.w * (t ? Math.min(INCOMING_MAX, Math.max(INCOMING_MIN, typeEffectiveness(t, defender, chart))) : 1)
   }
   return f > 0 ? f : 1
-}
-
-/** DPS di una fusione appena creata: ×2 rispetto alle due mosse, scalato da `power` (stima). */
-export function fusionDps(f: FusionDef, a: MoveDef, b: MoveDef, s: StatBlock, ctx: DpsCtx): number {
-  return 2 * (moveDps(a, s, ctx) + moveDps(b, s, ctx)) * f.power
-}
-
-/** DPS di una mossa che fa parte di un'Unione. */
-export function unionMoveDps(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
-  return moveDps(m, s, ctx) * UNION_DAMAGE_MULT
 }
 
 /**
@@ -197,7 +301,12 @@ export function armorReduction(armor: number): number {
   return Math.min(ARMOR_MAX_REDUCTION, Math.max(ARMOR_MIN_REDUCTION, armor / (armor + ARMOR_K)))
 }
 
+/** Frazione del danno che arriva: (1 − riduzione dell'armatura) × (1 − elusione). */
+export function damageTakenFraction(s: StatBlock, armorFn: (armor: number) => number = armorReduction): number {
+  return Math.max((1 - armorFn(s.armor)) * (1 - Math.min(s.evasion, 0.95)), 1e-6)
+}
+
+/** PS effettivi senza recupero: (PS + scudo) / frazione di danno che arriva. */
 export function effectiveHp(s: StatBlock, armorFn: (armor: number) => number): number {
-  const taken = (1 - armorFn(s.armor)) * (1 - Math.min(s.evasion, 0.95))
-  return (s.maxHp + s.shieldMax) / Math.max(taken, 1e-6)
+  return (s.maxHp + s.shieldMax) / damageTakenFraction(s, armorFn)
 }

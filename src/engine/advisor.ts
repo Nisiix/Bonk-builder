@@ -1,14 +1,14 @@
 import { FUSION_IS_ESTIMATED } from './combat'
 import { evaluate, scoreTotal } from './objectives'
 import {
-  MAX_ITEM_COPIES, MAX_RELICS, MOVE_SLOTS, MOVE_SLOTS_WITH_LAB, OBJECTIVE_LABEL, VITAMINS, VITAMIN_BUDGET, fmtPct,
+  MAX_ITEM_COPIES, MAX_RELICS, MOVE_SLOTS, MOVE_SLOTS_WITH_LAB, OBJECTIVE_LABEL, VITAMIN_MAX_LEVEL, fmtPct,
+  vitaminLevelBudget, vitaminSlots,
 } from './optimizer'
 import type { Build, GameData, Objective } from './types'
 
 /**
- * Offerta vista in partita. `key`: chiave mossa / strumento / Reliquia; per le vitamine la chiave
- * della vitamina (VITAMINS[].key) o, come nei passi dell'ottimizzatore, la sua statistica;
- * per le Unioni `"mossaA+mossaB"`.
+ * Offerta vista in partita. `key`: chiave mossa / strumento / Reliquia / vitamina (GameData.vitamins:
+ * un'offerta = un livello); per le Unioni `"mossaA+mossaB"`.
  */
 export interface Offer { kind: 'move' | 'item' | 'relic' | 'vitamin' | 'union'; key: string }
 
@@ -18,8 +18,7 @@ export interface Offer { kind: 'move' | 'item' | 'relic' | 'vitamin' | 'union'; 
  */
 export interface AdviceResult { offer: Offer; available: boolean; reason?: string; gain: number; why: string }
 
-const doseCount = (build: Build): number =>
-  VITAMINS.reduce((sum, v) => sum + Math.round((build.vitamins[v.stat] ?? 0) / v.amount), 0)
+const levelCount = (build: Build): number => Object.values(build.vitamins).reduce((a, n) => a + Math.max(0, n), 0)
 
 type Applied = { after: Build; source: string } | { reason: string }
 
@@ -59,10 +58,15 @@ function apply(data: GameData, current: Build, offer: Offer, fourthSlot: boolean
       return { after: { ...current, unions: [...current.unions, [a, b]] }, source: key }
     }
     case 'vitamin': {
-      const v = VITAMINS.find(x => x.key === key || x.stat === key)
+      const v = data.vitamins?.find(x => x.key === key)
       if (!v) return { reason: `vitamina sconosciuta: "${key}"` }
-      if (doseCount(current) >= VITAMIN_BUDGET) return { reason: `dosi esaurite (${VITAMIN_BUDGET} per partita)` }
-      return { after: { ...current, vitamins: { ...current.vitamins, [v.stat]: (current.vitamins[v.stat] ?? 0) + v.amount } }, source: `vitamin:${v.stat}` }
+      const have = current.vitamins[key] ?? 0
+      const slots = vitaminSlots(data, current.labMax)
+      if (!have && Object.values(current.vitamins).filter(n => n > 0).length >= slots) return { reason: `slot vitamine pieni (${slots})` }
+      if (have >= VITAMIN_MAX_LEVEL) return { reason: `vitamina già al livello massimo (${VITAMIN_MAX_LEVEL})` }
+      const budget = vitaminLevelBudget(current.level, current.moves.length, slots)
+      if (levelCount(current) >= budget) return { reason: `livelli esauriti (${budget} con queste mosse al livello ${current.level})` }
+      return { after: { ...current, vitamins: { ...current.vitamins, [key]: have + 1 } }, source: `vitamin:${key}` }
     }
   }
 }
@@ -91,7 +95,7 @@ export function adviseOffer(data: GameData, current: Build, offers: Offer[], obj
     if (reasons.length && Math.abs(gain) < 1e-9) why = `non valutato: ${reasons.join('; ')}`
     else {
       const note = offer.kind === 'union' && FUSION_IS_ESTIMATED ? ' (fusione stimata)'
-        : offer.kind === 'vitamin' || score.estimatedSources.includes(a.source) ? ' (stima)' : ''
+        : offer.kind === 'vitamin' ? ' (rarità comune)' : score.estimatedSources.includes(a.source) ? ' (stima)' : ''
       why = `${fmtPct(gain)} punteggio ${label}${note}`
       if (reasons.length) why += ` · parte non valutata (${reasons.join('; ')})`
     }
