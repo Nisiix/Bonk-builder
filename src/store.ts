@@ -77,6 +77,7 @@ const scoreSchema = z.object({
   contributions: z.array(z.object({ source: z.string(), label: z.string(), delta: z.number() })),
   unmodeled: z.array(z.object({ source: z.string(), reason: z.string() })),
   estimated: z.boolean(),
+  estimatedSources: z.array(z.string()),
 })
 
 const resultSchema = z.object({
@@ -86,6 +87,8 @@ const resultSchema = z.object({
   })),
   score: scoreSchema,
   alternatives: z.array(z.object({ build: buildSchema, score: scoreSchema })),
+  // Obbligatorio: un piano salvato senza l'elenco degli esclusi sembrerebbe completo, quindi si scarta.
+  excluded: z.array(z.object({ source: z.string(), reason: z.string() })),
 })
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T

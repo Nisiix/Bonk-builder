@@ -87,6 +87,8 @@ export const fixtureData: GameData = {
   passives: [
     { key: 'photosynthesis', name: 'Fotosintesi', desc: 'Rigenera PS col sole.', mods: [{ stat: 'regen', add: 0.3 }], hasTick: false },
     { key: 'torrent-shell', name: 'Guscio Torrente', desc: 'Impulso d\'acqua periodico.', mods: [], hasTick: true },
+    // Nessun Pokémon della fixture la usa: i test la assegnano dove serve (passiva senza mods né tick).
+    { key: 'night-veil', name: 'Velo Notturno', desc: 'Di notte, effetto condizionale.', mods: [], hasTick: false },
   ],
   typeChart: {
     ...noTypes,

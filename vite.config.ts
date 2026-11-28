@@ -15,17 +15,20 @@ export const MISSING_DATA_MESSAGE =
 /**
  * Modulo virtuale `virtual:game-data` → { rawData, isFixtureData }.
  * - Vitest: sempre la fixture di test (i test citano le sue chiavi).
+ * - con BONK_FIXTURE=1 la fixture (l'app mostra il banner "DATI DI TEST"), anche se
+ *   data/game-data.json esiste: test:e2e non deve mai usare in silenzio i dati veri;
  * - altrimenti data/game-data.json se esiste;
- * - altrimenti, con BONK_FIXTURE=1, la fixture (l'app mostra il banner "DATI DI TEST");
  * - altrimenti la build si ferma con un messaggio chiaro.
  * I dati finiscono dentro il bundle: nessuna richiesta di rete a runtime.
  */
+export function gameDataSource(env: { VITEST?: string; BONK_FIXTURE?: string }, hasRealData: boolean): 'real' | 'fixture' | 'missing' {
+  if (env.VITEST) return 'fixture'
+  if (env.BONK_FIXTURE === '1') return 'fixture'
+  return hasRealData ? 'real' : 'missing'
+}
+
 function gameDataPlugin(): Plugin {
-  const source = (): 'real' | 'fixture' | 'missing' => {
-    if (process.env.VITEST) return 'fixture'
-    if (existsSync(GAME_DATA)) return 'real'
-    return process.env.BONK_FIXTURE === '1' ? 'fixture' : 'missing'
-  }
+  const source = () => gameDataSource(process.env, existsSync(GAME_DATA))
   return {
     name: 'bonk-game-data',
     buildStart() {

@@ -1,10 +1,28 @@
 import type { FusionDef, GameData, MoveDef, PkType, StatBlock } from './types'
 
 /**
- * La formula dell'armatura non è stata verificata sul gioco.
- * Se esiste docs/reference/armor.txt va portata a mano qui (il motore è puro: nessuna lettura di file).
+ * La formula dell'armatura è quella del gioco: riduzione = armor / (armor + 45), al massimo 0.99999
+ * (vedi armorReduction). `boolean` esplicito: se un domani tornasse una stima, la UI ha già il ramo.
  */
-export const ARMOR_IS_ESTIMATED = true
+export const ARMOR_IS_ESTIMATED: boolean = false
+/** Costante della formula dell'armatura del gioco. */
+export const ARMOR_K = 45
+/** Tetto della riduzione del danno (gioco). */
+export const ARMOR_MAX_REDUCTION = 0.99999
+/**
+ * Minimo della riduzione con armatura negativa (scelta del motore, non del gioco): −4 = si subisce
+ * al più 5× il danno. La formula ha una singolarità in armor = −45 (e oltre cambia segno): da
+ * armor ≤ −36 in giù si usa questo minimo, così la funzione resta monotona e finita.
+ */
+export const ARMOR_MIN_REDUCTION = -4
+/**
+ * La tabella dei tipi dei dati contiene i valori grezzi 2 / 0.5 / 0: il gioco li converte prima
+ * dell'uso in ×1.35 / ×0.8 / ×0.5. Altri valori (es. 1) sono usati così come sono.
+ */
+export const TYPE_CHART_CONVERSION: Readonly<Record<number, number>> = { 2: 1.35, 0.5: 0.8, 0: 0.5 }
+/** Il prodotto sui tipi del bersaglio è limitato a [TYPE_CHART_MIN, TYPE_CHART_MAX] (gioco). */
+export const TYPE_CHART_MIN = 0.4
+export const TYPE_CHART_MAX = 1.8
 /** I moltiplicatori delle fusioni (×2 rispetto alle due mosse, × power) sono una stima. */
 export const FUSION_IS_ESTIMATED = true
 /** Le due mosse di un'Unione infliggono ×1.15. */
@@ -43,10 +61,16 @@ export function resolveFusion(a: MoveDef, b: MoveDef, fusions: FusionDef[]): Fus
 
 export interface DpsCtx { targetTypes?: PkType[]; typeChart: GameData['typeChart'] }
 
+/** Valore della tabella dei tipi come lo usa il gioco (vedi TYPE_CHART_CONVERSION). */
+export function typeChartMultiplier(raw: number): number {
+  return TYPE_CHART_CONVERSION[raw] ?? raw
+}
+
 /**
  * DPS atteso di una mossa. Il moltiplicatore di classe è quello della MOSSA (non il bias del mon).
- * Con `targetTypes`: × chart (prodotto sui tipi del bersaglio); `superEffective` si applica
- * solo se chart > 1 (è un bonus per i colpi super efficaci).
+ * Con `targetTypes`: × chart = prodotto dei valori convertiti sui tipi del bersaglio, limitato a
+ * [TYPE_CHART_MIN, TYPE_CHART_MAX]; `superEffective` si applica solo se chart > 1 (è un bonus per
+ * i colpi super efficaci).
  */
 export function moveDps(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
   const cls = m.cls === 'physical' ? s.physical : s.special
@@ -57,7 +81,11 @@ export function moveDps(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
   dps *= s.typeBoost[m.type] ?? 1
   if (ctx.targetTypes) {
     let chart = 1
-    for (const t of ctx.targetTypes) chart *= ctx.typeChart[m.type]?.[t] ?? 1
+    for (const t of ctx.targetTypes) {
+      const raw = ctx.typeChart[m.type]?.[t]
+      if (raw !== undefined) chart *= typeChartMultiplier(raw)
+    }
+    chart = Math.min(TYPE_CHART_MAX, Math.max(TYPE_CHART_MIN, chart))
     dps *= (chart > 1 ? s.superEffective : 1) * chart
   }
   return dps
@@ -73,10 +101,16 @@ export function unionMoveDps(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
   return moveDps(m, s, ctx) * UNION_DAMAGE_MULT
 }
 
-/** Riduzione del danno data dall'armatura, in [0, 1). Stima: vedi ARMOR_IS_ESTIMATED. */
+/**
+ * Riduzione del danno data dall'armatura (formula del gioco): armor / (armor + 45), al massimo
+ * ARMOR_MAX_REDUCTION. Con armatura negativa la riduzione è negativa (si subisce più danno),
+ * limitata in basso da ARMOR_MIN_REDUCTION (anche oltre la singolarità in −45). NaN → 0.
+ */
 export function armorReduction(armor: number): number {
-  if (!(armor > 0)) return 0
-  return armor / (armor + 100)
+  if (Number.isNaN(armor)) return 0
+  if (armor <= -ARMOR_K) return ARMOR_MIN_REDUCTION
+  if (armor === Infinity) return ARMOR_MAX_REDUCTION
+  return Math.min(ARMOR_MAX_REDUCTION, Math.max(ARMOR_MIN_REDUCTION, armor / (armor + ARMOR_K)))
 }
 
 export function effectiveHp(s: StatBlock, armorFn: (armor: number) => number): number {

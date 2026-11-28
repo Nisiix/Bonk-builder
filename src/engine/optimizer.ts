@@ -1,5 +1,6 @@
 import { FUSION_IS_ESTIMATED } from './combat'
-import { evaluate, scoreTotal } from './objectives'
+import type { Unmodeled } from './effects'
+import { evaluate, scoreTotal, scoreWithUnmodeled } from './objectives'
 import type { ScoreBreakdown } from './objectives'
 import type { Build, GameData, ItemDef, Objective, RelicDef, StatKey } from './types'
 
@@ -20,6 +21,12 @@ export interface OptimizeResult {
   steps: PlanStep[]
   score: ScoreBreakdown
   alternatives: { build: Build; score: ScoreBreakdown }[]
+  /**
+   * Strumenti e Reliquie scartati dalla potatura perché il loro effetto (tutto o in parte) non è
+   * valutabile e la parte valutata non dà guadagno: non sono "inutili", il motore non li sa
+   * contare. Mai nella build finale; deduplicati, ordinati per sorgente e motivo.
+   */
+  excluded: Unmodeled[]
 }
 
 export const DEFAULT_BEAM_WIDTH = 200
@@ -84,6 +91,8 @@ interface Ctx {
   objective: Objective
   monKey: string
   level: number
+  /** Candidati esclusi perché non valutabili (vedi OptimizeResult.excluded), per chiave sorgente+motivo. */
+  excluded: Map<string, Unmodeled>
 }
 
 const cmp = (a: State, b: State): number =>
@@ -138,15 +147,29 @@ function matchings(moves: string[]): [string, string][][] {
   return out
 }
 
-/** Guadagno della singola aggiunta di `apply` sui migliori stati; -Infinity se non applicabile. */
+/** Registra in ctx.excluded gli effetti non valutati della sorgente `key` nella build `d`. */
+function noteExcluded(ctx: Ctx, d: Draft, key: string): void {
+  for (const u of scoreWithUnmodeled(toBuild(ctx, d), ctx.data, ctx.objective).unmodeled) {
+    if (u.source === key) ctx.excluded.set(`${u.source}\u0000${u.reason}`, u)
+  }
+}
+
+/**
+ * Guadagno della singola aggiunta di `apply` sui migliori stati; -Infinity se non applicabile.
+ * Un candidato applicabile senza guadagno ma con effetti non valutati finisce in ctx.excluded.
+ */
 function rank<T extends { key: string }>(ctx: Ctx, beam: State[], cands: T[], apply: (s: State, c: T) => Draft | null, limit: number): T[] {
   const top = beam.slice(0, RANK_SEEDS)
   const scored = cands.map(c => {
     let gain = -Infinity
+    let probe: Draft | null = null
     for (const s of top) {
       const d = apply(s, c)
-      if (d) gain = Math.max(gain, finish(ctx, d, '').score - s.score)
+      if (!d) continue
+      probe ??= d
+      gain = Math.max(gain, finish(ctx, d, '').score - s.score)
     }
+    if (probe && !(gain > EPS)) noteExcluded(ctx, probe, c.key)
     return { c, gain }
   })
   return scored
@@ -230,12 +253,16 @@ function planSteps(build: Build, score: ScoreBreakdown, objective: Objective, ow
     reasons.set(u.source, list)
   }
   const label = OBJECTIVE_LABEL[objective]
-  /** `note` va dopo la percentuale (es. "(fusione stimata)") e cade se l'effetto è del tutto non valutato. */
+  const estimated = new Set(score.estimatedSources)
+  /**
+   * `note` va dopo la percentuale (es. "(fusione stimata)"; " (stima)" per gli effetti speciali con
+   * costanti provvisorie) e cade se l'effetto è del tutto non valutato.
+   */
   const gain = (source: string, note = '') => {
     const d = delta.get(source) ?? 0
     const why = reasons.get(source)
     if (why && Math.abs(d) < 1e-9) return `non valutato: ${why.join('; ')}`
-    const pct = `${fmtPct(d)} punteggio ${label}${note}`
+    const pct = `${fmtPct(d)} punteggio ${label}${note}${estimated.has(source) ? ' (stima)' : ''}`
     return why ? `${pct} · parte non valutata (${why.join('; ')})` : pct
   }
   const kindRank = { move: 0, union: 1, item: 2, relic: 3, vitamin: 4 }
@@ -272,7 +299,7 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
   const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : DEFAULT_BEAM_WIDTH
-  const ctx: Ctx = { data, objective: req.objective, monKey: mon.key, level: req.level }
+  const ctx: Ctx = { data, objective: req.objective, monKey: mon.key, level: req.level, excluded: new Map() }
 
   const itemKeys = new Set(data.items.map(i => i.key))
   const owned = [...new Set(req.ownedItems ?? [])].sort()
@@ -341,5 +368,11 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
     return { build: b, score: evaluate(b, data, req.objective) }
   })
 
-  return { build, steps: planSteps(build, score, req.objective, new Set(owned)), score, alternatives }
+  const inBuild = new Set([...Object.keys(build.items), ...build.relics])
+  const excluded = [...ctx.excluded.entries()]
+    .filter(([, u]) => !inBuild.has(u.source))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, u]) => ({ source: u.source, reason: u.reason }))
+
+  return { build, steps: planSteps(build, score, req.objective, new Set(owned)), score, alternatives, excluded }
 }

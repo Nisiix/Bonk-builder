@@ -24,6 +24,8 @@ export const specialEffects: SpecialEffect[] = [
   },
   {
     key: 'rage-candy-bar',
+    // RAGE_CANDY_BAR_DAMAGE_PER_COPY è provvisorio: il guadagno si mostra come "(stima)".
+    estimated: true,
     inapplicable: ctx => (ctx.objective === 'damage' ? undefined : 'dipende dai PS bassi: valutato solo per Danno massimo'),
     // PS assunti al 40% (LOW_HP_ASSUMED_FRACTION).
     evaluate: ({ copies }) => ({ damage: RAGE_CANDY_BAR_DAMAGE_PER_COPY * copies }),

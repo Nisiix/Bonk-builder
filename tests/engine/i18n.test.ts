@@ -7,6 +7,15 @@ describe('translate', () => {
   test('traduce', () => expect(translate('Fotosíntesis', { 'Fotosíntesis': 'Fotosintesi' })).toEqual({ text: 'Fotosintesi', missing: false }))
   test('fallback ES', () => expect(translate('Hoja', {})).toEqual({ text: 'Hoja ·ES', missing: true }))
   test('nome già italiano resta invariato', () => expect(translate('Fotosintesi', { 'Fotosíntesis': 'Fotosintesi' })).toEqual({ text: 'Fotosintesi', missing: false }))
+  test('prestazioni: 2000 traduzioni mancanti su un dizionario di 15 000 voci in meno di 50 ms', () => {
+    const dict: Record<string, string> = {}
+    for (let i = 0; i < 15_000; i++) dict[`Voz ${i}`] = `Voce ${i}`
+    const t = performance.now()
+    for (let i = 0; i < 2000; i++) translate(`Pokémon ${i}`, dict)
+    expect(performance.now() - t).toBeLessThan(50)
+    expect(translate('Voce 14999', dict)).toEqual({ text: 'Voce 14999', missing: false })
+    expect(translate('Pokémon 1', dict)).toEqual({ text: 'Pokémon 1 ·ES', missing: true })
+  })
 })
 
 describe('searchIndex', () => {

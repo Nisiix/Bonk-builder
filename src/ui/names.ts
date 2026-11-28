@@ -12,7 +12,14 @@ export type Names = ReturnType<typeof makeNames>
  */
 export function makeNames(data: GameData) {
   const dict = data.dict ?? {}
-  const tr = (es: string) => translate(es, dict).text
+  // Memo per nome: le liste (PickMon, Consigliere) ritraducono gli stessi nomi a ogni render.
+  const trCache = new Map<string, { text: string; missing: boolean }>()
+  const translated = (es: string) => {
+    let t = trCache.get(es)
+    if (!t) { t = translate(es, dict); trCache.set(es, t) }
+    return t
+  }
+  const tr = (es: string) => translated(es).text
   const moves = new Map(data.moves.map(m => [m.key, m]))
   const by = <T extends { key: string; name: string }>(list: T[]) => {
     const m = new Map(list.map(x => [x.key, x]))
@@ -23,7 +30,7 @@ export function makeNames(data: GameData) {
   const mon = (key: string) => {
     const m = monByKey.get(key)
     if (!m) return key
-    const t = translate(m.name, dict)
+    const t = translated(m.name)
     return t.missing ? m.name : t.text
   }
   const move = by(data.moves)

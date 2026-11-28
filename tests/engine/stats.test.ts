@@ -11,6 +11,11 @@ test('livello 0, statistiche uguali', () => {
   expect(s.physical).toBeCloseTo(1.02); expect(s.special).toBeCloseTo(1.02); expect(s.damage).toBe(1);
   expect(s.critChance).toBe(0.05); expect(s.critDamage).toBe(1.75); expect(s.pickupRange).toBe(6);
 });
+test('valori iniziali uguali al gioco: 1 per difficulty, jumpHeight, statusChance, enemyAmount, eliteSpawn, slam', () => {
+  const s = computeBaseStats(flat, 0);
+  for (const k of ['difficulty', 'jumpHeight', 'statusChance', 'enemyAmount', 'eliteSpawn', 'slam'] as const) expect(s[k], k).toBe(1);
+  for (const k of ['luck', 'extraJumps', 'flinch', 'bounces', 'megaCrit', 'overheal'] as const) expect(s[k], k).toBe(0);
+});
 test('livello 10 scala PS e danno', () => {
   const s = computeBaseStats(flat, 10);
   expect(s.maxHp).toBe(253); expect(s.damage).toBeCloseTo(2.2);

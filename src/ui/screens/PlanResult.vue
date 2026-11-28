@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED } from '../../engine/combat'
 import { OBJECTIVE_LABEL, fmtPct } from '../../engine/optimizer'
 import type { ScoreBreakdown } from '../../engine/objectives'
 import type { Build } from '../../engine/types'
@@ -43,11 +44,12 @@ const contributions = computed(() => {
     reasons.set(u.source, list)
   }
   const label = OBJECTIVE_LABEL[objective.value]
+  const estimated = new Set(r.score.estimatedSources)
   return r.score.contributions.map(c => {
     const why = reasons.get(c.source)
     if (why && Math.abs(c.delta) < 1e-9) return { ...c, label: contribLabel(c), text: `non valutato: ${why.join('; ')}`, tone: 'na' as const }
     const pct = fmtPct(c.delta)
-    const text = `${pct} punteggio ${label}${why ? ' · parte non valutata' : ''}`
+    const text = `${pct} punteggio ${label}${estimated.has(c.source) ? ' (stima)' : ''}${why ? ' · parte non valutata' : ''}`
     return { ...c, label: contribLabel(c), text, tone: toneOf(pct) }
   })
 })
@@ -64,11 +66,33 @@ const unmodeled = computed(() => {
   return out
 })
 
+/** Candidati scartati dal piano perché non valutabili: un elemento per sorgente, motivi uniti. */
+const excluded = computed(() => {
+  const bySource = new Map<string, string[]>()
+  for (const u of result.value?.excluded ?? []) {
+    const list = bySource.get(u.source) ?? []
+    if (!list.includes(u.reason)) list.push(u.reason)
+    bySource.set(u.source, list)
+  }
+  return [...bySource].map(([src, why]) => `${props.names.source(src)} (${why.join('; ')})`)
+})
+
+/** Note di stima con la causa reale: l'armatura solo se la sua formula è stimata, le fusioni solo con Unioni. */
+const estimateNotes = computed(() => {
+  const r = result.value
+  if (!r?.score.estimated) return []
+  const notes: string[] = []
+  if (ARMOR_IS_ESTIMATED) notes.push('Resistenza stimata: la formula dell\'armatura non è ancora verificata con il gioco.')
+  if (FUSION_IS_ESTIMATED && r.build.unions.length > 0) notes.push('Danno delle Unioni stimato: la formula delle fusioni non è ancora verificata con il gioco.')
+  if (!notes.length) notes.push('Punteggio stimato: alcune formule non sono ancora verificate con il gioco.')
+  return notes
+})
+
 const altNote = (score: ScoreBreakdown) => {
   const parts = [`${fmtPct(score.total - (result.value?.score.total ?? score.total))} rispetto al piano`]
   const n = new Set(score.unmodeled.map(u => `${u.source}\u0000${u.reason}`)).size
   if (n) parts.push(`${n} ${n === 1 ? 'effetto non valutato' : 'effetti non valutati'}`)
-  if (score.estimated) parts.push('stima')
+  if (score.estimated || score.estimatedSources.length) parts.push('stima')
   return parts.join(' · ')
 }
 
@@ -95,9 +119,7 @@ const summary = (b: Build) => {
           Indice complessivo <strong>{{ formatIt(result.score.total, 2) }}</strong>
           <span class="hint">(scala logaritmica: +0,1 ≈ +10%; serve solo a confrontare build con lo stesso obiettivo)</span>
         </p>
-        <p v-if="result.score.estimated" class="note">
-          Resistenza stimata: la formula dell'armatura e delle fusioni non è ancora verificata con il gioco.
-        </p>
+        <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
       </Panel>
 
       <Panel title="Piano">
@@ -127,6 +149,14 @@ const summary = (b: Build) => {
           <li v-for="line in unmodeled" :key="line"><span aria-hidden="true">⚠ </span>{{ line }}</li>
         </ul>
         <p class="hint">Questi effetti non sono nel punteggio: non contano come zero, semplicemente il calcolo non li conosce.</p>
+      </Panel>
+
+      <Panel v-if="excluded.length" class="excluded">
+        <h2 class="panel__title"><span aria-hidden="true">⚠ </span>Non considerati nel piano (non valutati)</h2>
+        <ul class="warn-list">
+          <li v-for="line in excluded" :key="line"><span aria-hidden="true">⚠ </span>{{ line }}</li>
+        </ul>
+        <p class="hint">Il calcolo non sa quanto valgono, quindi non li ha messi nel piano: potrebbero comunque essere utili, valutali tu.</p>
       </Panel>
 
       <details v-if="result.alternatives.length" class="alternatives panel">

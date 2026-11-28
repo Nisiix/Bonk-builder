@@ -1,9 +1,9 @@
 import type { Mon, MoveClass, StatBlock, StatKey } from './types'
 
 /**
- * Blocco iniziale: le statistiche moltiplicative (attackSpeed, area, duration, projSpeed, knockback,
- * xpGain, gold, statusDamage, healing, superEffective, eliteDamage, powerup) partono da 1, tutte le
- * altre da 0. Scritto come letterale a forma fissa (non aggiungendo chiavi una per volta): così V8
+ * Blocco iniziale, come nel gioco: partono da 1 attackSpeed, area, duration, projSpeed, knockback,
+ * xpGain, gold, statusDamage, healing, superEffective, eliteDamage, powerup e anche difficulty,
+ * jumpHeight, statusChance, enemyAmount, eliteSpawn, slam; tutte le altre da 0. Scritto come letterale a forma fissa (non aggiungendo chiavi una per volta): così V8
  * non lo mette in "dictionary mode" e le copie in applyMods restano veloci (percorso caldo
  * dell'ottimizzatore).
  */
@@ -11,10 +11,10 @@ const blankBlock = (): StatBlock => ({
   typeBoost: {},
   maxHp: 0, regen: 0, armor: 0, evasion: 0, shieldMax: 0, moveSpeed: 0, damage: 0, physical: 0, special: 0,
   attackSpeed: 1, projectiles: 0, area: 1, duration: 1, projSpeed: 1, critChance: 0, critDamage: 0,
-  lifesteal: 0, thorns: 0, knockback: 1, pickupRange: 0, xpGain: 1, gold: 1, luck: 0, difficulty: 0,
-  eliteDamage: 1, extraJumps: 0, jumpHeight: 0, statusChance: 0, statusDamage: 1, healing: 1,
-  superEffective: 1, flinch: 0, bounces: 0, enemyAmount: 0, megaCrit: 0, overheal: 0, powerup: 1,
-  eliteSpawn: 0, slam: 0,
+  lifesteal: 0, thorns: 0, knockback: 1, pickupRange: 0, xpGain: 1, gold: 1, luck: 0, difficulty: 1,
+  eliteDamage: 1, extraJumps: 0, jumpHeight: 1, statusChance: 1, statusDamage: 1, healing: 1,
+  superEffective: 1, flinch: 0, bounces: 0, enemyAmount: 1, megaCrit: 0, overheal: 0, powerup: 1,
+  eliteSpawn: 1, slam: 1,
 })
 
 const classValues = (mon: Mon) => {

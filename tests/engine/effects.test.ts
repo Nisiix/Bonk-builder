@@ -118,6 +118,32 @@ describe('collectEffects', () => {
     const r = collectEffects(buildWith({ monKey: 'squirtle', items: { zero: 1 } }), d)
     expect(sources(r)).toContain('torrent-shell')
   })
+  test('reliquia con passiva (nome/descrizione) senza params né special → non valutata, mods applicati', () => {
+    for (const key of ['lucky-coin', 'moon-shard']) {
+      const r = collectEffects(buildWith({ relics: [key] }), data)
+      expect(r.unmodeled).toContainEqual({ source: key, reason: 'passiva della reliquia non modellata' })
+    }
+    const coin = collectEffects(buildWith({ relics: ['lucky-coin'] }), data)
+    expect(coin.mods).toContainEqual({ stat: 'gold', mul: 1.1 })
+  })
+  test('reliquia senza passiva (nome e descrizione vuoti) e con mods → interamente modellata', () => {
+    const d = { ...data, relics: [...data.relics, { key: 'plain-relic', name: 'x', rarity: 1, mods: [{ stat: 'armor' as const, add: 1 }], passiveName: '', passiveDesc: ' ', params: {} }] }
+    const r = collectEffects(buildWith({ relics: ['plain-relic'] }), d)
+    expect(r.unmodeled).toEqual([])
+    expect(r.mods).toContainEqual({ stat: 'armor', add: 1 })
+  })
+  test('passiva senza mods e senza tick → non valutata (mai zero silenzioso)', () => {
+    expect(data.passives.find(p => p.key === 'night-veil')).toMatchObject({ mods: [], hasTick: false })
+    const d = { ...data, mons: data.mons.map(m => (m.key === 'eevee' ? { ...m, passive: 'night-veil' } : m)) }
+    const r = collectEffects(buildWith(), d)
+    expect(r.unmodeled).toContainEqual({ source: 'night-veil', reason: 'effetto condizionale non modellato' })
+  })
+  test('effetti speciali con costanti provvisorie: sorgente marcata come stima', () => {
+    const b = buildWith({ items: { 'rage-candy-bar': 1, 'thick-club': 1 } })
+    expect(collectEffects(b, data, 'damage').estimatedSources).toEqual(['rage-candy-bar'])
+    // fuori da Danno massimo l'effetto non è valutato: niente stima
+    expect(collectEffects(b, data, 'survival').estimatedSources).toEqual([])
+  })
   test('reliquia senza mods né params: motivo dedicato', () => {
     const r = collectEffects(buildWith({ relics: ['ember-core'] }), data)
     expect(r.unmodeled).toContainEqual({ source: 'ember-core', reason: 'Reliquia senza effetti noti: non valutata' })

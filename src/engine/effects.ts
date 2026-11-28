@@ -19,6 +19,8 @@ export interface SpecialEffect {
   evaluate?: (ctx: EffectCtx) => Partial<Record<StatKey, number>>
   /** Motivo fisso per un effetto noto ma non modellabile. */
   reason?: string
+  /** L'effetto usa costanti provvisorie: il suo guadagno va mostrato come "(stima)". */
+  estimated?: true
 }
 
 export interface Unmodeled { source: string; reason: string }
@@ -34,6 +36,7 @@ export function applyMods(stats: StatBlock, mods: Mod[]): StatBlock {
 const REASON_CONDITIONAL = 'effetto condizionale non modellato'
 const REASON_TICK = 'effetto periodico (tick) non modellato'
 const REASON_PARAMS = 'passiva della reliquia con parametri non modellata'
+const REASON_RELIC_PASSIVE = 'passiva della reliquia non modellata'
 const REASON_NO_EFFECTS = 'Reliquia senza effetti noti: non valutata'
 const REASON_UNKNOWN = 'chiave sconosciuta nei dati di gioco'
 
@@ -59,9 +62,34 @@ function lookupOf(data: GameData): Lookup {
   return l
 }
 
-export function collectEffects(build: Build, data: GameData, objective?: Objective): { mods: Mod[]; unmodeled: Unmodeled[] } {
+/**
+ * Motivo per cui gli effetti di una Reliquia (senza effetto speciale) non sono del tutto valutati:
+ * passiva con parametri; nessun mod (tutto l'effetto è ignoto); passiva descritta (nome o
+ * descrizione non vuoti) accanto ai mods. I mods vengono comunque applicati.
+ */
+function relicReason(r: RelicDef): string | null {
+  if (Object.keys(r.params).length > 0) return REASON_PARAMS
+  if (r.mods.length === 0) return REASON_NO_EFFECTS
+  return r.passiveName.trim() !== '' || r.passiveDesc.trim() !== '' ? REASON_RELIC_PASSIVE : null
+}
+
+/** Una passiva del Pokémon (senza effetto speciale) senza mods né tick è un effetto condizionale. */
+function passiveReason(p: PassiveDef): string | null {
+  if (p.hasTick) return REASON_TICK
+  return p.mods.length === 0 ? REASON_CONDITIONAL : null
+}
+
+export interface CollectedEffects {
+  mods: Mod[]
+  unmodeled: Unmodeled[]
+  /** Sorgenti valutate con un effetto speciale a costanti provvisorie (`SpecialEffect.estimated`). */
+  estimatedSources: string[]
+}
+
+export function collectEffects(build: Build, data: GameData, objective?: Objective): CollectedEffects {
   const plain: Mod[] = []
   const unmodeled: Unmodeled[] = []
+  const estimatedSources: string[] = []
   const sources: Source[] = []
   const ix = lookupOf(data)
 
@@ -74,14 +102,14 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   for (const key of build.relics) {
     const relic = ix.relics.get(key)
     if (!relic) { unmodeled.push({ source: key, reason: REASON_UNKNOWN }); continue }
-    sources.push({ key, copies: 1, mods: relic.mods, unmodeledReason: Object.keys(relic.params).length > 0 ? REASON_PARAMS : relic.mods.length === 0 ? REASON_NO_EFFECTS : null })
+    sources.push({ key, copies: 1, mods: relic.mods, unmodeledReason: relicReason(relic) })
   }
   const mon = ix.mons.get(build.monKey)
   if (!mon) unmodeled.push({ source: build.monKey, reason: REASON_UNKNOWN })
   if (mon?.passive) {
     const passive = ix.passives.get(mon.passive)
     if (!passive) unmodeled.push({ source: mon.passive, reason: REASON_UNKNOWN })
-    else sources.push({ key: passive.key, copies: 1, mods: passive.mods, unmodeledReason: passive.hasTick ? REASON_TICK : null })
+    else sources.push({ key: passive.key, copies: 1, mods: passive.mods, unmodeledReason: passiveReason(passive) })
   }
 
   for (const s of sources) for (let i = 0; i < s.copies; i++) plain.push(...s.mods)
@@ -112,7 +140,8 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
     }
     if (blocked.length) { unmodeled.push({ source: s.key, reason: `moltiplicatore nullo su ${blocked.join(', ')}: effetto non valutabile` }); continue }
     special.push(...emitted)
+    if (effect.estimated && !estimatedSources.includes(s.key)) estimatedSources.push(s.key)
   }
 
-  return { mods: [...plain, ...special], unmodeled }
+  return { mods: [...plain, ...special], unmodeled, estimatedSources }
 }

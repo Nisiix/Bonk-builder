@@ -12,7 +12,7 @@ const stale = computed(() => isStale(props.data.extractedAt, props.now))
 <template>
   <div class="screen-stack about">
     <Panel title="Dati">
-      <p class="about__version">Dati del gioco v{{ data.version }} del {{ formatDayMonth(data.extractedAt) }}</p>
+      <p class="about__version">Dati del gioco {{ data.version }} del {{ formatDayMonth(data.extractedAt) }}</p>
       <p v-if="isFixture" class="about__warn">Questi sono dati di test scritti a mano, non dati del gioco.</p>
       <p v-if="stale" class="about__warn">
         Dati forse superati: rilancia <code>npm run extract</code>

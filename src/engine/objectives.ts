@@ -13,7 +13,10 @@ export interface ScoreBreakdown {
   axes: { dps: number; ehp: number; clear: number }
   contributions: { source: string; label: string; delta: number }[]
   unmodeled: { source: string; reason: string }[]
+  /** Formule globali stimate: fusioni (se la build ha Unioni) e armatura (se ARMOR_IS_ESTIMATED). */
   estimated: boolean
+  /** Sorgenti il cui effetto speciale usa costanti provvisorie: il loro guadagno è una stima. */
+  estimatedSources: string[]
 }
 
 export const OBJECTIVE_WEIGHTS: Record<Objective, { dps: number; ehp: number; clear: number }> = {
@@ -54,7 +57,7 @@ function cachedFusion(a: MoveDef, b: MoveDef, fusions: FusionDef[]): FusionDef {
   return f
 }
 
-interface Computed { total: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: Unmodeled[] }
+interface Computed { total: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: Unmodeled[]; estimatedSources: string[] }
 
 function compute(build: Build, data: GameData, objective: Objective): Computed {
   const ix = indexOf(data)
@@ -62,9 +65,10 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   const mon = ix.mons.get(build.monKey)
   const effects = collectEffects(build, data, objective)
   unmodeled.push(...effects.unmodeled)
+  const { estimatedSources } = effects
   const axes = { dps: 0, ehp: 0, clear: 0 }
   if (!mon) {
-    return { total: sumLog(axes, objective), axes, unmodeled }
+    return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
   }
   const stats = applyMods(computeBaseStats(mon, build.level, build.vitamins), effects.mods)
   const ctx = { typeChart: data.typeChart }
@@ -92,7 +96,7 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   axes.dps = dps
   axes.ehp = effectiveHp(stats, armorReduction) + stats.regen * WINDOW_SECONDS + stats.lifesteal * dps * WINDOW_SECONDS
   axes.clear = dps * stats.area * stats.moveSpeed * Math.sqrt(stats.pickupRange / 6)
-  return { total: sumLog(axes, objective), axes, unmodeled }
+  return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
 }
 
 function sumLog(axes: { dps: number; ehp: number; clear: number }, objective: Objective): number {
@@ -104,6 +108,12 @@ function sumLog(axes: { dps: number; ehp: number; clear: number }, objective: Ob
 /** Punteggio totale senza contributi: veloce, per le ricerche (Task 7). */
 export function scoreTotal(build: Build, data: GameData, objective: Objective): number {
   return compute(build, data, objective).total
+}
+
+/** Punteggio totale ed effetti non valutati, senza contributi (per l'ottimizzatore). */
+export function scoreWithUnmodeled(build: Build, data: GameData, objective: Objective): { total: number; unmodeled: Unmodeled[] } {
+  const c = compute(build, data, objective)
+  return { total: c.total, unmodeled: c.unmodeled }
 }
 
 /** Assi (dps, ehp, clear) senza contributi. */
@@ -162,5 +172,6 @@ export function evaluate(build: Build, data: GameData, objective: Objective): Sc
     contributions,
     unmodeled: full.unmodeled,
     estimated: ARMOR_IS_ESTIMATED || (build.unions.length > 0 && FUSION_IS_ESTIMATED),
+    estimatedSources: full.estimatedSources,
   }
 }

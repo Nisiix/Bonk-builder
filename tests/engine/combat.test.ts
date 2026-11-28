@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'vitest'
 import {
-  ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, UNION_BONUS_UNMODELED, UNION_DAMAGE_MULT,
+  ARMOR_IS_ESTIMATED, ARMOR_MAX_REDUCTION, ARMOR_MIN_REDUCTION, FUSION_IS_ESTIMATED,
+  TYPE_CHART_CONVERSION, TYPE_CHART_MAX, TYPE_CHART_MIN, UNION_BONUS_UNMODELED, UNION_DAMAGE_MULT,
   armorReduction, effectiveHp, fusionDps, moveDps, resolveFusion, unionMoveDps,
 } from '../../src/engine/combat'
 import { computeBaseStats } from '../../src/engine/stats'
@@ -90,18 +91,34 @@ describe('moveDps', () => {
     expect(moveDps(m, { ...stats, typeBoost: { fire: 1.5 } }, ctx) / base).toBeCloseTo(1.5)
     expect(moveDps(m, { ...stats, typeBoost: { water: 1.5 } }, ctx)).toBeCloseTo(base)
   })
-  test('tabella dei tipi con bersaglio: super efficace applicato solo se chart > 1', () => {
-    const m = mv('ember') // fire vs grass = 2, vs water = 0.5
+  test('tabella dei tipi convertita come nel gioco: 2 → ×1.35, 0.5 → ×0.8, 0 → ×0.5', () => {
+    expect(TYPE_CHART_CONVERSION).toEqual({ 2: 1.35, 0.5: 0.8, 0: 0.5 })
+    const m = mv('ember') // fire vs grass = 2, vs water = 0.5 (valori grezzi dei dati)
     const s = { ...stats, superEffective: 1.2 }
     const base = moveDps(m, s, ctx)
-    expect(moveDps(m, s, { ...ctx, targetTypes: ['grass'] }) / base).toBeCloseTo(2 * 1.2)
-    expect(moveDps(m, s, { ...ctx, targetTypes: ['water'] }) / base).toBeCloseTo(0.5)
+    expect(moveDps(m, s, { ...ctx, targetTypes: ['grass'] }) / base).toBeCloseTo(1.35 * 1.2)
+    expect(moveDps(m, s, { ...ctx, targetTypes: ['water'] }) / base).toBeCloseTo(0.8)
     expect(moveDps(m, s, { ...ctx, targetTypes: ['normal'] }) / base).toBeCloseTo(1)
+    const immune = { ...data.typeChart, fire: { ...data.typeChart.fire, ghost: 0 } }
+    expect(moveDps(m, s, { typeChart: immune, targetTypes: ['ghost'] }) / base).toBeCloseTo(0.5)
   })
-  test('bersaglio doppio tipo: prodotto', () => {
+  test('bersaglio doppio tipo: prodotto dei valori convertiti; superEffective solo se il prodotto > 1', () => {
+    const m = mv('ember')
+    const s = { ...stats, superEffective: 1.5 }
+    const base = moveDps(m, s, ctx)
+    // 1.35 × 0.8 = 1.08 > 1 → bonus super efficace applicato
+    expect(moveDps(m, s, { ...ctx, targetTypes: ['grass', 'water'] }) / base).toBeCloseTo(1.08 * 1.5)
+  })
+  test('prodotto della tabella dei tipi limitato a [0.4, 1.8]', () => {
+    expect([TYPE_CHART_MIN, TYPE_CHART_MAX]).toEqual([0.4, 1.8])
     const m = mv('ember')
     const s = { ...stats, superEffective: 1 }
-    expect(moveDps(m, s, { ...ctx, targetTypes: ['grass', 'water'] }) / moveDps(m, s, ctx)).toBeCloseTo(1)
+    const base = moveDps(m, s, ctx)
+    const chart = { ...data.typeChart, fire: { grass: 2, bug: 2, water: 0.5, rock: 0.5, ghost: 0 } }
+    expect(moveDps(m, s, { typeChart: chart, targetTypes: ['grass', 'bug'] }) / base).toBeCloseTo(1.8) // 1.8225
+    expect(moveDps(m, s, { typeChart: chart, targetTypes: ['ghost', 'water'] }) / base).toBeCloseTo(0.4) // 0.5 × 0.8
+    expect(moveDps(m, s, { typeChart: chart, targetTypes: ['ghost', 'ghost'] }) / base).toBeCloseTo(0.4) // 0.25
+    expect(moveDps(m, s, { typeChart: chart, targetTypes: ['water', 'rock'] }) / base).toBeCloseTo(0.64)
   })
   test('cd zero non produce Infinity/NaN', () => {
     expect(Number.isFinite(moveDps({ ...mv('tackle'), cd: 0 }, stats, ctx))).toBe(true)
@@ -109,18 +126,41 @@ describe('moveDps', () => {
 })
 
 describe('armorReduction / effectiveHp', () => {
-  test('stima dichiarata', () => expect(ARMOR_IS_ESTIMATED).toBe(true))
-  test('monotona e in [0,1)', () => {
-    let prev = -1
-    for (const a of [0, 1, 5, 10, 50, 100, 1000, 1e6]) {
+  test('formula del gioco: armor / (armor + 45), non più stimata', () => {
+    expect(ARMOR_IS_ESTIMATED).toBe(false)
+    expect(armorReduction(0)).toBe(0)
+    expect(armorReduction(45)).toBeCloseTo(0.5)
+    expect(armorReduction(15)).toBeCloseTo(0.25)
+    expect(armorReduction(135)).toBeCloseTo(0.75)
+  })
+  test('tetto 0.99999', () => {
+    expect(ARMOR_MAX_REDUCTION).toBe(0.99999)
+    expect(armorReduction(1e9)).toBe(0.99999)
+    expect(armorReduction(Infinity)).toBe(0.99999)
+  })
+  test('armatura negativa: riduzione negativa (più danno subito), limitata a ARMOR_MIN_REDUCTION', () => {
+    expect(ARMOR_MIN_REDUCTION).toBe(-4)
+    expect(armorReduction(-9)).toBeCloseTo(-9 / 36) // −0.25: si subisce il 25% in più
+    expect(armorReduction(-36)).toBeCloseTo(-4)
+    // vicino e oltre la singolarità (−45) la formula esploderebbe o cambierebbe segno: si usa il minimo
+    for (const a of [-40, -44.999, -45, -46, -90, -1e9, -Infinity]) expect(armorReduction(a), String(a)).toBe(-4)
+    expect(armorReduction(NaN)).toBe(0)
+  })
+  test('monotona non decrescente su tutto il dominio', () => {
+    let prev = -Infinity
+    for (const a of [-1e6, -90, -45, -40, -36, -20, -5, 0, 1, 5, 10, 50, 100, 1000, 1e6]) {
       const r = armorReduction(a)
-      expect(r).toBeGreaterThanOrEqual(0)
-      expect(r).toBeLessThan(1)
+      expect(r).toBeGreaterThanOrEqual(ARMOR_MIN_REDUCTION)
+      expect(r).toBeLessThanOrEqual(ARMOR_MAX_REDUCTION)
       expect(r).toBeGreaterThanOrEqual(prev)
       prev = r
     }
-    expect(armorReduction(0)).toBe(0)
-    expect(armorReduction(-50)).toBe(0)
+  })
+  test('EHP con armatura negativa: minore ma finito e positivo', () => {
+    const neg = effectiveHp({ ...stats, armor: -20 }, armorReduction)
+    expect(neg).toBeLessThan(effectiveHp({ ...stats, armor: 0 }, armorReduction))
+    expect(neg).toBeGreaterThan(0)
+    expect(Number.isFinite(effectiveHp({ ...stats, armor: -45 }, armorReduction))).toBe(true)
   })
   test('EHP cresce con evasione', () => {
     expect(effectiveHp({ ...stats, evasion: 0.2 }, armorReduction)).toBeGreaterThan(effectiveHp(stats, armorReduction))

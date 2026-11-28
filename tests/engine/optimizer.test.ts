@@ -192,6 +192,45 @@ describe('ottimizzatore', () => {
     })
   })
 
+  describe('candidati esclusi perché non valutabili: elencati, mai scartati in silenzio', () => {
+    const surv = optimize(data, { ...req, objective: 'survival' })
+    const reasonOf = (res: typeof surv, k: string) => res.excluded.filter(u => u.source === k).map(u => u.reason)
+
+    test('strumento condizionale fuori dal suo obiettivo e Reliquie con passiva non modellata', () => {
+      expect(surv.build.items['rage-candy-bar']).toBeUndefined()
+      expect(reasonOf(surv, 'rage-candy-bar')).toEqual(['dipende dai PS bassi: valutato solo per Danno massimo'])
+      expect(surv.build.relics).not.toContain('ember-core')
+      expect(reasonOf(surv, 'ember-core')).toEqual(['Reliquia senza effetti noti: non valutata'])
+      expect(surv.build.relics).not.toContain('lucky-coin')
+      expect(reasonOf(surv, 'lucky-coin')).toEqual(['passiva della reliquia non modellata'])
+    })
+
+    test('nessun escluso è nella build finale; nessun duplicato; ordine deterministico', () => {
+      for (const res of [surv, r, optimize(data, { ...req, objective: 'speed', fourthSlot: true })]) {
+        const inBuild = new Set([...Object.keys(res.build.items), ...res.build.relics])
+        for (const u of res.excluded) expect(inBuild.has(u.source)).toBe(false)
+        const keys = res.excluded.map(u => `${u.source}\u0000${u.reason}`)
+        expect(new Set(keys).size).toBe(keys.length)
+        expect(keys).toEqual([...keys].sort())
+      }
+      expect(optimize(data, { ...req, objective: 'survival' }).excluded).toEqual(surv.excluded)
+    })
+
+    test('i candidati con guadagno modellato positivo non sono esclusi', () => {
+      // quick-powder (moveSpeed) e oran-berry (PS) migliorano la Sopravvivenza: valutati normalmente.
+      expect(reasonOf(surv, 'oran-berry')).toEqual([])
+      expect(reasonOf(surv, 'quick-powder')).toEqual([])
+    })
+  })
+
+  test('effetto speciale con costante provvisoria: il passo è marcato "(stima)"', () => {
+    const dmg = optimize(data, { ...req, ownedItems: ['rage-candy-bar'] })
+    expect(dmg.score.estimatedSources).toContain('rage-candy-bar')
+    const s = dmg.steps.find(x => x.kind === 'item' && x.key === 'rage-candy-bar')!
+    expect(s.why).toMatch(/^1 copia · già posseduto · \+[\d,]+% punteggio Danno massimo \(stima\)$/)
+    for (const x of dmg.steps.filter(y => y.kind === 'move')) expect(x.why).not.toContain('(stima)')
+  })
+
   test('Pokémon sconosciuto: errore chiaro', () => {
     expect(() => optimize(data, { ...req, monKey: 'missingno' })).toThrow(/Pokémon sconosciuto/)
   })

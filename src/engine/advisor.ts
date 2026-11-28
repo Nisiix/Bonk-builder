@@ -90,7 +90,8 @@ export function adviseOffer(data: GameData, current: Build, offers: Offer[], obj
     let why: string
     if (reasons.length && Math.abs(gain) < 1e-9) why = `non valutato: ${reasons.join('; ')}`
     else {
-      const note = offer.kind === 'union' && FUSION_IS_ESTIMATED ? ' (fusione stimata)' : offer.kind === 'vitamin' ? ' (stima)' : ''
+      const note = offer.kind === 'union' && FUSION_IS_ESTIMATED ? ' (fusione stimata)'
+        : offer.kind === 'vitamin' || score.estimatedSources.includes(a.source) ? ' (stima)' : ''
       why = `${fmtPct(gain)} punteggio ${label}${note}`
       if (reasons.length) why += ` · parte non valutata (${reasons.join('; ')})`
     }

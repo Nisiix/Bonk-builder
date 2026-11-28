@@ -92,6 +92,16 @@ describe('consigliere', () => {
 test('Unione: parte non valutata accodata', () => {
     expect(one(b, { kind: 'union', key: 'tackle+razor-leaf' }).why).toContain('parte non valutata')
   })
+  test('effetto speciale con costante provvisoria: "(stima)"', () => {
+    const r = one(b, { kind: 'item', key: 'rage-candy-bar' })
+    expect(r.why).toMatch(/^\+[\d,]+% punteggio Danno massimo \(stima\)$/)
+    expect(one(b, { kind: 'item', key: 'muscle-band' }).why).not.toContain('(stima)')
+  })
+  test('Reliquia con sola passiva non modellata: "non valutato", guadagno nullo', () => {
+    const r = one(b, { kind: 'relic', key: 'lucky-coin' })
+    expect(r.why).toBe('non valutato: passiva della reliquia non modellata')
+    expect(Math.abs(r.gain)).toBeLessThan(1e-9)
+  })
   test('non modifica current', () => {
     const cur: Build = JSON.parse(JSON.stringify({ ...b, unions: [], vitamins: { physical: 0.05 } }))
     const snap = JSON.stringify(cur)

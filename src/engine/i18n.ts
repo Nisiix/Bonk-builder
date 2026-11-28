@@ -10,10 +10,22 @@ export function normalize(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 }
 
+/**
+ * Insieme dei valori (italiani) di ogni dizionario, calcolato una volta per oggetto: senza cache
+ * ogni traduzione mancante scorrerebbe tutto il dizionario (~14k voci). Il dizionario è trattato
+ * come immutabile, come GameData: la cache per identità non si invalida.
+ */
+const valuesCache = new WeakMap<Record<string, string>, Set<string>>()
+function valuesOf(dict: Record<string, string>): Set<string> {
+  let v = valuesCache.get(dict)
+  if (!v) { v = new Set(Object.values(dict)); valuesCache.set(dict, v) }
+  return v
+}
+
 export function translate(es: string, dict: Record<string, string>): { text: string; missing: boolean } {
   if (Object.prototype.hasOwnProperty.call(dict, es)) return { text: dict[es], missing: false }
   // Già italiano (valore del dizionario): lasciato invariato.
-  if (Object.values(dict).includes(es)) return { text: es, missing: false }
+  if (valuesOf(dict).has(es)) return { text: es, missing: false }
   return { text: `${es}${MISSING_SUFFIX}`, missing: true }
 }
 

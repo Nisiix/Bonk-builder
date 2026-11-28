@@ -206,9 +206,38 @@ describe('risultato', () => {
     return s
   }
 
-  it('con estimated: true compare la nota "Resistenza stimata"', async () => {
-    expect((await showPlan(withScore({ estimated: true }))).wrapper.text()).toContain('Resistenza stimata')
-    expect((await showPlan(withScore({ estimated: false }))).wrapper.text()).not.toContain('Resistenza stimata')
+  it('la nota di stima nomina la causa reale (fusioni; l\'armatura è la formula del gioco)', async () => {
+    const withUnion = { ...base.build, unions: [['razor-leaf', 'solar-beam']] as [string, string][] }
+    const t = (await showPlan({ ...withScore({ estimated: true }), build: withUnion })).wrapper.find('.plan').text()
+    expect(t).toContain('Danno delle Unioni stimato')
+    expect(t).toContain('formula delle fusioni')
+    expect(t).not.toContain('armatura')
+    expect((await showPlan(withScore({ estimated: false }))).wrapper.text()).not.toMatch(/stimat[oa]:/)
+  })
+
+  it('i candidati non valutati scartati dal piano sono elencati, non ignorati', async () => {
+    const { wrapper: w } = await showPlan({
+      ...base,
+      excluded: [
+        { source: 'rage-candy-bar', reason: 'dipende dai PS bassi' },
+        { source: 'lucky-coin', reason: 'passiva della reliquia non modellata' },
+        { source: 'lucky-coin', reason: 'altro motivo' },
+      ],
+    })
+    const t = w.find('.excluded').text()
+    expect(t).toContain('Non considerati nel piano (non valutati)')
+    expect(t).toContain('Caramelo Furia ·ES (dipende dai PS bassi)')
+    expect(t).toContain('Moneda Suerte ·ES (passiva della reliquia non modellata; altro motivo)')
+    expect((await showPlan({ ...base, excluded: [] })).wrapper.find('.excluded').exists()).toBe(false)
+  })
+
+  it('un contributo da effetto con costante provvisoria è marcato "(stima)"', async () => {
+    const { wrapper: w } = await showPlan(withScore({
+      contributions: [{ source: 'rage-candy-bar', label: 'Strumento: Caramelo Furia', delta: Math.log(1.1) }],
+      unmodeled: [],
+      estimatedSources: ['rage-candy-bar'],
+    }))
+    expect(w.find('.top-contributions').text()).toContain('+10% punteggio Danno massimo (stima)')
   })
 
   it('ogni effetto non valutato è elencato come "Non valutato: <nome> (<motivo>)"', async () => {
@@ -350,11 +379,48 @@ describe('consigliere', () => {
   })
 
   it('se nessuna offerta è disponibile non compare nessuna ★', async () => {
-    const { wrapper: w } = await advisor()
-    await addOffer(w, 0, 'Mossa', 'placaje', 'Placaje')
-    await addOffer(w, 0, 'Mossa', 'mordisco', 'Mordisco') // non apprendibile
+    const { wrapper: w } = await advisor({ ...advisorBuild, moves: ['tackle', 'razor-leaf', 'vine-whip'] })
+    await addOffer(w, 0, 'Mossa', 'placaje', 'Placaje') // già posseduta
+    await addOffer(w, 0, 'Mossa', 'rayo', 'Rayo Solar') // slot mosse pieni
     expect(w.findAll('.advice')).toHaveLength(2)
     expect(w.text()).not.toContain('★')
+  })
+
+  it('se nessuna carta ha un guadagno positivo: niente ★, "Nessuna carta migliora la build", elenco non ordinato', async () => {
+    const { wrapper: w } = await advisor()
+    await addOffer(w, 0, 'Reliquia', 'nucleo', 'Núcleo Ígneo') // non valutata
+    await addOffer(w, 0, 'Reliquia', 'moneda', 'Moneda Suerte') // passiva non valutata
+    const results = w.findAll('.advice')
+    expect(results).toHaveLength(2)
+    expect(w.text()).not.toContain('★')
+    expect(w.find('.advice-none').text()).toBe('Nessuna carta migliora la build')
+    // nell'ordine in cui sono state inserite, nessuna evidenziata
+    expect(results[0].text()).toContain('Núcleo Ígneo')
+    expect(results[1].text()).toContain('Moneda Suerte')
+    expect(w.findAll('.advice--best')).toHaveLength(0)
+    for (const r of results) expect(r.text()).toContain('non valutato')
+  })
+
+  it('la ★ va solo a una carta con guadagno positivo, anche se non valutate vengono prima', async () => {
+    const { wrapper: w } = await advisor()
+    await addOffer(w, 0, 'Reliquia', 'nucleo', 'Núcleo Ígneo')
+    await addOffer(w, 0, 'Strumento', 'lente', 'Lente Mirino')
+    const results = w.findAll('.advice')
+    expect(results[0].text()).toContain('★ Prendi: Lente Mirino')
+    expect(w.find('.advice-none').exists()).toBe(false)
+  })
+
+  it('il selettore di mosse mostra solo le mosse apprendibili dal Pokémon attuale (con ricerca)', async () => {
+    const { wrapper: w } = await advisor()
+    await w.findAll('.offer-slot__add')[0].trigger('click')
+    await byText(w, '.offer-picker__kind', 'Mossa').trigger('click')
+    const learnable = fixtureData.mons.find(m => m.key === 'bulbasaur')!.learnable
+    expect(w.findAll('.offer-picker__result')).toHaveLength(learnable.length)
+    expect(w.find('.offer-picker__list').text()).not.toContain('Mordisco')
+    await w.find('.offer-picker input').setValue('mordisco')
+    expect(w.findAll('.offer-picker__result')).toHaveLength(0)
+    await w.find('.offer-picker input').setValue('rayo')
+    expect(w.findAll('.offer-picker__result').map(r => r.text())).toEqual(['Rayo Solar ·ES'])
   })
 
   it('"Prendi" applica l\'offerta alla build attuale e svuota le offerte', async () => {
@@ -405,11 +471,12 @@ describe('dati e info', () => {
   })
 
   it('Info: versione e data dei dati, crediti, avvertenza e consenso dello sviluppatore', async () => {
-    const { wrapper: w, store } = setup({ data: { ...fixtureData, version: '0.10.41' } })
+    const { wrapper: w, store } = setup({ data: { ...fixtureData, version: 'v0.10.41' } })
     store.go('about')
     await flushPromises()
     const t = w.find('.about').text()
     expect(t).toContain('Dati del gioco v0.10.41 del 28/11')
+    expect(t).not.toContain('vv0')
     expect(t).toContain('Charcher')
     expect(t).toContain('non affiliato')
     expect(t).toContain('consenso')

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { ARMOR_IS_ESTIMATED, UNION_BONUS_UNMODELED } from '../../src/engine/combat'
+import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, UNION_BONUS_UNMODELED } from '../../src/engine/combat'
 import { LEADERBOARD_MODE, OBJECTIVE_WEIGHTS, evaluate, scoreTotal } from '../../src/engine/objectives'
 import type { Build, Objective } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
@@ -44,7 +44,14 @@ describe('obiettivi', () => {
   })
 
   test('estimated riflette armatura/fusioni stimate', () => {
-    expect(evaluate(b, data, 'survival').estimated).toBe(ARMOR_IS_ESTIMATED)
+    expect(ARMOR_IS_ESTIMATED).toBe(false)
+    expect(evaluate(b, data, 'survival').estimated).toBe(FUSION_IS_ESTIMATED) // b ha un'Unione
+    expect(evaluate({ ...b, unions: [] }, data, 'survival').estimated).toBe(false)
+  })
+
+  test('estimatedSources: effetti speciali con costanti provvisorie', () => {
+    expect(evaluate(b, data, 'damage').estimatedSources).toEqual(['rage-candy-bar'])
+    expect(evaluate(b, data, 'survival').estimatedSources).toEqual([])
   })
 
   test('deterministico', () => expect(evaluate(b, data, 'speed')).toEqual(evaluate(b, data, 'speed')))

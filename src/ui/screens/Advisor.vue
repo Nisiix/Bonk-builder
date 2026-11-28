@@ -43,14 +43,25 @@ const offerName = (o: Offer): string => {
 }
 
 const search = computed(() => searchIndex(data))
+/** Mosse apprendibili dal Pokémon della build attuale (solo quelle note nei dati). */
+const learnableMoves = computed(() => {
+  const mon = data.mons.find(m => m.key === build.value?.monKey)
+  const known = new Set(data.moves.map(m => m.key))
+  return [...new Set(mon?.learnable ?? [])].filter(k => known.has(k))
+})
 const matches = (label: string, q: string) => !q || normalize(label).includes(q)
 
 const pickerResults = computed<{ key: string; label: string }[]>(() => {
   const kind = pickerKind.value
   const q = normalize(pickerQuery.value)
-  if (kind === 'move' || kind === 'item' || kind === 'relic') {
+  if (kind === 'move') {
+    const allowed = new Set(learnableMoves.value)
+    if (q) return search.value(pickerQuery.value).filter(r => r.kind === 'move' && allowed.has(r.key))
+    return learnableMoves.value.map(key => ({ key, label: offerName({ kind, key }) }))
+  }
+  if (kind === 'item' || kind === 'relic') {
     if (q) return search.value(pickerQuery.value).filter(r => r.kind === kind).slice(0, LIST_LIMIT)
-    const list = kind === 'move' ? data.moves : kind === 'item' ? data.items : data.relics
+    const list = kind === 'item' ? data.items : data.relics
     return list.slice(0, LIST_LIMIT).map(x => ({ key: x.key, label: offerName({ kind, key: x.key }) }))
   }
   if (kind === 'vitamin') return VITAMINS.filter(v => matches(v.name, q)).map(v => ({ key: v.key, label: v.name }))
@@ -75,11 +86,25 @@ const choose = (key: string) => {
 }
 const clearSlot = (i: number) => { offers.value[i] = null }
 
-const advice = computed(() => {
+/** Sotto questa soglia il guadagno è nullo (stessa soglia dei "non valutato" del motore). */
+const GAIN_EPS = 1e-9
+
+const filled = computed(() => offers.value.filter((o): o is Offer => o !== null))
+const ranked = computed(() => {
   const b = build.value
-  const filled = offers.value.filter((o): o is Offer => o !== null)
-  if (!b || filled.length === 0) return []
-  return adviseOffer(data, JSON.parse(JSON.stringify(b)), filled, s.objective, s.fourthSlot)
+  if (!b || filled.value.length === 0) return []
+  return adviseOffer(data, JSON.parse(JSON.stringify(b)), filled.value, s.objective, s.fourthSlot)
+})
+/** ★ solo se la prima carta disponibile migliora davvero la build (guadagno > 0, non "non valutato"). */
+const hasBest = computed(() => {
+  const r = ranked.value[0]
+  return !!r && r.available && r.gain > GAIN_EPS
+})
+/** Senza una carta migliore l'elenco non è una classifica: ordine delle offerte, disponibili prima. */
+const advice = computed(() => {
+  if (hasBest.value) return ranked.value
+  const index = (o: Offer) => filled.value.indexOf(o)
+  return [...ranked.value].sort((x, y) => Number(y.available) - Number(x.available) || index(x.offer) - index(y.offer))
 })
 
 const take = (o: Offer) => {
@@ -187,14 +212,15 @@ const vitamins = computed(() => VITAMINS
           <button type="button" class="link-btn" @click="pickerSlot = null">Chiudi</button>
         </div>
 
+        <p v-if="advice.length && !hasBest" class="advice-none">Nessuna carta migliora la build</p>
         <ol v-if="advice.length" class="advice-list">
           <li
             v-for="(r, i) in advice" :key="`${r.offer.kind}:${r.offer.key}:${i}`" class="advice"
-            :class="{ 'advice--best': r.available && i === 0, 'advice--off': !r.available }"
+            :class="{ 'advice--best': hasBest && i === 0, 'advice--off': !r.available }"
           >
             <template v-if="r.available">
-              <span class="advice__text">{{ i === 0 ? '★ Prendi: ' : '' }}{{ offerName(r.offer) }} ({{ r.why }})</span>
-              <PillButton :color="i === 0 ? 'green' : 'purple'" class="advice__take" @click="take(r.offer)">Prendi</PillButton>
+              <span class="advice__text">{{ hasBest && i === 0 ? '★ Prendi: ' : '' }}{{ offerName(r.offer) }} ({{ r.why }})</span>
+              <PillButton :color="hasBest && i === 0 ? 'green' : 'purple'" class="advice__take" @click="take(r.offer)">Prendi</PillButton>
             </template>
             <template v-else>
               <span class="advice__text">{{ offerName(r.offer) }}</span>
