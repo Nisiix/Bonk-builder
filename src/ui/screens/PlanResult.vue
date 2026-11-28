@@ -8,6 +8,7 @@ import type { Store } from '../../store'
 import { formatIt } from '../format'
 import type { Names } from '../names'
 import BuildCards from '../components/BuildCards.vue'
+import MapGuide from '../components/MapGuide.vue'
 import StatSheet from '../components/StatSheet.vue'
 import Contribution from '../components/Contribution.vue'
 import type { ContributionTone } from '../components/Contribution.vue'
@@ -134,6 +135,10 @@ const summary = (b: Build) => {
 
       <Panel title="Build">
         <BuildCards :build="result.build" :data="store.data" :names="names" />
+      </Panel>
+
+      <Panel :title="`Cosa fare in mappa · ${OBJECTIVE_LABEL[objective]}`" class="guide-panel">
+        <MapGuide :build="result.build" :data="store.data" :objective="objective" :names="names" />
       </Panel>
 
       <details class="panel plan-order">

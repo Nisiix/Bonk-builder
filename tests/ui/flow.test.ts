@@ -205,7 +205,7 @@ describe('risultato', () => {
 
   it('la nota di stima: le fusioni usano la formula del gioco, nessuna nota sulle Unioni né sull\'armatura', async () => {
     const withUnion = { ...base.build, unions: [['razor-leaf', 'solar-beam']] as [string, string][] }
-    const t = (await showPlan({ ...withScore({ estimated: true }), build: withUnion })).wrapper.find('.plan').text()
+    const t = (await showPlan({ ...withScore({ estimated: true }), build: withUnion })).wrapper.findAll('.note').map(n => n.text()).join(' ')
     expect(t).not.toContain('Danno delle Unioni stimato')
     expect(t).not.toContain('armatura')
     expect(t).toContain('Punteggio stimato')
@@ -699,5 +699,45 @@ describe('classifica', () => {
     expect(store.state.screen).toBe('plan')
     expect(w.find('.stat-sheet').text()).toContain('Danni al secondo')
     expect(w.find('.stat-sheet').text()).toContain('PS massimi')
+  })
+})
+
+describe('cosa fare in mappa', () => {
+  const r = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 50, fourthSlot: true, labMax: true, map: 'prato' })
+  async function plan(objective: 'damage' | 'speed' | 'survival', build = r.build) {
+    const s = setup()
+    s.store.state.lastResult = { ...r, build }
+    s.store.state.planObjective = objective
+    s.store.go('plan')
+    await flushPromises()
+    return s.wrapper.find('.map-guide')
+  }
+  it('mostra cosa fare, cosa valutare e cosa evitare, distinguendo i fatti del gioco dai consigli', async () => {
+    const g = await plan('speed')
+    expect(g.text()).toContain('Da fare')
+    expect(g.text()).toContain('Da evitare')
+    expect(g.text()).toContain('Percorso classico')
+    expect(g.text()).toContain('Grido di Rhydon')
+    expect(g.findAll('.guide-basis--gioco').length).toBeGreaterThan(0)
+    expect(g.findAll('.guide-basis--consiglio').length).toBeGreaterThan(0)
+  })
+  it('la Macchina di Bill compare solo se la build ha Unioni', async () => {
+    expect((await plan('damage', { ...r.build, unions: [] })).text()).not.toContain('Macchina di Bill')
+    expect((await plan('damage', { ...r.build, unions: [['razor-leaf', 'solar-beam']] })).text()).toContain('Macchina di Bill')
+  })
+  it('in Sopravvivenza niente santuario né attività della sola partita classica', async () => {
+    const t = (await plan('survival')).text()
+    expect(t).toContain('Frammento di cometa')
+    expect(t).not.toContain('Santuario')
+    expect(t).not.toContain('Altare di Gengar')
+  })
+  it('per una mappa del gioco mostra santuario, leggendario e clima rispetto alle mosse', async () => {
+    const t = (await plan('speed', { ...r.build, map: 'forest' })).text()
+    expect(t).toContain('Santuario del Bosco')
+    expect(t).toContain('Pioggia')
+    expect(t).toMatch(/delle zone/)
+  })
+  it('Danno massimo spiega che la classifica conta i KO', async () => {
+    expect((await plan('damage')).text()).toContain('conta i KO')
   })
 })
