@@ -1,19 +1,21 @@
 import type { Mon, MoveClass, StatBlock, StatKey } from './types'
 
-/** Statistiche moltiplicative: partono da 1. Tutte le altre partono da 0. */
-const MULTIPLIER_KEYS: StatKey[] = [
-  'attackSpeed', 'area', 'duration', 'projSpeed', 'knockback', 'xpGain', 'gold',
-  'statusDamage', 'healing', 'superEffective', 'eliteDamage', 'powerup',
-]
-
-const ALL_KEYS: StatKey[] = [
-  'maxHp', 'regen', 'armor', 'evasion', 'shieldMax', 'moveSpeed', 'damage', 'physical', 'special',
-  'attackSpeed', 'projectiles', 'area', 'duration', 'projSpeed', 'critChance', 'critDamage',
-  'lifesteal', 'thorns', 'knockback', 'pickupRange', 'xpGain', 'gold', 'luck', 'difficulty',
-  'eliteDamage', 'extraJumps', 'jumpHeight', 'statusChance', 'statusDamage', 'healing',
-  'superEffective', 'flinch', 'bounces', 'enemyAmount', 'megaCrit', 'overheal', 'powerup',
-  'eliteSpawn', 'slam',
-]
+/**
+ * Blocco iniziale: le statistiche moltiplicative (attackSpeed, area, duration, projSpeed, knockback,
+ * xpGain, gold, statusDamage, healing, superEffective, eliteDamage, powerup) partono da 1, tutte le
+ * altre da 0. Scritto come letterale a forma fissa (non aggiungendo chiavi una per volta): così V8
+ * non lo mette in "dictionary mode" e le copie in applyMods restano veloci (percorso caldo
+ * dell'ottimizzatore).
+ */
+const blankBlock = (): StatBlock => ({
+  typeBoost: {},
+  maxHp: 0, regen: 0, armor: 0, evasion: 0, shieldMax: 0, moveSpeed: 0, damage: 0, physical: 0, special: 0,
+  attackSpeed: 1, projectiles: 0, area: 1, duration: 1, projSpeed: 1, critChance: 0, critDamage: 0,
+  lifesteal: 0, thorns: 0, knockback: 1, pickupRange: 0, xpGain: 1, gold: 1, luck: 0, difficulty: 0,
+  eliteDamage: 1, extraJumps: 0, jumpHeight: 0, statusChance: 0, statusDamage: 1, healing: 1,
+  superEffective: 1, flinch: 0, bounces: 0, enemyAmount: 0, megaCrit: 0, overheal: 0, powerup: 1,
+  eliteSpawn: 0, slam: 0,
+})
 
 const classValues = (mon: Mon) => {
   const b = mon.base
@@ -35,8 +37,7 @@ export function computeBaseStats(
   const b = mon.base
   const s = 1 + level * 0.12
 
-  const block = { typeBoost: {} } as StatBlock
-  for (const k of ALL_KEYS) block[k] = MULTIPLIER_KEYS.includes(k) ? 1 : 0
+  const block = blankBlock()
 
   block.maxHp = Math.round((70 + 45 * norm(b.hp)) * s)
   block.regen = 0.25 + 0.25 * norm(b.hp)

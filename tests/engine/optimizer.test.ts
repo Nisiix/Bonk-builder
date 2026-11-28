@@ -1,0 +1,230 @@
+import { describe, test, expect } from 'vitest'
+import { optimize, VITAMINS, VITAMIN_BUDGET } from '../../src/engine/optimizer'
+import type { OptimizeRequest } from '../../src/engine/optimizer'
+import { handleMessage } from '../../src/engine/optimizer.worker'
+import type { WorkerState } from '../../src/engine/optimizer.worker'
+import { evaluate } from '../../src/engine/objectives'
+import type { Build } from '../../src/engine/types'
+import { fixtureData as data } from '../fixtures/game-data.fixture'
+import { makeScaleData } from '../fixtures/scale-data.fixture'
+
+const req: OptimizeRequest = { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false }
+const r = optimize(data, req)
+const item = (k: string) => data.items.find(i => i.key === k)!
+const totalCopies = (b: Build) => Object.values(b.items).reduce((a, n) => a + n, 0)
+const moveSet = (b: Build) => [...b.moves].sort().join(',')
+
+const fixedBuild: Build = {
+  monKey: 'bulbasaur', level: 40,
+  moves: ['tackle', 'quick-attack', 'leech-seed'],
+  unions: [],
+  items: { 'oran-berry': 2, 'quick-powder': 1 },
+  relics: ['lucky-coin'],
+  vitamins: {},
+}
+
+describe('ottimizzatore', () => {
+  test('rispetta gli slot', () => {
+    expect(r.build.moves.length).toBe(3)
+  })
+
+  test('4° slot con Laboratorio', () => expect(optimize(data, { ...req, fourthSlot: true }).build.moves.length).toBe(4))
+
+  test('solo mosse apprendibili', () => {
+    const m = data.mons.find(x => x.key === 'bulbasaur')!
+    for (const k of r.build.moves) expect(m.learnable).toContain(k)
+  })
+
+  test('rispetta max copie', () => {
+    for (const [k, n] of Object.entries(r.build.items)) expect(n).toBeLessThanOrEqual(item(k).max)
+  })
+
+  test('batte una build casuale fissa', () => expect(r.score.total).toBeGreaterThan(evaluate(fixedBuild, data, 'damage').total))
+
+  test('obiettivi diversi danno build diverse', () =>
+    expect(optimize(data, { ...req, objective: 'survival' }).build).not.toEqual(optimize(data, { ...req, objective: 'damage' }).build))
+
+  test('prestazioni', () => {
+    const t = performance.now()
+    optimize(data, req)
+    expect(performance.now() - t).toBeLessThan(1500)
+  })
+
+  test('al massimo 6 copie di strumenti in totale', () => {
+    for (const objective of ['survival', 'speed', 'damage'] as const) {
+      const b = optimize(data, { ...req, objective }).build
+      expect(totalCopies(b)).toBeLessThanOrEqual(6)
+      expect(totalCopies(b)).toBeGreaterThan(0)
+      for (const [k, n] of Object.entries(b.items)) {
+        expect(n).toBeGreaterThan(0)
+        expect(n).toBeLessThanOrEqual(item(k).max)
+      }
+    }
+  })
+
+  test('Reliquie: al massimo 3, distinte e note', () => {
+    for (const objective of ['survival', 'speed', 'damage'] as const) {
+      const b = optimize(data, { ...req, objective }).build
+      expect(b.relics.length).toBeLessThanOrEqual(3)
+      expect(new Set(b.relics).size).toBe(b.relics.length)
+      for (const k of b.relics) expect(data.relics.map(x => x.key)).toContain(k)
+    }
+  })
+
+  test('unioni valide: solo tra mosse scelte, ogni mossa in al più un\'Unione', () => {
+    const b = optimize(data, { ...req, fourthSlot: true }).build
+    expect(b.unions.length).toBeLessThanOrEqual(Math.floor(b.moves.length / 2))
+    const used = b.unions.flat()
+    expect(new Set(used).size).toBe(used.length)
+    for (const k of used) expect(b.moves).toContain(k)
+  })
+
+  test('strumenti posseduti: bloccati nella build e contati nelle 6 copie', () => {
+    const owned = ['rage-candy-bar', 'oran-berry']
+    for (const objective of ['survival', 'speed', 'damage'] as const) {
+      const b = optimize(data, { ...req, objective, ownedItems: owned }).build
+      for (const k of owned) expect(b.items[k]).toBeGreaterThanOrEqual(1)
+      expect(totalCopies(b)).toBeLessThanOrEqual(6)
+    }
+    // Senza obbligo, per Sopravvivenza la Caramelo Furia (non valutata) non verrebbe scelta.
+    expect(optimize(data, { ...req, objective: 'survival' }).build.items['rage-candy-bar']).toBeUndefined()
+  })
+
+  test('strumento posseduto sconosciuto o troppi strumenti: errore chiaro', () => {
+    expect(() => optimize(data, { ...req, ownedItems: ['nope'] })).toThrow(/Strumento sconosciuto/)
+    const many = data.items.map(i => i.key) // 8 strumenti > 6 copie
+    expect(() => optimize(data, { ...req, ownedItems: many })).toThrow(/al massimo 6/)
+  })
+
+  test('vitamine: budget rispettato, somme per statistica', () => {
+    const perStat = new Map(VITAMINS.map(v => [v.stat, v.amount]))
+    let doses = 0
+    for (const [stat, amount] of Object.entries(r.build.vitamins)) {
+      const per = perStat.get(stat as (typeof VITAMINS)[number]['stat'])!
+      expect(per).toBeDefined()
+      const n = Math.round(amount! / per)
+      expect(amount).toBeCloseTo(n * per, 9)
+      doses += n
+    }
+    expect(doses).toBeLessThanOrEqual(VITAMIN_BUDGET)
+    expect(doses).toBeGreaterThan(0)
+  })
+
+  test('deterministico', () => {
+    expect(optimize(data, req)).toEqual(optimize(data, req))
+    expect(optimize(data, { ...req, objective: 'speed', fourthSlot: true })).toEqual(optimize(data, { ...req, objective: 'speed', fourthSlot: true }))
+  })
+
+  test('score è evaluate() della build finale', () => {
+    expect(r.score).toEqual(evaluate(r.build, data, 'damage'))
+    expect(r.build.monKey).toBe('bulbasaur')
+    expect(r.build.level).toBe(40)
+  })
+
+  test('alternative: fino a 2, con insiemi di mosse diversi dal vincitore e tra loro, non migliori del vincitore', () => {
+    expect(r.alternatives.length).toBe(2)
+    const sets = [r.build, ...r.alternatives.map(a => a.build)].map(moveSet)
+    expect(new Set(sets).size).toBe(3)
+    for (const a of r.alternatives) {
+      expect(a.score).toEqual(evaluate(a.build, data, 'damage'))
+      expect(a.score.total).toBeLessThanOrEqual(r.score.total)
+      expect(a.build.moves.length).toBe(3)
+    }
+    expect(r.alternatives[0].score.total).toBeGreaterThanOrEqual(r.alternatives[1].score.total)
+  })
+
+  test('alternative impossibili: nessuna se c\'è un solo insieme di mosse', () => {
+    // Machop ha 3 mosse apprendibili e 3 slot: un solo insieme possibile.
+    const m = optimize(data, { ...req, monKey: 'machop' })
+    expect(m.build.moves.length).toBe(3)
+    expect(m.alternatives).toEqual([])
+  })
+
+  test('passi: uno per elemento scelto, ordinati per guadagno, con motivazione italiana', () => {
+    const b = optimize(data, { ...req, fourthSlot: true }).build
+    const rr = optimize(data, { ...req, fourthSlot: true })
+    expect(rr.build).toEqual(b)
+    const expected = [
+      ...b.moves.map(k => `move:${k}`),
+      ...b.unions.map(u => `union:${u[0]}+${u[1]}`),
+      ...Object.keys(b.items).map(k => `item:${k}`),
+      ...b.relics.map(k => `relic:${k}`),
+      ...Object.keys(b.vitamins).map(k => `vitamin:${k}`),
+    ].sort()
+    expect(rr.steps.map(s => `${s.kind}:${s.key}`).sort()).toEqual(expected)
+    expect(rr.steps.map(s => s.order)).toEqual(rr.steps.map((_, i) => i + 1))
+    // Ordine per guadagno marginale decrescente, come i contributi di evaluate().
+    const delta = new Map(rr.score.contributions.map(c => [c.source, c.delta]))
+    const d = rr.steps.map(s => delta.get(s.kind === 'vitamin' ? `vitamin:${s.key}` : s.key)!)
+    for (let i = 1; i < d.length; i++) expect(d[i - 1]).toBeGreaterThanOrEqual(d[i])
+    for (const s of rr.steps) expect(s.why).toMatch(/punteggio Danno massimo/)
+    for (const s of rr.steps.filter(x => x.kind === 'vitamin')) expect(s.why).toMatch(/\(stima\)/)
+    for (const s of rr.steps.filter(x => x.kind === 'item')) expect(s.why).toMatch(/^\d+ cop(ia|ie) · /)
+  })
+
+  test('Pokémon sconosciuto: errore chiaro', () => {
+    expect(() => optimize(data, { ...req, monKey: 'missingno' })).toThrow(/Pokémon sconosciuto/)
+  })
+
+  test('beamWidth piccolo funziona ancora', () => {
+    const s = optimize(data, { ...req, beamWidth: 1 })
+    expect(s.build.moves.length).toBe(3)
+    expect(r.score.total).toBeGreaterThanOrEqual(s.score.total)
+  })
+})
+
+describe('worker dell\'ottimizzatore', () => {
+  test('primo messaggio con i dati → risultato; i dati restano in cache', () => {
+    const state: WorkerState = {}
+    expect(handleMessage({ type: 'optimize', req, data }, state)).toEqual({ type: 'result', result: optimize(data, req) })
+    expect(handleMessage({ type: 'optimize', req: { ...req, objective: 'survival' } }, state))
+      .toEqual({ type: 'result', result: optimize(data, { ...req, objective: 'survival' }) })
+  })
+
+  test('senza dati → errore', () => {
+    const out = handleMessage({ type: 'optimize', req }, {})
+    expect(out.type).toBe('error')
+    if (out.type === 'error') expect(out.message).toMatch(/dati di gioco/)
+  })
+
+  test('eccezione dell\'ottimizzatore → errore', () => {
+    expect(handleMessage({ type: 'optimize', req: { ...req, monKey: 'missingno' }, data }, {}))
+      .toEqual({ type: 'error', message: expect.stringMatching(/Pokémon sconosciuto/) })
+  })
+
+  test('messaggio sconosciuto → errore', () => {
+    expect(handleMessage({ type: 'boh' } as never, {}).type).toBe('error')
+  })
+})
+
+describe('prestazioni su dati di dimensioni realistiche (fixture sintetica)', () => {
+  const scale = makeScaleData()
+
+  test('dimensioni della fixture', () => {
+    expect(scale.mons.length).toBe(151)
+    expect(scale.mons.find(m => m.key === 'scale-mon')!.learnable.length).toBe(40)
+    expect(scale.moves.length).toBe(165)
+    expect(scale.fusions.length).toBe(165)
+    expect(scale.items.length).toBe(190)
+    expect(scale.relics.length).toBe(32)
+    expect(scale.passives.length).toBe(100)
+  })
+
+  test('scala: 4 slot, < 1500 ms', () => {
+    const t = performance.now()
+    const out = optimize(scale, { monKey: 'scale-mon', objective: 'damage', level: 40, fourthSlot: true })
+    const ms = performance.now() - t
+    console.info(`[prestazioni] scala, 4 slot, damage: ${ms.toFixed(0)} ms`)
+    expect(ms).toBeLessThan(1500)
+    expect(out.build.moves.length).toBe(4)
+    expect(totalCopies(out.build)).toBeLessThanOrEqual(6)
+    expect(out.alternatives.length).toBe(2)
+  })
+
+  test('il vincitore non è mai peggiore delle alternative (anche quando sono completate a parte)', () => {
+    for (const objective of ['survival', 'speed', 'damage'] as const) {
+      const out = optimize(scale, { monKey: 'mon-7', objective, level: 40, fourthSlot: true })
+      for (const a of out.alternatives) expect(a.score.total).toBeLessThanOrEqual(out.score.total)
+    }
+  })
+})

@@ -1,6 +1,6 @@
 import { specialEffects } from '../../data/special-effects'
 import { computeBaseStats } from './stats'
-import type { Build, GameData, Mod, Objective, StatBlock, StatKey } from './types'
+import type { Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, RelicDef, StatBlock, StatKey } from './types'
 
 export interface EffectCtx {
   /** Statistiche dopo base + vitamine + tutti i mod semplici (strumenti × copie, reliquie, passiva). */
@@ -41,26 +41,44 @@ const specialByKey = new Map(specialEffects.map(e => [e.key, e]))
 
 interface Source { key: string; copies: number; mods: Mod[]; unmodeledReason: string | null }
 
+/** Indici per chiave (a parità di chiave vince il primo, come `Array.find`). Cache per oggetto GameData. */
+interface Lookup { items: Map<string, ItemDef>; relics: Map<string, RelicDef>; mons: Map<string, Mon>; passives: Map<string, PassiveDef> }
+const lookupCache = new WeakMap<GameData, Lookup>()
+function byKey<T extends { key: string }>(xs: T[]): Map<string, T> {
+  const m = new Map<string, T>()
+  for (const x of xs) if (!m.has(x.key)) m.set(x.key, x)
+  return m
+}
+function lookupOf(data: GameData): Lookup {
+  let l = lookupCache.get(data)
+  if (!l) {
+    l = { items: byKey(data.items), relics: byKey(data.relics), mons: byKey(data.mons), passives: byKey(data.passives) }
+    lookupCache.set(data, l)
+  }
+  return l
+}
+
 export function collectEffects(build: Build, data: GameData, objective?: Objective): { mods: Mod[]; unmodeled: Unmodeled[] } {
   const plain: Mod[] = []
   const unmodeled: Unmodeled[] = []
   const sources: Source[] = []
+  const ix = lookupOf(data)
 
   for (const [key, copies] of Object.entries(build.items)) {
     if (copies <= 0) continue
-    const item = data.items.find(i => i.key === key)
+    const item = ix.items.get(key)
     if (!item) { unmodeled.push({ source: key, reason: REASON_UNKNOWN }); continue }
     sources.push({ key, copies, mods: item.mods, unmodeledReason: item.mods.length === 0 ? REASON_CONDITIONAL : null })
   }
   for (const key of build.relics) {
-    const relic = data.relics.find(r => r.key === key)
+    const relic = ix.relics.get(key)
     if (!relic) { unmodeled.push({ source: key, reason: REASON_UNKNOWN }); continue }
     sources.push({ key, copies: 1, mods: relic.mods, unmodeledReason: Object.keys(relic.params).length > 0 ? REASON_PARAMS : relic.mods.length === 0 ? REASON_NO_EFFECTS : null })
   }
-  const mon = data.mons.find(m => m.key === build.monKey)
+  const mon = ix.mons.get(build.monKey)
   if (!mon) unmodeled.push({ source: build.monKey, reason: REASON_UNKNOWN })
   if (mon?.passive) {
-    const passive = data.passives.find(p => p.key === mon.passive)
+    const passive = ix.passives.get(mon.passive)
     if (!passive) unmodeled.push({ source: mon.passive, reason: REASON_UNKNOWN })
     else sources.push({ key: passive.key, copies: 1, mods: passive.mods, unmodeledReason: passive.hasTick ? REASON_TICK : null })
   }

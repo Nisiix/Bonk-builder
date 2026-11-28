@@ -6,7 +6,7 @@ import {
 } from './combat'
 import { translate } from './i18n'
 import { computeBaseStats } from './stats'
-import type { Build, GameData, MoveDef, Objective, StatKey } from './types'
+import type { Build, FusionDef, GameData, MoveDef, Objective, StatKey } from './types'
 
 export interface ScoreBreakdown {
   total: number
@@ -39,6 +39,18 @@ function indexOf(data: GameData): Index {
     indexCache.set(data, ix)
   }
   return ix
+}
+
+/** resolveFusion è pura in (a, b, fusions): cache per identità degli oggetti, quindi esatta. */
+const fusionCache = new WeakMap<FusionDef[], WeakMap<MoveDef, Map<MoveDef, FusionDef>>>()
+function cachedFusion(a: MoveDef, b: MoveDef, fusions: FusionDef[]): FusionDef {
+  let byA = fusionCache.get(fusions)
+  if (!byA) { byA = new WeakMap(); fusionCache.set(fusions, byA) }
+  let byB = byA.get(a)
+  if (!byB) { byB = new Map(); byA.set(a, byB) }
+  let f = byB.get(b)
+  if (!f) { f = resolveFusion(a, b, fusions); byB.set(b, f) }
+  return f
 }
 
 interface Computed { total: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: Unmodeled[] }
@@ -74,7 +86,7 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
     if (!m) { unmodeled.push({ source: k, reason: 'mossa sconosciuta nei dati di gioco: non valutata' }); continue }
     dps += inUnion.has(k) ? unionMoveDps(m, stats, ctx) : moveDps(m, stats, ctx)
   }
-  for (const u of valid) dps += fusionDps(resolveFusion(u.a, u.b, data.fusions), u.a, u.b, stats, ctx)
+  for (const u of valid) dps += fusionDps(cachedFusion(u.a, u.b, data.fusions), u.a, u.b, stats, ctx)
 
   axes.dps = dps
   axes.ehp = effectiveHp(stats, armorReduction) + stats.regen * WINDOW_SECONDS + stats.lifesteal * dps * WINDOW_SECONDS
