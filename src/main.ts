@@ -6,14 +6,14 @@ import './ui/layout.css'
 import App from './App.vue'
 import type { Boot } from './boot'
 import { dataError, gameData, isFixtureData } from './data'
-import { browserStorage, createStore } from './store'
+import { browserStorage, createStore, directRunner } from './store'
 import { createWorkerRunner } from './workerRunner'
 
 const boot: Boot = gameData
   ? {
       ok: true,
       data: gameData,
-      store: createStore({ data: gameData, runner: createWorkerRunner(gameData), storage: browserStorage() }),
+      store: createStore({ data: gameData, runner: createWorkerRunner(gameData, undefined, directRunner(gameData)), storage: browserStorage() }),
       isFixture: isFixtureData,
       now: new Date(),
     }

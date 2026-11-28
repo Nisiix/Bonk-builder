@@ -626,6 +626,27 @@ describe('runner con Web Worker', () => {
   })
 })
 
+describe('runner senza Web Worker', () => {
+  const req = { monKey: 'bulbasaur', objective: 'damage' as const, level: 40, fourthSlot: false }
+  it('se il worker non si avvia e c\'è un ripiego, calcola sul thread principale', async () => {
+    const run = createWorkerRunner(fixtureData, () => { throw new Error('no') }, async r => optimize(fixtureData, r))
+    await expect(run(req)).resolves.toEqual(optimize(fixtureData, req))
+  })
+  it('se il worker va in errore prima di rispondere, le richieste in corso passano al ripiego', async () => {
+    const workers: WorkerLike[] = []
+    const run = createWorkerRunner(fixtureData, () => {
+      const w: WorkerLike = { onmessage: null, onerror: null, postMessage() {}, terminate() {} }
+      workers.push(w)
+      return w
+    }, async r => optimize(fixtureData, r))
+    const p = run(req)
+    workers[0].onerror?.({ message: 'blob bloccato' })
+    await expect(p).resolves.toEqual(optimize(fixtureData, req))
+    await expect(run(req)).resolves.toEqual(optimize(fixtureData, req))
+    expect(workers).toHaveLength(1)
+  })
+})
+
 describe('PillButton disabilitato', () => {
   it('non emette click quando disabled', async () => {
     const w = mount(PillButton, { props: { color: 'red', disabled: true }, slots: { default: 'Vai' } })

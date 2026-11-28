@@ -15,7 +15,7 @@ export interface WorkerLike {
 const defaultFactory = (): WorkerLike =>
   new OptimizerWorker() as unknown as WorkerLike
 
-interface Pending { resolve: (r: OptimizeResult) => void; reject: (e: Error) => void }
+interface Pending { req: OptimizeRequest; resolve: (r: OptimizeResult) => void; reject: (e: Error) => void }
 
 /**
  * Esegue l'ottimizzazione in un Web Worker, così l'interfaccia non si blocca.
@@ -23,9 +23,12 @@ interface Pending { resolve: (r: OptimizeResult) => void; reject: (e: Error) => 
  * Il worker risponde nell'ordine dei messaggi: le richieste in attesa sono una coda.
  * Se il worker va in errore, le richieste in corso sono rifiutate e alla prossima se ne crea uno nuovo.
  */
-export function createWorkerRunner(data: GameData, factory: () => WorkerLike = defaultFactory): Runner {
+export function createWorkerRunner(data: GameData, factory: () => WorkerLike = defaultFactory, fallback?: Runner): Runner {
   let worker: WorkerLike | null = null
   let queue: Pending[] = []
+  /** Se il browser non permette i Web Worker (es. pagina in un riquadro protetto), si calcola sul thread principale. */
+  let direct = false
+  let answered = false
 
   const fail = (message: string) => {
     const pending = queue
@@ -36,24 +39,39 @@ export function createWorkerRunner(data: GameData, factory: () => WorkerLike = d
   }
 
   return (req: OptimizeRequest) => new Promise<OptimizeResult>((resolve, reject) => {
+    if (direct && fallback) { fallback(req).then(resolve, reject); return }
     let first = false
     if (!worker) {
       try {
         worker = factory()
       } catch (e) {
+        if (fallback) { direct = true; fallback(req).then(resolve, reject); return }
         reject(new Error(`Impossibile avviare il calcolo in background: ${e instanceof Error ? e.message : String(e)}`))
         return
       }
       first = true
       worker.onmessage = e => {
         const p = queue.shift()
+        answered = true
         if (!p) return
         if (e.data.type === 'result') p.resolve(e.data.result)
         else p.reject(new Error(e.data.message))
       }
-      worker.onerror = e => fail(`Il calcolo in background si è interrotto: ${e.message || 'errore sconosciuto'}`)
+      worker.onerror = e => {
+        if (!answered && fallback) {
+          // Il worker non è mai partito davvero (per esempio un blob: bloccato): si passa al thread principale.
+          direct = true
+          const pending = queue
+          queue = []
+          worker?.terminate()
+          worker = null
+          for (const p of pending) fallback(p.req).then(p.resolve, p.reject)
+          return
+        }
+        fail(`Il calcolo in background si è interrotto: ${e.message || 'errore sconosciuto'}`)
+      }
     }
-    queue.push({ resolve, reject })
+    queue.push({ req, resolve, reject })
     worker.postMessage(first ? { type: 'optimize', req, data } : { type: 'optimize', req })
   })
 }
