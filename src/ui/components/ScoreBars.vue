@@ -14,7 +14,7 @@ const AXES: { key: Axis; label: string }[] = [
 ]
 // Gli assi hanno scale diverse: ogni barra è ln(1+x)/ln(1+riferimento), limitata a 0–100%.
 // I riferimenti sono ordini di grandezza indicativi (barra piena), non limiti del gioco.
-const REF: Record<Axis, number> = { dps: 500, ehp: 5000, clear: 50 }
+const REF: Record<Axis, number> = { dps: 100_000, ehp: 300_000, clear: 300_000 }
 
 const main = computed<Axis>(() => {
   const w = OBJECTIVE_WEIGHTS[props.objective]

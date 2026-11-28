@@ -93,7 +93,7 @@ const filled = computed(() => offers.value.filter((o): o is Offer => o !== null)
 const ranked = computed(() => {
   const b = build.value
   if (!b || filled.value.length === 0) return []
-  return adviseOffer(data, JSON.parse(JSON.stringify(b)), filled.value, s.objective, s.fourthSlot)
+  return adviseOffer(data, JSON.parse(JSON.stringify(b)), filled.value, s.objective, true)
 })
 /** ★ solo se la prima carta disponibile migliora davvero la build (guadagno > 0, non "non valutato"). */
 const hasBest = computed(() => {
@@ -132,8 +132,7 @@ const vitamins = computed(() => VITAMINS
     <template v-else>
       <Panel title="Build attuale (tocca per modificare)">
         <p class="build-head">
-          {{ names.mon(build.monKey) }} · Livello {{ build.level }} · {{ OBJECTIVE_LABEL[s.objective] }}
-          <template v-if="s.fourthSlot"> · 4° slot</template>
+          {{ names.mon(build.monKey) }} · {{ OBJECTIVE_LABEL[s.objective] }} · {{ build.map ? names.map(build.map) : 'nessuna mappa' }}
         </p>
         <div class="build-group">
           <h3>Mosse</h3>

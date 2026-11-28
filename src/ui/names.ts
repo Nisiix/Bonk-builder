@@ -80,5 +80,9 @@ export function makeNames(data: GameData) {
       case 'vitamin': return `Vitamina: ${vitamin(s.key)}`
     }
   }
-  return { tr, mon, move, item, relic, passive, vitamin, union, unionPair, source, step }
+  const map = by(data.maps ?? [])
+  const passiveDescs = new Map(data.passives.map(p => [p.key, p.desc]))
+  /** Descrizione della passiva, tradotta; vuota se non c'è. */
+  const passiveDesc = (key: string) => { const d = passiveDescs.get(key); return d ? tr(d) : '' }
+  return { tr, mon, move, item, relic, passive, passiveDesc, map, vitamin, union, unionPair, source, step }
 }

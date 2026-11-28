@@ -7,6 +7,7 @@ import type { Build } from '../../engine/types'
 import type { Store } from '../../store'
 import { formatIt } from '../format'
 import type { Names } from '../names'
+import BuildCards from '../components/BuildCards.vue'
 import Contribution from '../components/Contribution.vue'
 import type { ContributionTone } from '../components/Contribution.vue'
 import Panel from '../components/Panel.vue'
@@ -114,6 +115,10 @@ const summary = (b: Build) => {
     </Panel>
     <template v-else>
       <Panel :title="`${names.mon(result.build.monKey)} · ${OBJECTIVE_LABEL[objective]}`">
+        <p class="plan-context">
+          {{ result.build.map ? `Mappa: ${names.map(result.build.map)}` : 'Nessuna mappa (nemico neutro)' }}
+          · Build di fine partita, Laboratorio al massimo
+        </p>
         <ScoreBars :axes="result.score.axes" :objective="objective" />
         <p class="score-total">
           Indice complessivo <strong>{{ formatIt(result.score.total, 2) }}</strong>
@@ -122,14 +127,19 @@ const summary = (b: Build) => {
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
       </Panel>
 
-      <Panel title="Piano">
+      <Panel title="Build">
+        <BuildCards :build="result.build" :data="store.data" :names="names" />
+      </Panel>
+
+      <details class="panel plan-order">
+        <summary>Ordine consigliato per completarla ({{ result.steps.length }} passi)</summary>
         <ol class="plan-steps">
           <li v-for="st in result.steps" :key="`${st.kind}:${st.key}`" class="plan-step">
             <span class="plan-step__label">{{ st.order }}. {{ names.step(st) }}</span>
             <span class="plan-step__why"><span aria-hidden="true">— </span>{{ st.why }}</span>
           </li>
         </ol>
-      </Panel>
+      </details>
 
       <Panel title="Contributi principali">
         <div class="top-contributions">
@@ -151,13 +161,13 @@ const summary = (b: Build) => {
         <p class="hint">Questi effetti non sono nel punteggio: non contano come zero, semplicemente il calcolo non li conosce.</p>
       </Panel>
 
-      <Panel v-if="excluded.length" class="excluded">
-        <h2 class="panel__title"><span aria-hidden="true">⚠ </span>Non considerati nel piano (non valutati)</h2>
+      <details v-if="excluded.length" class="panel excluded">
+        <summary><span aria-hidden="true">⚠&nbsp;</span>Non considerati nel piano perché non valutabili ({{ excluded.length }})</summary>
         <ul class="warn-list">
           <li v-for="line in excluded" :key="line"><span aria-hidden="true">⚠ </span>{{ line }}</li>
         </ul>
         <p class="hint">Il calcolo non sa quanto valgono, quindi non li ha messi nel piano: potrebbero comunque essere utili, valutali tu.</p>
-      </Panel>
+      </details>
 
       <details v-if="result.alternatives.length" class="alternatives panel">
         <summary>Alternative ({{ result.alternatives.length }})</summary>
@@ -171,7 +181,7 @@ const summary = (b: Build) => {
 
       <div class="actions">
         <PillButton color="purple" @click="store.useAsCurrent()">Usa come build attuale</PillButton>
-        <PillButton color="yellow" @click="store.go('pickMode')">Cambia obiettivo</PillButton>
+        <PillButton color="yellow" @click="store.go('pickMode')">Cambia modalità o mappa</PillButton>
       </div>
     </template>
   </div>

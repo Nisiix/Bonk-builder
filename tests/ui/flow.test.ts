@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import App from '../../src/App.vue'
 import PillButton from '../../src/ui/components/PillButton.vue'
-import { STORAGE_KEY, browserStorage, createStore, directRunner } from '../../src/store'
+import { ENDGAME_LEVEL, STORAGE_KEY, browserStorage, createStore, directRunner } from '../../src/store'
 import type { Runner, StorageLike } from '../../src/store'
 import { createWorkerRunner } from '../../src/workerRunner'
 import type { WorkerLike } from '../../src/workerRunner'
@@ -53,7 +53,7 @@ function deferredRunner(data: GameData) {
 }
 
 async function toPlan(w: VueWrapper) {
-  await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
+  await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
   await byText(w, 'button', 'Danno massimo').trigger('click')
   await byText(w, 'button', 'Calcola').trigger('click')
   await flushPromises()
@@ -114,61 +114,53 @@ describe('flusso principale', () => {
     expect(t[4]).toContain('w5')
   })
 
-  it('ricerca e filtro per tipo nella scelta del Pokémon', async () => {
+  it('ricerca nella scelta del Pokémon, con card e senza filtro per tipo', async () => {
     const { wrapper: w } = setup()
-    expect(w.findAll('.type-filter .type-chip')).toHaveLength(18)
-    expect(w.findAll('.mon-row')).toHaveLength(fixtureData.mons.length)
+    expect(w.find('.type-filter').exists()).toBe(false)
+    expect(w.findAll('.mon-pick')).toHaveLength(fixtureData.mons.length)
+    const card = byText(w, '.mon-pick', 'Machop')
+    expect(card.text()).toContain('Lotta')
     await w.find('.pick-mon input').setValue('squir')
-    expect(w.findAll('.mon-row').map(r => r.text())).toEqual([expect.stringContaining('Squirtle')])
+    expect(w.findAll('.mon-pick').map(r => r.text())).toEqual([expect.stringContaining('Squirtle')])
     // i nomi dei Pokémon sono nomi propri: mai il marcatore ·ES
-    expect(w.find('.mon-list').text()).not.toContain('·ES')
-    await w.find('.pick-mon input').setValue('')
-    await byText(w, '.type-filter button', 'Lotta').trigger('click')
-    const rows = w.findAll('.mon-row')
-    expect(rows).toHaveLength(1)
-    expect(rows[0].text()).toContain('Machop')
-    expect(rows[0].text()).toContain('Lotta')
-    expect(rows[0].text()).toContain('›')
+    expect(w.findAll('.mon-card__name').map(n => n.text()).join(' ')).not.toContain('·ES')
   })
 
-  it('modalità: livello predefinito 40, 4° slot e obiettivo passano alla richiesta', async () => {
+  it('modalità e mappa passano alla richiesta; niente livello: build di fine partita con Laboratorio al massimo', async () => {
     const seen: unknown[] = []
     const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
     const { wrapper: w } = setup({ runner })
-    await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
-    expect((w.find('input[type="number"]').element as HTMLInputElement).value).toBe('40')
-    expect(w.text()).toContain('4° slot (Laboratorio)')
-    expect(w.text()).toContain('Sopravvivenza')
-    expect(w.text()).toContain('Speedrun')
-    await byText(w, 'button', 'Speedrun').trigger('click')
-    await w.find('input[type="number"]').setValue('55')
-    await w.find('input[type="checkbox"]').setValue(true)
+    await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
+    expect(w.find('input[type="number"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('Livello')
+    expect(w.text()).not.toContain('4° slot')
+    expect(w.find('.mon-card__stats').exists()).toBe(true)
+    await byText(w, '.choice-card', 'Speedrun').trigger('click')
+    expect(byText(w, '.choice-card', fixtureData.maps![0].name).attributes('aria-pressed')).toBe('true')
     await byText(w, 'button', 'Calcola').trigger('click')
     await flushPromises()
-    expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: 55, fourthSlot: true }])
+    expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, map: fixtureData.maps![0].key }])
+    expect(w.text()).toContain(`Mappa: ${fixtureData.maps![0].name}`)
+    expect(w.findAll('.build-section').length).toBeGreaterThan(0)
     expect(w.findAll('.plan-step').filter(s => s.text().includes('Mossa:'))).toHaveLength(4)
   })
 
-  it('il livello è limitato a 1–100 e vuoto vale 40', async () => {
-    const seen: number[] = []
-    const runner: Runner = async req => { seen.push(req.level); return optimize(fixtureData, req) }
-    const { wrapper: w, store } = setup({ runner })
-    for (const v of ['', '250', '0', '12.6']) {
-      store.go('pickMon')
-      await flushPromises()
-      await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
-      await w.find('input[type="number"]').setValue(v)
-      await byText(w, 'button', 'Calcola').trigger('click')
-      await flushPromises()
-    }
-    expect(seen).toEqual([40, 100, 1, 13])
-    expect(store.state.level).toBe(13)
+  it('"Nessuna mappa" toglie la mappa dalla richiesta', async () => {
+    const seen: { map?: string }[] = []
+    const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
+    const { wrapper: w } = setup({ runner })
+    await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
+    await byText(w, '.choice-card', 'Nessuna mappa').trigger('click')
+    await byText(w, 'button', 'Calcola').trigger('click')
+    await flushPromises()
+    expect(seen[0]!.map).toBeUndefined()
+    expect(w.text()).toContain('Nessuna mappa (nemico neutro)')
   })
 
   it('durante il calcolo il bottone mostra "Calcolo…" ed è disabilitato', async () => {
     const d = deferredRunner(fixtureData)
     const { wrapper: w, store } = setup({ runner: d.runner })
-    await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
+    await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
     await byText(w, 'button', 'Calcola').trigger('click')
     const btn = byText(w, 'button', 'Calcolo…')
     expect(btn.attributes('disabled')).toBeDefined()
@@ -184,7 +176,7 @@ describe('flusso principale', () => {
   it('un errore del calcolo è mostrato in italiano e la UI resta usabile', async () => {
     const runner: Runner = async () => { throw new Error('boom') }
     const { wrapper: w, store } = setup({ runner })
-    await byText(w, '.mon-row', 'Bulbasaur').trigger('click')
+    await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
     await byText(w, 'button', 'Calcola').trigger('click')
     await flushPromises()
     expect(w.text()).toContain('Errore nel calcolo: boom')
@@ -225,7 +217,7 @@ describe('risultato', () => {
       ],
     })
     const t = w.find('.excluded').text()
-    expect(t).toContain('Non considerati nel piano (non valutati)')
+    expect(t).toContain('Non considerati nel piano perché non valutabili (2)')
     expect(t).toContain('Caramelo Furia ·ES (dipende dai PS bassi)')
     expect(t).toContain('Moneda Suerte ·ES (passiva della reliquia non modellata; altro motivo)')
     expect((await showPlan({ ...base, excluded: [] })).wrapper.find('.excluded').exists()).toBe(false)
@@ -379,7 +371,7 @@ describe('consigliere', () => {
   })
 
   it('se nessuna offerta è disponibile non compare nessuna ★', async () => {
-    const { wrapper: w } = await advisor({ ...advisorBuild, moves: ['tackle', 'razor-leaf', 'vine-whip'] })
+    const { wrapper: w } = await advisor({ ...advisorBuild, moves: ['tackle', 'razor-leaf', 'vine-whip', 'sludge-bomb'] })
     await addOffer(w, 0, 'Mossa', 'placaje', 'Placaje') // già posseduta
     await addOffer(w, 0, 'Mossa', 'rayo', 'Rayo Solar') // slot mosse pieni
     expect(w.findAll('.advice')).toHaveLength(2)
@@ -521,12 +513,12 @@ describe('dati e info', () => {
 
 describe('salvataggio', () => {
   it(`salva in localStorage con la chiave ${STORAGE_KEY} e ripristina`, async () => {
-    expect(STORAGE_KEY).toBe('bonk-builder:v1')
+    expect(STORAGE_KEY).toBe('bonk-builder:v2')
     const storage = memoryStorage()
     const { wrapper: w } = setup({ storage })
     await toPlan(w)
     const saved = JSON.parse(storage.map.get(STORAGE_KEY)!)
-    expect(saved).toMatchObject({ monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
+    expect(saved).toMatchObject({ monKey: 'bulbasaur', objective: 'damage', map: fixtureData.maps![0].key })
     expect(saved.lastResult.steps.length).toBeGreaterThanOrEqual(3)
     const again = createStore({ data: fixtureData, runner: directRunner(fixtureData), storage })
     expect(again.state.monKey).toBe('bulbasaur')
@@ -539,9 +531,11 @@ describe('salvataggio', () => {
     const storage = memoryStorage()
     storage.setItem(STORAGE_KEY, '{non json')
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.monKey).toBeNull()
-    storage.setItem(STORAGE_KEY, JSON.stringify({ monKey: 'missingno', objective: 'boh', level: 'x', fourthSlot: 3, currentBuild: 5, lastResult: {} }))
+    storage.setItem(STORAGE_KEY, JSON.stringify({ monKey: 'missingno', objective: 'boh', map: 'atlantide', currentBuild: 5, lastResult: {} }))
     const s = createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state
-    expect(s).toMatchObject({ monKey: null, objective: 'damage', level: 40, fourthSlot: false, currentBuild: null, lastResult: null })
+    expect(s).toMatchObject({ monKey: null, objective: 'damage', map: fixtureData.maps![0].key, currentBuild: null, lastResult: null })
+    storage.setItem(STORAGE_KEY, JSON.stringify({ map: null }))
+    expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.map).toBeNull()
     const r = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
     storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'vecchia', monKey: 'bulbasaur', lastResult: r, currentBuild: r.build }))
     const s2 = createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state

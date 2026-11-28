@@ -2,7 +2,7 @@
 :root { --footer-h: 72px; --gap: 12px; }
 
 .app { min-height: 100vh; padding-bottom: calc(var(--footer-h) + 16px); }
-.screen { max-width: 640px; margin: 0 auto; padding: 0 12px; }
+.screen { max-width: 820px; margin: 0 auto; padding: 0 12px; }
 .screen-stack { display: grid; gap: var(--gap); }
 code { font-family: ui-monospace, monospace; font-size: .95em; background: rgba(0,0,0,.18); padding: 0 .3em; border-radius: 4px; }
 
@@ -14,7 +14,7 @@ code { font-family: ui-monospace, monospace; font-size: .95em; background: rgba(
 /* Barra superiore */
 .top-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-  max-width: 640px; margin: 0 auto 12px; padding: 12px;
+  max-width: 820px; margin: 0 auto 12px; padding: 12px;
 }
 .brand { background: var(--panel); border-radius: 16px; padding: 6px 14px; box-shadow: var(--shadow-hard); }
 .brand__name { font-size: 1.4rem; margin: 0; color: var(--yellow); }
@@ -61,30 +61,61 @@ code { font-family: ui-monospace, monospace; font-size: .95em; background: rgba(
 .pill-btn:disabled { opacity: .6; cursor: progress; transform: none; }
 .pill-btn--off { filter: saturate(.35) brightness(.85); }
 
-/* Scelta del Pokémon */
-.type-filter { display: flex; flex-wrap: wrap; gap: 6px; }
-.type-filter__btn {
-  min-height: 44px; padding: 4px; border: 3px solid transparent; border-radius: var(--radius-pill);
-  background: none; cursor: pointer;
+/* Card informative */
+.mon-grid, .card-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.mon-pick {
+  display: block; width: 100%; height: 100%; padding: 0; border: 3px solid var(--gold); border-radius: 18px;
+  background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow-hard);
 }
-.type-filter__btn--on { border-color: var(--ink); }
-.type-filter__btn .type-chip { box-shadow: none; }
-.mon-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.mon-row {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 16px;
-  border: 3px solid var(--gold); border-radius: 18px; background: var(--panel); color: var(--ink);
-  font: inherit; font-size: 1.05rem; text-align: left; cursor: pointer; box-shadow: var(--shadow-hard);
-}
-.mon-row--on { border-color: var(--yellow); background: #262d57; }
-.mon-row__name { flex: 1; }
-.mon-row__types { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
-.mon-row__go { font-size: 1.6rem; color: var(--yellow); }
+.mon-pick:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.mon-pick--on { border-color: var(--yellow); background: #262d57; }
+.mon-card { display: grid; gap: 8px; padding: 12px 14px; min-width: 0; }
+.mon-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.mon-card__name { margin: 0; font-size: 1.15rem; }
+.mon-card--compact .mon-card__name { font-size: 1.05rem; }
+.mon-card__types { display: flex; gap: 4px; flex-wrap: wrap; }
+.mon-card__passive { margin: 0; font-size: .9rem; opacity: .92; }
+.mon-card__passive strong { color: var(--yellow); }
+.mon-card__stats { margin: 0; display: grid; gap: 4px; }
+.stat-row { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 8px; font-size: .85rem; }
+.stat-row dt { opacity: .85; }
+.stat-row dd { margin: 0; display: flex; align-items: center; gap: 8px; }
+.stat-row__track { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.stat-row__fill { display: block; height: 100%; background: var(--green); }
+.stat-row__n { min-width: 2.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.stat-row--total dt, .stat-row--total .stat-row__n { font-weight: 700; color: var(--yellow); }
+.stat-row--total dd { justify-content: flex-end; }
 
-/* Modalità */
-.chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.chosen__name { margin: 0; }
-.chosen__types { display: flex; gap: 4px; }
-.mode-pills { display: grid; gap: 10px; }
+.chosen-card { display: grid; gap: 4px; }
+.chosen-card .mon-card { padding: 0; }
+.chosen-card .link-btn { justify-self: start; padding-left: 0; }
+
+.choice-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.choice-card {
+  display: grid; align-content: start; gap: 6px; min-height: 72px; padding: 12px 14px;
+  border: 3px solid rgba(255,255,255,.18); border-radius: 16px; background: rgba(255,255,255,.06);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.choice-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.choice-card--on { border-color: var(--yellow); background: rgba(255,210,63,.14); }
+.choice-card--green.choice-card--on { border-color: var(--green); background: rgba(62,207,142,.16); }
+.choice-card--red.choice-card--on { border-color: var(--red); background: rgba(255,90,95,.16); }
+.choice-card__title { font-weight: 700; font-size: 1.05rem; }
+.choice-card__types { display: flex; flex-wrap: wrap; gap: 4px; }
+.choice-card__desc { font-size: .85rem; font-weight: 600; opacity: .88; }
+
+.build-cards { display: grid; gap: 14px; }
+.build-section__title { margin: 0 0 8px; font-size: 1rem; color: var(--yellow); }
+.info-card {
+  display: grid; align-content: start; gap: 4px; padding: 10px 12px; min-width: 0;
+  border-radius: 14px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.14);
+}
+.info-card__name { font-weight: 700; overflow-wrap: anywhere; }
+.info-card__count { color: var(--yellow); }
+.info-card__meta { display: flex; align-items: center; gap: 6px; font-size: .85rem; }
+.info-card__desc { font-size: .85rem; font-weight: 600; opacity: .85; overflow-wrap: anywhere; }
+.plan-context { margin: 0 0 10px; font-size: .9rem; opacity: .9; }
+.plan-order .plan-steps { margin-top: 8px; }
 
 /* Risultato */
 .score-total { margin: 12px 0 0; }
@@ -143,7 +174,7 @@ details > summary { min-height: 44px; display: flex; align-items: center; cursor
 .advice__reason { width: 100%; font-size: .9rem; color: var(--yellow); }
 
 @media (min-width: 720px) {
-  .mode-pills { grid-template-columns: repeat(3, 1fr); }
+  .choice-grid--3 { grid-template-columns: repeat(3, 1fr); }
   .app-footer { font-size: .8rem; }
 }
 

@@ -20,10 +20,10 @@ for (const vp of VIEWPORTS) {
 
     await page.goto(INDEX)
     await page.getByRole('button', { name: /Bulbasaur/ }).first().click()
-    await page.getByRole('button', { name: 'Danno massimo' }).click()
-    await page.getByRole('button', { name: 'Calcola', exact: true }).click()
+    await page.getByRole('button', { name: /^✓? ?Danno massimo/ }).click()
+    await page.getByRole('button', { name: 'Calcola la build migliore' }).click()
 
-    await expect(page.locator('.plan-step').first()).toBeVisible({ timeout: 3000 })
+    await expect(page.locator('.build-section').first()).toBeVisible({ timeout: 3000 })
     expect(await page.locator('.plan-step').count()).toBeGreaterThanOrEqual(1)
 
     await expect(page.locator('footer')).toContainText(FOOTER_TEXT)

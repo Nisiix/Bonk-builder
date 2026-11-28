@@ -7,16 +7,12 @@ import type { OptimizeRequest, OptimizeResult } from './engine/optimizer'
 import { STAT_KEYS } from './engine/schema'
 import type { Build, GameData, Objective, StatKey } from './engine/types'
 
-export const STORAGE_KEY = 'bonk-builder:v1'
-export const DEFAULT_LEVEL = 40
-export const MIN_LEVEL = 1
-export const MAX_LEVEL = 100
-
-/** Livello valido: intero in [1, 100]; vuoto o non numerico → 40. */
-export function normalizeLevel(v: unknown): number {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return DEFAULT_LEVEL
-  return Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.round(v)))
-}
+export const STORAGE_KEY = 'bonk-builder:v2'
+/**
+ * Livello usato per la build di fine partita. Conta solo per la crescita (Madurez a 24 e 44): da 44 in
+ * su il Pokémon è completamente cresciuto, quindi ogni livello di fine partita dà lo stesso risultato.
+ */
+export const ENDGAME_LEVEL = 50
 
 export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'advisor' | 'about'
 
@@ -24,8 +20,8 @@ export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'advisor' | 'about'
 export interface Persisted {
   monKey: string | null
   objective: Objective
-  level: number
-  fourthSlot: boolean
+  /** Mappa della partita (chiave di GameData.maps); null = nemico neutro. */
+  map: string | null
   currentBuild: Build | null
   lastResult: OptimizeResult | null
   /** Obiettivo con cui è stato calcolato lastResult (l'utente può cambiare `objective` dopo). */
@@ -107,11 +103,11 @@ function load(storage: StorageLike | null, data: GameData): Partial<Persisted> {
   if (!raw || typeof raw !== 'object') return {}
   const r = raw as Record<string, unknown>
   const monExists = (k: unknown): k is string => typeof k === 'string' && data.mons.some(m => m.key === k)
+  const mapExists = (k: unknown): k is string => typeof k === 'string' && (data.maps ?? []).some(m => m.key === k)
   const out: Partial<Persisted> = {}
   if (monExists(r.monKey)) out.monKey = r.monKey
   if (OBJECTIVES.includes(r.objective as Objective)) out.objective = r.objective as Objective
-  if (typeof r.level === 'number' && Number.isFinite(r.level)) out.level = normalizeLevel(r.level)
-  if (typeof r.fourthSlot === 'boolean') out.fourthSlot = r.fourthSlot
+  if (r.map === null || mapExists(r.map)) out.map = r.map
   const build = buildSchema.safeParse(r.currentBuild)
   if (build.success && monExists(build.data.monKey)) out.currentBuild = build.data as Build
   // Un piano calcolato con un'altra versione dei dati, o senza il suo obiettivo, si scarta.
@@ -130,8 +126,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
   const state = reactive<AppState>({
     monKey: null,
     objective: 'damage',
-    level: DEFAULT_LEVEL,
-    fourthSlot: false,
+    map: data.maps?.[0]?.key ?? null,
     currentBuild: null,
     lastResult: null,
     planObjective: null,
@@ -145,8 +140,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     dataVersion: data.version,
     monKey: state.monKey,
     objective: state.objective,
-    level: state.level,
-    fourthSlot: state.fourthSlot,
+    map: state.map,
     currentBuild: state.currentBuild,
     lastResult: state.lastResult,
     planObjective: state.planObjective,
@@ -177,9 +171,11 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     },
     async calculate() {
       if (state.computing || !state.monKey) return
-      const level = normalizeLevel(state.level)
-      state.level = level
-      const req: OptimizeRequest = { monKey: state.monKey, objective: state.objective, level, fourthSlot: state.fourthSlot }
+      // Build di fine partita: Pokémon cresciuto, Laboratorio al massimo (quindi anche la 4ª mossa).
+      const req: OptimizeRequest = {
+        monKey: state.monKey, objective: state.objective, level: ENDGAME_LEVEL, fourthSlot: true, labMax: true,
+        ...(state.map ? { map: state.map } : {}),
+      }
       state.computing = true
       state.error = null
       try {
@@ -200,7 +196,10 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     },
     startEmptyBuild() {
       if (!state.monKey) return
-      state.currentBuild = { monKey: state.monKey, level: normalizeLevel(state.level), moves: [], unions: [], items: {}, relics: [], vitamins: {} }
+      state.currentBuild = {
+        monKey: state.monKey, level: ENDGAME_LEVEL, moves: [], unions: [], items: {}, relics: [], vitamins: {}, labMax: true,
+        ...(state.map ? { map: state.map } : {}),
+      }
     },
     removeMove(key: string) {
       editBuild(b => ({ ...b, moves: b.moves.filter(m => m !== key), unions: b.unions.filter(u => !u.includes(key)) }))
@@ -230,7 +229,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     /** Applica un'offerta alla build attuale; false se non è disponibile. */
     takeOffer(offer: Offer): boolean {
       if (!state.currentBuild) return false
-      const r = applyOffer(data, clone(state.currentBuild), offer, state.fourthSlot)
+      const r = applyOffer(data, clone(state.currentBuild), offer, true)
       if ('reason' in r) return false
       state.currentBuild = r.after
       return true

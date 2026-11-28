@@ -4,19 +4,21 @@ import { OBJECTIVE_LABEL } from '../../engine/optimizer'
 import type { Objective } from '../../engine/types'
 import type { Store } from '../../store'
 import type { Names } from '../names'
+import MonCard from '../components/MonCard.vue'
 import Panel from '../components/Panel.vue'
 import PillButton from '../components/PillButton.vue'
 import TypeChip from '../components/TypeChip.vue'
 
 const props = defineProps<{ store: Store; names: Names }>()
 
-const MODES: { key: Objective; color: 'green' | 'yellow' | 'red' }[] = [
-  { key: 'survival', color: 'green' },
-  { key: 'speed', color: 'yellow' },
-  { key: 'damage', color: 'red' },
+const MODES: { key: Objective; color: 'green' | 'yellow' | 'red'; desc: string }[] = [
+  { key: 'survival', color: 'green', desc: 'Resistere il più a lungo: vita, armatura, cure e rigenerazione.' },
+  { key: 'speed', color: 'yellow', desc: 'Finire la partita in fretta: danno ad area, velocità e pulizia delle ondate.' },
+  { key: 'damage', color: 'red', desc: 'Il massimo danno al secondo, sul bersaglio singolo e sui boss.' },
 ]
 const s = props.store.state
 const mon = computed(() => props.store.data.mons.find(m => m.key === s.monKey))
+const maps = computed(() => props.store.data.maps ?? [])
 </script>
 
 <template>
@@ -25,35 +27,45 @@ const mon = computed(() => props.store.data.mons.find(m => m.key === s.monKey))
       <PillButton color="purple" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
     </Panel>
     <template v-else>
-      <Panel>
-        <div class="chosen">
-          <h2 class="chosen__name">{{ names.mon(mon.key) }}</h2>
-          <span class="chosen__types"><TypeChip v-for="t in mon.types" :key="t" :type="t" /></span>
-          <button type="button" class="link-btn" @click="store.go('pickMon')">Cambia</button>
+      <div class="panel chosen-card">
+        <MonCard :mon="mon" :names="names" />
+        <button type="button" class="link-btn" @click="store.go('pickMon')">Cambia Pokémon</button>
+      </div>
+
+      <Panel title="Modalità">
+        <div class="choice-grid choice-grid--3" role="group" aria-label="Modalità">
+          <button
+            v-for="m in MODES" :key="m.key" type="button" class="choice-card" :class="[`choice-card--${m.color}`, { 'choice-card--on': s.objective === m.key }]"
+            :aria-pressed="s.objective === m.key" @click="s.objective = m.key"
+          >
+            <span class="choice-card__title">{{ s.objective === m.key ? '✓ ' : '' }}{{ OBJECTIVE_LABEL[m.key] }}</span>
+            <span class="choice-card__desc">{{ m.desc }}</span>
+          </button>
         </div>
       </Panel>
-      <Panel title="Obiettivo">
-        <div class="mode-pills" role="group" aria-label="Obiettivo">
-          <PillButton
-            v-for="m in MODES" :key="m.key" :color="m.color"
-            :class="{ 'pill-btn--off': s.objective !== m.key }" :aria-pressed="s.objective === m.key"
-            :icon="s.objective === m.key ? '✓' : undefined"
-            @click="s.objective = m.key"
-          >{{ OBJECTIVE_LABEL[m.key] }}</PillButton>
+
+      <Panel v-if="maps.length" title="Mappa">
+        <div class="choice-grid" role="group" aria-label="Mappa">
+          <button
+            v-for="mp in maps" :key="mp.key" type="button" class="choice-card" :class="{ 'choice-card--on': s.map === mp.key }"
+            :aria-pressed="s.map === mp.key" @click="s.map = mp.key"
+          >
+            <span class="choice-card__title">{{ s.map === mp.key ? '✓ ' : '' }}{{ names.map(mp.key) }}</span>
+            <span class="choice-card__types"><TypeChip v-for="t in mp.types" :key="t" :type="t" /></span>
+            <span v-if="mp.legendaries.length" class="choice-card__desc">Leggendari: {{ mp.legendaries.map(names.mon).join(', ') }}</span>
+          </button>
+          <button
+            type="button" class="choice-card" :class="{ 'choice-card--on': s.map === null }"
+            :aria-pressed="s.map === null" @click="s.map = null"
+          >
+            <span class="choice-card__title">{{ s.map === null ? '✓ ' : '' }}Nessuna mappa</span>
+            <span class="choice-card__desc">Nemico neutro: non conta l'efficacia dei tipi.</span>
+          </button>
         </div>
       </Panel>
-      <Panel title="Partita">
-        <label class="field field--inline">
-          <span class="field__label">Livello</span>
-          <input v-model.number="s.level" type="number" inputmode="numeric" min="1" max="100" step="1" class="field__input field__input--short" />
-        </label>
-        <label class="check">
-          <input v-model="s.fourthSlot" type="checkbox" />
-          <span>4° slot (Laboratorio)</span>
-        </label>
-      </Panel>
+
       <PillButton color="green" class="cta" :disabled="s.computing" @click="store.calculate()">
-        {{ s.computing ? 'Calcolo…' : 'Calcola' }}
+        {{ s.computing ? 'Calcolo…' : 'Calcola la build migliore' }}
       </PillButton>
       <p v-if="s.error" class="error" role="alert">{{ s.error }}</p>
     </template>
