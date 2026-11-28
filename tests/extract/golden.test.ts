@@ -25,6 +25,11 @@ describe('scelta dei casi', () => {
     expect(pairs.every(([a, b]) => a !== b)).toBe(true)
     expect(pairs.length).toBe(40)
   })
+  test('meno di 40 coppie possibili: errore esplicito', () => {
+    const few = { ...fixtureData, fusions: [], moves: fixtureData.moves.slice(0, 5) }
+    expect(() => pickFusionPairs(few)).toThrow(/10 coppie.*almeno 40/)
+    expect(pickFusionPairs(few, 40, 10)).toHaveLength(10)
+  })
 })
 
 describe('generateGolden con un chiamante finto', () => {
@@ -46,7 +51,7 @@ describe('generateGolden con un chiamante finto', () => {
   } satisfies Extraction
 
   test('trova le funzioni e produce i casi', async () => {
-    const g = await generateGolden(call, ex)
+    const g = await generateGolden(call, ex, { minStats: 16 })
     expect(g.stats).toHaveLength(fixtureData.mons.length * 4)
     const c = g.stats[0]!
     expect(c.mon).toEqual(fixtureData.mons[0]); expect(c.level).toBe(0)
@@ -59,6 +64,21 @@ describe('generateGolden con un chiamante finto', () => {
 
   test('fallisce in modo chiaro se la funzione statistiche non c\'è', async () => {
     const onlyNoise = { ...ex, functions: [ex.functions[0]!] }
-    await expect(generateGolden(call, onlyNoise)).rejects.toThrow(/funzione delle statistiche non trovata/)
+    await expect(generateGolden(call, onlyNoise, { minStats: 16 })).rejects.toThrow(/funzione delle statistiche non trovata/)
+  })
+
+  test('meno di 30 casi statistiche: errore esplicito', async () => {
+    await expect(generateGolden(call, ex)).rejects.toThrow(/16 casi.*almeno 30/)
+  })
+
+  test('una probe che va in timeout viene saltata e segnalata', async () => {
+    const logs: string[] = []
+    const slow: Caller = async (fn, args) => {
+      if (fn.id === 0) throw new Error('timeout dopo 5000 ms')
+      return call(fn, args)
+    }
+    const g = await generateGolden(slow, ex, { minStats: 16, log: m => logs.push(m) })
+    expect(g.stats.length).toBe(16)
+    expect(logs.some(l => /stats-1\.js:f0.*timeout/.test(l))).toBe(true)
   })
 })

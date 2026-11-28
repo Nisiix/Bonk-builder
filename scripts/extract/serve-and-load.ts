@@ -33,6 +33,8 @@ export const BROWSER_RUNTIME = String.raw`
   const fns = [];
   const fnIds = new Map();
   const MAX_NODES = 2000000;
+  // assegnazione come proprietà propria: "__proto__" resta un dato e non cambia il prototipo
+  const put = (o, k, x) => { Object.defineProperty(o, k, { value: x, enumerable: true, writable: true, configurable: true }); };
   function ser(v, depth, stack, budget, maxDepth) {
     if (v === null || typeof v === 'boolean' || typeof v === 'string') return v;
     if (typeof v === 'number') return Number.isFinite(v) ? v : { [T]: 'num', v: String(v) };
@@ -65,8 +67,8 @@ export const BROWSER_RUNTIME = String.raw`
       try { keys = Object.keys(v); } catch (e) {}
       for (const k of keys) {
         let x;
-        try { x = v[k]; } catch (e) { out[k] = { [T]: 'err' }; continue; }
-        out[k] = ser(x, d, stack, budget, maxDepth);
+        try { x = v[k]; } catch (e) { put(out, k, { [T]: 'err' }); continue; }
+        put(out, k, ser(x, d, stack, budget, maxDepth));
       }
       return out;
     } finally { stack.delete(v); }
@@ -82,7 +84,7 @@ export const BROWSER_RUNTIME = String.raw`
     if (t === 'undef') return undefined;
     if (t !== undefined) return null;
     const out = {};
-    for (const k of Object.keys(v)) out[k] = unser(v[k]);
+    for (const k of Object.keys(v)) put(out, k, unser(v[k]));
     return out;
   }
   const serialize = (v, maxDepth) => ser(v, 0, new Set(), { n: 0 }, maxDepth || 16);
@@ -97,35 +99,58 @@ export const BROWSER_RUNTIME = String.raw`
       }
       return JSON.stringify({ out, errors });
     },
-    async call(id, args) {
+    // Le promesse che non si risolvono vanno in timeout. Un ciclo infinito sincrono non si può fermare da qui.
+    async call(id, args, timeoutMs) {
       const f = fns[id];
       if (typeof f !== 'function') throw new Error('funzione ' + id + ' non registrata');
-      let r = f(...unser(args));
-      if (r && typeof r.then === 'function') r = await r;
-      return JSON.stringify(serialize(r, 10));
+      const ms = timeoutMs || 5000;
+      let timer;
+      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout dopo ' + ms + ' ms')), ms); });
+      try {
+        let r = f(...unser(args));
+        if (r && typeof r.then === 'function') r = await Promise.race([r, timeout]);
+        return JSON.stringify(serialize(r, 10));
+      } finally { clearTimeout(timer); }
     },
   };
 })();
 `
 
-/** Ricostruisce in Node l'albero prodotto da `serialize` nel browser. */
-export function revive(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(revive)
-  if (v === null || typeof v !== 'object') return v
-  const o = v as Record<string, unknown>
-  switch (o[TAG]) {
-    case undefined: {
-      const out: Record<string, unknown> = {}
-      for (const k of Object.keys(o)) out[k] = revive(o[k])
-      return out
+/** Proprietà propria anche per "__proto__" (che con `o[k] = x` cambierebbe il prototipo). */
+export const putOwn = (o: Record<string, unknown>, k: string, x: unknown) => {
+  Object.defineProperty(o, k, { value: x, enumerable: true, writable: true, configurable: true })
+}
+
+/** Marcatori che indicano dati persi e vanno segnalati (i cicli sono normali e non contano). */
+export const LOSSY_MARKERS = ['depth', 'trunc', 'err'] as const
+
+/**
+ * Ricostruisce in Node l'albero prodotto da `serialize` nel browser.
+ * Se si passa `counts`, vi conta i marcatori di dati persi (depth, trunc, err).
+ */
+export function revive(v: unknown, counts?: Record<string, number>): unknown {
+  const go = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(go)
+    if (x === null || typeof x !== 'object') return x
+    const o = x as Record<string, unknown>
+    const tag = o[TAG]
+    switch (tag) {
+      case undefined: {
+        const out: Record<string, unknown> = {}
+        for (const k of Object.keys(o)) putOwn(out, k, go(o[k]))
+        return out
+      }
+      case 'fn': return new FnHandle(o.id as number, o.name as string, o.length as number)
+      case 'map': return new Map((o.v as [unknown, unknown][]).map(([k, y]) => [go(k), go(y)]))
+      case 'set': return new Set((o.v as unknown[]).map(go))
+      case 'num': return Number(o.v)
+      case 'undef': return undefined
+      default:
+        if (counts && (LOSSY_MARKERS as readonly unknown[]).includes(tag)) counts[tag as string] = (counts[tag as string] ?? 0) + 1
+        return null // cycle, depth, trunc, dom, promise, bin, date, sym, err
     }
-    case 'fn': return new FnHandle(o.id as number, o.name as string, o.length as number)
-    case 'map': return new Map((o.v as [unknown, unknown][]).map(([k, x]) => [revive(k), revive(x)]))
-    case 'set': return new Set((o.v as unknown[]).map(revive))
-    case 'num': return Number(o.v)
-    case 'undef': return undefined
-    default: return null // cycle, depth, trunc, dom, promise, bin, date, sym, err
   }
+  return go(v)
 }
 
 /** Codifica in Node un valore da passare a `call`: l'inverso di `revive`. */
@@ -138,8 +163,55 @@ export function encodeArg(v: unknown): unknown {
   if (typeof v === 'number' && !Number.isFinite(v)) return { [TAG]: 'num', v: String(v) }
   if (v === null || typeof v !== 'object') return v
   const out: Record<string, unknown> = {}
-  for (const [k, x] of Object.entries(v)) out[k] = encodeArg(x)
+  for (const [k, x] of Object.entries(v)) putOwn(out, k, encodeArg(x))
   return out
+}
+
+/** Specificatori degli import/export statici (non quelli dinamici `import(...)`, che non girano al caricamento). */
+export function staticImports(code: string): string[] {
+  const out: string[] = []
+  for (const m of code.matchAll(/\b(?:import|export)\b\s*(?:[^;"'`()]*?\bfrom\s*)?["'`]([^"'`]+)["'`]/g)) out.push(m[1]!)
+  return out
+}
+
+const isMainBundle = (f: string) => /^main-[A-Za-z0-9_-]*\.js$/.test(f)
+
+/**
+ * Se uno dei bundle scelti dipende staticamente (anche indirettamente) da main-*.js,
+ * restituisce la catena di file, per esempio ['stats-X.js', 'shared-Y.js', 'main-Z.js'].
+ */
+export function findMainDependency(dir: string, bundles: string[]): string[] | null {
+  const assetsDir = join(dir, 'assets')
+  const depsCache = new Map<string, string[]>()
+  const deps = (f: string): string[] => {
+    if (!depsCache.has(f)) {
+      const p = join(assetsDir, f)
+      const code = existsSync(p) ? readFileSync(p, 'utf8') : ''
+      const names = staticImports(code)
+        .filter(sp => /^(\.{1,2}\/|\/assets\/)/.test(sp))
+        .map(sp => sp.split('?')[0]!.split('/').pop()!)
+      depsCache.set(f, [...new Set(names)])
+    }
+    return depsCache.get(f)!
+  }
+  for (const start of bundles) {
+    const prev = new Map<string, string | null>([[start, null]])
+    const queue = [start]
+    while (queue.length) {
+      const f = queue.shift()!
+      for (const d of deps(f)) {
+        if (prev.has(d)) continue
+        prev.set(d, f)
+        if (isMainBundle(d)) {
+          const chain = [d]
+          for (let c = prev.get(d) ?? null; c !== null; c = prev.get(c) ?? null) chain.unshift(c)
+          return chain
+        }
+        queue.push(d)
+      }
+    }
+  }
+  return null
 }
 
 /** Bundle da importare, scelti per prefisso del nome file. Non restituisce mai main-*.js. */
@@ -205,7 +277,10 @@ export interface GameSession {
   requested: string[]
   /** chiavi di localStorage impostate a 'it' */
   langKeys: string[]
-  call(fn: FnHandle, args: unknown[]): Promise<unknown>
+  /** dati persi nella serializzazione, dipendenze da main bloccate e simili */
+  warnings: string[]
+  /** Chiama nel browser; rifiuta dopo `timeoutMs` (predefinito 5000) se la promessa non si risolve. */
+  call(fn: FnHandle, args: unknown[], opts?: { timeoutMs?: number }): Promise<unknown>
   evaluate(expression: string): Promise<unknown>
   close(): Promise<void>
 }
@@ -223,11 +298,21 @@ export async function openGame(dir: string, opts: OpenOptions = {}): Promise<Gam
   const i18n = bundles.find(f => f.startsWith('i18n-'))
   const langKeys = i18n ? findLangStorageKeys(readFileSync(join(assetsDir, i18n), 'utf8')) : []
   if (!langKeys.length) log('Attenzione: chiave della lingua non trovata nel bundle i18n; i testi potrebbero restare in spagnolo')
+  const mainChain = findMainDependency(dir, bundles)
+  if (mainChain) {
+    throw new Error(`Il bundle di dati ${mainChain[0]} dipende da main-*.js (${mainChain.join(' → ')}). `
+      + 'main-*.js non viene mai eseguito perché avvierebbe il gioco, quindi questi dati non si possono caricare così: '
+      + 'serve una strategia diversa (non un problema dei detector).')
+  }
 
   const { chromium } = await import('playwright')
   const server = await startStaticServer(dir)
   const executablePath = opts.executablePath ?? (existsSync(CHROMIUM_PATH) ? CHROMIUM_PATH : undefined)
-  const browser = await chromium.launch({ headless: true, executablePath })
+  // Secondo livello di difesa: nessun nome host si risolve, tranne il server locale.
+  const browser = await chromium.launch({
+    headless: true, executablePath,
+    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+  })
   const close = async () => { await browser.close().catch(() => {}); await server.close() }
   try {
     const context = await browser.newContext({ serviceWorkers: 'block' })
@@ -241,6 +326,8 @@ export async function openGame(dir: string, opts: OpenOptions = {}): Promise<Gam
       requested.push(url)
       await route.continue()
     })
+    // context.route non intercetta i WebSocket: si chiudono tutti, senza mai collegarsi al server.
+    await context.routeWebSocket(/.*/, ws => { blocked.push(ws.url()); ws.close() })
     await page.addInitScript({ content: BROWSER_RUNTIME })
     await page.goto(`${server.origin}/__blank`)
     await page.evaluate(keys => { for (const k of keys) localStorage.setItem(k, 'it') }, langKeys)
@@ -250,16 +337,29 @@ export async function openGame(dir: string, opts: OpenOptions = {}): Promise<Gam
     const parsed = JSON.parse(raw) as { out: Record<string, unknown>; errors: Record<string, string> }
     const name = (u: string) => u.replace(/^\/assets\//, '')
     const modules: GameSession['modules'] = {}
-    for (const [u, tree] of Object.entries(parsed.out)) modules[name(u)] = revive(tree) as Record<string, unknown>
+    const warnings: string[] = []
+    const LABEL: Record<string, string> = { depth: 'oltre la profondità massima', trunc: 'oltre il limite di nodi', err: 'getter in errore' }
+    for (const [u, tree] of Object.entries(parsed.out)) {
+      const counts: Record<string, number> = {}
+      modules[name(u)] = revive(tree, counts) as Record<string, unknown>
+      const lost = Object.entries(counts).map(([k, n]) => `${n} ${LABEL[k] ?? k}`)
+      if (lost.length) warnings.push(`${name(u)}: valori persi nella serializzazione (diventati null): ${lost.join(', ')}`)
+    }
     const errors: GameSession['errors'] = {}
     for (const [u, e] of Object.entries(parsed.errors)) errors[name(u)] = e
+    const blockedMain = blocked.filter(u => /\/assets\/main-[^/]*\.js(\?|$)/.test(u))
+    if (Object.keys(errors).length && blockedMain.length) {
+      warnings.push(`Import falliti (${Object.keys(errors).join(', ')}) mentre ${blockedMain.join(', ')} veniva bloccato: `
+        + 'un bundle di dati dipende da main, che non viene mai eseguito. I dati mancanti non sono un problema dei detector.')
+    }
 
     return {
-      modules, errors, blocked, requested, langKeys, close,
-      async call(fn, args) {
+      modules, errors, blocked, requested, langKeys, warnings, close,
+      async call(fn, args, callOpts) {
+        const ms = callOpts?.timeoutMs ?? 5000
         const out = await page.evaluate(
-          ([id, a]) => (globalThis as unknown as { __bonk: { call(i: number, a: unknown): Promise<string> } }).__bonk.call(id, a),
-          [fn.id, encodeArg(args)] as const,
+          ([id, a, t]) => (globalThis as unknown as { __bonk: { call(i: number, a: unknown, t: number): Promise<string> } }).__bonk.call(id, a, t),
+          [fn.id, encodeArg(args), ms] as const,
         )
         return revive(JSON.parse(out))
       },

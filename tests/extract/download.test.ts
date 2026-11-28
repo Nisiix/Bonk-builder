@@ -135,6 +135,28 @@ describe('downloadAssets', () => {
     expect(existsSync(join(root, 'v0.10.41'))).toBe(false)
   })
 
+  test('non segue i redirect: richiede redirect manual e rifiuta ogni 3xx nominando Location', async () => {
+    const inits: unknown[] = []
+    const redirecting: FetchLike = async (url, init) => {
+      inits.push(init)
+      if (url === 'https://pokebonk.com/') {
+        return { ok: false, status: 301, statusText: 'Moved Permanently', headers: { get: (h: string) => (h.toLowerCase() === 'location' ? 'https://www.pokebonk.com/' : null) }, text: async () => '' }
+      }
+      return fixtureFetch([])(url, init)
+    }
+    await expect(downloadAssets({ fetch: redirecting, cacheRoot: root, log: () => {} }))
+      .rejects.toThrow(/redirect.*301.*https:\/\/pokebonk\.com\/.*https:\/\/www\.pokebonk\.com\//i)
+    expect(inits[0]).toMatchObject({ redirect: 'manual' })
+    expect(existsSync(join(root, 'v0.10.41'))).toBe(false)
+  })
+
+  test('un 3xx su un bundle (anche con ok vero) è un errore', async () => {
+    const opaque: FetchLike = async (url, init) => url.endsWith('moves-Kl90.js')
+      ? { ok: true, status: 302, statusText: 'Found', headers: { get: () => null }, text: async () => '' }
+      : fixtureFetch([])(url, init)
+    await expect(downloadAssets({ fetch: opaque, cacheRoot: root, log: () => {} })).rejects.toThrow(/redirect.*302.*moves-Kl90\.js.*\(nessuna Location\)/i)
+  })
+
   test('un errore di rete produce un messaggio chiaro', async () => {
     const offline: FetchLike = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: new Error('getaddrinfo ENOTFOUND pokebonk.com') }) }
     await expect(downloadAssets({ fetch: offline, cacheRoot: root, log: () => {} })).rejects.toThrow(/pokebonk\.com.*ENOTFOUND/)

@@ -11,8 +11,13 @@ export const ORIGIN = 'https://pokebonk.com'
 export const USER_AGENT = 'BonkBuilder-extractor/1.0'
 const MAX_FILES = 500
 
-export interface FetchResponseLike { ok: boolean; status: number; statusText?: string; text(): Promise<string> }
-export type FetchLike = (url: string, init?: { headers?: Record<string, string> }) => Promise<FetchResponseLike>
+export interface FetchResponseLike {
+  ok: boolean; status: number; statusText?: string; type?: string
+  headers?: { get(name: string): string | null }
+  text(): Promise<string>
+}
+/** I redirect non vengono mai seguiti: si chiede `redirect: 'manual'` e ogni 3xx è un errore. */
+export type FetchLike = (url: string, init?: { headers?: Record<string, string>; redirect?: 'manual' }) => Promise<FetchResponseLike>
 
 export function isAllowedUrl(raw: string): boolean {
   let u: URL
@@ -104,11 +109,15 @@ export async function downloadAssets(opts: DownloadOptions = {}): Promise<{ vers
     const u = assertAllowedUrl(raw)
     let res: FetchResponseLike
     try {
-      res = await doFetch(u.href, { headers: { 'user-agent': USER_AGENT } })
+      res = await doFetch(u.href, { headers: { 'user-agent': USER_AGENT }, redirect: 'manual' })
     } catch (e) {
       const cause = (e as { cause?: unknown }).cause
       const why = cause instanceof Error ? cause.message : String(cause ?? (e as Error).message ?? e)
       throw new Error(`Rete non raggiungibile scaricando ${u.href}: ${why}`)
+    }
+    if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') {
+      const loc = res.headers?.get('location')
+      throw new Error(`Redirect HTTP ${res.status} rifiutato: ${u.href} → ${loc ? new URL(loc, u.href).href : '(nessuna Location)'}. L'estrattore non segue i redirect.`)
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''} scaricando ${u.href}`)
     return res.text()

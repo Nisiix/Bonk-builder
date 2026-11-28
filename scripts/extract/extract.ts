@@ -59,32 +59,72 @@ interface Candidates {
 }
 
 const toObj = (x: unknown): Obj => (x instanceof Map ? Object.fromEntries(x) : (x as Obj))
-const putFirst = (m: Map<string, Obj>, k: string, v: Obj) => { if (!m.has(k)) m.set(k, v) }
 
-function collect(modules: Record<string, Record<string, unknown>>): Candidates {
+/** Impronta stabile (chiavi ordinate) per capire se due duplicati hanno lo stesso contenuto. */
+const fingerprint = (x: unknown) => JSON.stringify(x, (_k, v: unknown) => {
+  if (v instanceof FnHandle) return '[fn]'
+  if (v instanceof Map) return { '[map]': [...v] }
+  if (v instanceof Set) return { '[set]': [...v] }
+  if (v === undefined) return '[undef]'
+  if (isObj(v)) return Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]]))
+  return v
+})
+
+const CATEGORY = {
+  mons: 'pokémon', moves: 'mosse', fusions: 'fusioni', items: 'strumenti', relics: 'reliquie', passives: 'passive',
+} as const
+type Cat = keyof typeof CATEGORY
+const MAX_SAMPLES = 8
+
+function collect(modules: Record<string, Record<string, unknown>>, w: Warnings): Candidates {
   const c: Candidates = {
     mons: new Map(), moves: new Map(), fusions: new Map(), items: new Map(), relics: new Map(), passives: new Map(),
-    typeChart: null, dict: {}, functions: [],
+    typeChart: null, dict: Object.create(null) as Record<string, string>, functions: [],
   }
+  const origin = new Map<string, string>() // "categoria:chiave" → file
+  const dupCount = new Map<Cat, number>()
+  const nearMiss: string[] = []
+
   for (const [file, ns] of Object.entries(modules)) {
     const isIt = file.startsWith('it-')
+    /** Il primo vince; un duplicato con contenuto diverso viene segnalato con entrambi i file. */
+    const putFirst = (cat: Cat, k: string, v: Obj) => {
+      const m = c[cat] as Map<string, Obj>
+      const id = `${cat}:${k}`
+      if (!m.has(k)) { m.set(k, v); origin.set(id, file); return }
+      if (fingerprint(m.get(k)) === fingerprint(v)) return
+      const n = (dupCount.get(cat) ?? 0) + 1
+      dupCount.set(cat, n)
+      if (n <= MAX_SAMPLES) w.add(`${CATEGORY[cat]}: chiave duplicata "${k}" con contenuto diverso in ${origin.get(id)} e ${file} (tengo la prima)`)
+    }
     walk(ns, (v, path) => {
       if (v instanceof FnHandle) { c.functions.push({ file, path: path.join('.'), fn: v }); return }
-      if (isFusionDef(v)) { putFirst(c.fusions, (v as Obj).key as string, v as Obj); return false }
-      if (isMoveDef(v)) { putFirst(c.moves, (v as Obj).key as string, v as Obj); return false }
-      if (isRelicDef(v)) { putFirst(c.relics, (v as Obj).key as string, v as Obj); return false }
-      if (isItemDef(v)) { putFirst(c.items, (v as Obj).key as string, v as Obj); return false }
-      if (isMon(v)) { putFirst(c.mons, monKey(v as Obj)!, v as Obj); return }
+      if (isFusionDef(v)) { putFirst('fusions', (v as Obj).key as string, v as Obj); return false }
+      if (isMoveDef(v)) { putFirst('moves', (v as Obj).key as string, v as Obj); return false }
+      if (isRelicDef(v)) { putFirst('relics', (v as Obj).key as string, v as Obj); return false }
+      if (isItemDef(v)) { putFirst('items', (v as Obj).key as string, v as Obj); return false }
+      if (isMon(v)) { putFirst('mons', monKey(v as Obj)!, v as Obj); return }
       if (isTypeChart(v)) { if (!c.typeChart) c.typeChart = toObj(v); return false }
       if (isPassiveMap(v)) {
-        for (const [k, p] of entriesOf(v)!) putFirst(c.passives, k as string, p as Obj)
+        for (const [k, p] of entriesOf(v)!) putFirst('passives', k as string, p as Obj)
         return
       }
       if (isIt && isDict(v)) {
-        for (const [k, s] of entriesOf(v)!) if (typeof k === 'string' && typeof s === 'string' && !(k in c.dict)) c.dict[k] = s
+        for (const [k, t] of entriesOf(v)!) if (typeof k === 'string' && typeof t === 'string' && !Object.hasOwn(c.dict, k)) c.dict[k] = t
         return false
       }
+      // Ha l'aria di un dato di gioco ma nessun detector lo accetta: viene scartato, quindi lo si segnala.
+      if (isObj(v) && typeof (v.key ?? v.id) === 'string' && ('rarity' in v || 'arch' in v || 'kind' in v)) {
+        nearMiss.push(`${String(v.key ?? v.id)} (${file})`)
+      }
     })
+  }
+  for (const [cat, n] of dupCount) {
+    if (n > MAX_SAMPLES) w.add(`${CATEGORY[cat]}: altre ${n - MAX_SAMPLES} chiavi duplicate con contenuto diverso (tengo la prima)`)
+  }
+  if (nearMiss.length) {
+    const more = nearMiss.length > MAX_SAMPLES ? `, …e altri ${nearMiss.length - MAX_SAMPLES}` : ''
+    w.add(`${nearMiss.length} oggetti con key e rarity/arch/kind non riconosciuti da nessun detector (scartati): ${nearMiss.slice(0, MAX_SAMPLES).join(', ')}${more}`)
   }
   return c
 }
@@ -229,8 +269,8 @@ export function extractGameData(
   modules: Record<string, Record<string, unknown>>,
   meta: { version: string; extractedAt: string },
 ): Extraction {
-  const c = collect(modules)
   const w = new Warnings()
+  const c = collect(modules, w)
   const data: GameData = {
     version: meta.version,
     extractedAt: meta.extractedAt,
@@ -300,16 +340,35 @@ export function formatSummary(data: GameData, warnings: string[]): string {
 
 const writeJson = (p: string, v: unknown) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, JSON.stringify(v, null, 2) + '\n') }
 
-export async function main(root = process.cwd()): Promise<void> {
-  const { version, dir } = await downloadAssets({ cacheRoot: join(root, '.cache') })
-  const session = await openGame(dir, { log: m => console.log(m) })
+export interface MainDeps {
+  download?: () => Promise<{ version: string; dir: string }>
+  open?: typeof openGame
+  thresholds?: (data: GameData) => void
+}
+
+/**
+ * Esegue l'estrazione completa. Tutti i file vengono scritti insieme, solo alla fine,
+ * dopo che soglie, schema e golden sono andati a buon fine.
+ */
+export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<void> {
+  const { version, dir } = await (deps.download ?? (() => downloadAssets({ cacheRoot: join(root, '.cache') })))()
+  const session = await (deps.open ?? openGame)(dir, { log: m => console.log(m) })
   try {
     for (const [f, e] of Object.entries(session.errors)) console.warn(`Import fallito per ${f}: ${e.split('\n')[0]}`)
+    for (const w of session.warnings) console.warn(`Attenzione: ${w}`)
     const ex = extractGameData(session.modules, { version, extractedAt: new Date().toISOString() })
     console.log(formatSummary(ex.data, ex.warnings))
-    checkThresholds(ex.data)
-    const data = gameDataSchema.parse(ex.data)
-    writeJson(join(root, 'data/game-data.json'), data)
+    try {
+      (deps.thresholds ?? checkThresholds)(ex.data)
+    } catch (e) {
+      const failed = Object.keys(session.errors)
+      if (!failed.length) throw e
+      throw new Error(`${(e as Error).message}. Attenzione: ${failed.length} bundle non importati (${failed.join(', ')}), `
+        + 'i conteggi bassi possono dipendere da questo e non dai detector (vedi gli avvisi sopra).')
+    }
+    // Si valida con lo schema ma si scrive l'oggetto originale: l'output di zod scarta le chiavi "__proto__" del dizionario.
+    gameDataSchema.parse(ex.data)
+    const golden = await generateGolden((fn, args) => session.call(fn, args), ex)
 
     const mainBundle = readdirSync(join(dir, 'assets')).find(f => /^main-.*\.js$/.test(f))
     const snippets = mainBundle ? findArmorSnippets(readFileSync(join(dir, 'assets', mainBundle), 'utf8')) : []
@@ -319,12 +378,12 @@ export async function main(root = process.cwd()): Promise<void> {
       '',
       ...(snippets.length ? snippets.flatMap((s, i) => [`## candidato ${i + 1}`, s, '']) : ['(nessun candidato trovato)']),
     ].join('\n')
-    mkdirSync(join(root, 'docs/reference'), { recursive: true })
-    writeFileSync(join(root, 'docs/reference/armor.txt'), armorTxt + '\n')
 
-    const golden = await generateGolden((fn, args) => session.call(fn, args), { ...ex, data })
+    writeJson(join(root, 'data/game-data.json'), ex.data)
     writeJson(join(root, 'tests/golden/stats.json'), golden.stats)
     writeJson(join(root, 'tests/golden/fusion.json'), golden.fusion)
+    mkdirSync(join(root, 'docs/reference'), { recursive: true })
+    writeFileSync(join(root, 'docs/reference/armor.txt'), armorTxt + '\n')
     console.log(`Scritti data/game-data.json, tests/golden/stats.json (${golden.stats.length} casi), tests/golden/fusion.json (${golden.fusion.length} casi), docs/reference/armor.txt (${snippets.length} candidati)`)
   } finally {
     await session.close()

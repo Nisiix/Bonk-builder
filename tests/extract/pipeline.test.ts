@@ -2,7 +2,10 @@ import { describe, test, expect, afterAll } from 'vitest'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { openGame, CHROMIUM_PATH, type GameSession } from '../../scripts/extract/serve-and-load'
-import { extractGameData, checkThresholds } from '../../scripts/extract/extract'
+import { extractGameData, checkThresholds, main } from '../../scripts/extract/extract'
+import { mkdtempSync, rmSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { generateGolden } from '../../scripts/extract/golden'
 import { gameDataSchema } from '../../src/engine/schema'
 import { computeBaseStats, classBias } from '../../src/engine/stats'
@@ -27,7 +30,7 @@ describe.skipIf(!hasChromium)('pipeline di estrazione sulle fixture', () => {
     expect(ex.warnings.some(w => w.includes('typeBoost'))).toBe(true)
     expect(() => checkThresholds(d)).toThrow(/mons: 3 < 151.*moves: 5 < 100.*fusions: 5 < 100.*items: 4 < 40.*relics: 2 < 30.*passives: 3 < 10/)
 
-    const g = await generateGolden((fn, args) => session!.call(fn, args), ex)
+    const g = await generateGolden((fn, args) => session!.call(fn, args), ex, { minStats: 12, minFusion: 10 })
     expect(g.stats).toHaveLength(3 * 4)
     for (const c of g.stats) {
       const mine = computeBaseStats(c.mon, c.level)
@@ -38,5 +41,24 @@ describe.skipIf(!hasChromium)('pipeline di estrazione sulle fixture', () => {
     expect(g.fusion[0]).toEqual({ a: 'razor-leaf', b: 'solar-beam', fusionKey: 'fu-1' })
     expect(g.fusion.find(f => [f.a, f.b].sort().join() === 'bite,water-gun')!.fusionKey).toBe('fu-2')
     expect(g.fusion.length).toBe(10) // 5 mosse → 10 coppie possibili
+  }, 90_000)
+
+  test('main non scrive nulla se il golden fallisce dopo soglie superate', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'bonk-main-'))
+    try {
+      // fixture: 3 Pokémon → 12 casi < 30, quindi il golden fallisce dopo che data/game-data.json sarebbe pronto
+      await expect(main(root, { download: async () => ({ version: 'v0.10.41', dir: resolve(__dirname, 'fixtures/site') }), thresholds: () => {} }))
+        .rejects.toThrow(/12 casi statistiche.*almeno 30/)
+      expect(readdirSync(root)).toEqual([])
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }, 90_000)
+
+  test('main: se le soglie falliscono con import falliti lo dice, invece di incolpare i detector', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'bonk-main-'))
+    try {
+      await expect(main(root, { download: async () => ({ version: 'v0.10.41', dir: resolve(__dirname, 'fixtures/main-dynamic') }) }))
+        .rejects.toThrow(/Soglie non raggiunte.*1 bundle non importati \(moves-D1\.js\).*non dai detector/)
+      expect(readdirSync(root)).toEqual([])
+    } finally { rmSync(root, { recursive: true, force: true }) }
   }, 90_000)
 })

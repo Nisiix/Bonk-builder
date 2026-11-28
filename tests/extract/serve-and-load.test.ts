@@ -4,17 +4,17 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   BROWSER_RUNTIME, revive, encodeArg, FnHandle, selectBundles, findLangStorageKeys, startStaticServer,
-  openGame, loadModules, CHROMIUM_PATH,
+  openGame, loadModules, CHROMIUM_PATH, findMainDependency, staticImports,
 } from '../../scripts/extract/serve-and-load'
 
 /** Esegue il runtime del browser in una sandbox Node per provarlo offline. */
 function sandbox() {
-  const ctx: Record<string, unknown> = {}
+  const ctx: Record<string, unknown> = { setTimeout, clearTimeout }
   runInNewContext(BROWSER_RUNTIME, ctx)
   return ctx.__bonk as {
     fns: unknown[]
-    serialize(v: unknown): unknown
-    call(id: number, args: unknown): Promise<string>
+    serialize(v: unknown, maxDepth?: number): unknown
+    call(id: number, args: unknown, timeoutMs?: number): Promise<string>
   }
 }
 
@@ -57,6 +57,52 @@ describe('runtime del browser: serializzazione e revive', () => {
     const boom = () => { throw new Error('kaboom') }
     const h = revive(rt.serialize(boom)) as FnHandle
     await expect(rt.call(h.id, encodeArg([]))).rejects.toThrow('kaboom')
+  })
+})
+
+describe('runtime del browser: avvisi, timeout, chiavi pericolose', () => {
+  test('revive conta i marcatori depth/trunc/err', () => {
+    const rt = sandbox()
+    const o = { a: { b: { c: { d: 1 } } }, get bad() { throw new Error('no') } }
+    const counts: Record<string, number> = {}
+    expect(revive(rt.serialize(o, 2), counts)).toEqual({ a: { b: null }, bad: null })
+    expect(counts).toEqual({ depth: 1, err: 1 })
+    const c2: Record<string, number> = {}
+    revive({ x: { $$bonk: 'trunc' }, y: { $$bonk: 'cycle' } }, c2)
+    expect(c2).toEqual({ trunc: 1 }) // i cicli sono normali e non vengono contati
+  })
+  test('call rifiuta dopo il timeout se la funzione non risponde', async () => {
+    const rt = sandbox()
+    const hang = () => new Promise(() => {})
+    const h = revive(rt.serialize(hang)) as FnHandle
+    const t0 = Date.now()
+    await expect(rt.call(h.id, encodeArg([]), 50)).rejects.toThrow(/timeout/i)
+    expect(Date.now() - t0).toBeLessThan(2000)
+  })
+  test('le chiavi __proto__ e constructor restano dati, in andata e ritorno', async () => {
+    const rt = sandbox()
+    const tree = JSON.parse(JSON.stringify(rt.serialize(JSON.parse('{"__proto__":"x","constructor":"y","k":1}'))))
+    const v = revive(tree) as Record<string, unknown>
+    expect(Object.getPrototypeOf(v)).toBe(Object.prototype)
+    expect(Object.keys(v).sort()).toEqual(['__proto__', 'constructor', 'k'])
+    expect(v['__proto__']).toBe('x')
+    const echo = (o: Record<string, unknown>) => Object.keys(o).sort()
+    const h = revive(rt.serialize(echo)) as FnHandle
+    expect(revive(JSON.parse(await rt.call(h.id, encodeArg([v]))))).toEqual(['__proto__', 'constructor', 'k'])
+  })
+})
+
+describe('dipendenza da main-*.js', () => {
+  test('staticImports: solo import ed export statici, non quelli dinamici', () => {
+    expect(staticImports('import{a as s}from"./x-1.js";import"./y-2.js";export{b}from"./z-3.js";const l=()=>import("./main-1.js");')).toEqual(['./x-1.js', './y-2.js', './z-3.js'])
+  })
+  test('trova la catena statica verso main e ignora gli import dinamici', () => {
+    const dir = resolve(__dirname, 'fixtures/main-static')
+    expect(findMainDependency(dir, ['stats-S1.js', 'registry-S4.js'])).toEqual(['stats-S1.js', 'shared-S2.js', 'main-S3.js'])
+    expect(findMainDependency(dir, ['registry-S4.js'])).toBeNull()
+  })
+  test('openGame fallisce subito, nominando il bundle, senza avviare il browser', async () => {
+    await expect(openGame(resolve(__dirname, 'fixtures/main-static'))).rejects.toThrow(/stats-S1\.js → shared-S2\.js → main-S3\.js/)
   })
 })
 
@@ -109,6 +155,7 @@ describe.skipIf(!hasChromium)('caricamento nel browser (fixture)', () => {
       'assets-Gh56.js', 'buildplan-Ij78.js', 'i18n-Ab12.js', 'it-Cd34.js', 'machine-Er56.js', 'moves-Kl90.js', 'registry-Qw34.js', 'stats-Xy12_a-B.js',
     ])
     expect(session.errors).toEqual({})
+    expect(session.warnings).toEqual([])
     expect(await session.evaluate('globalThis.__MAIN_LOADED__ === true')).toBe(false)
     expect(session.requested.some(u => u.includes('main-'))).toBe(false)
     // la lingua è stata impostata prima dell'import
@@ -118,6 +165,18 @@ describe.skipIf(!hasChromium)('caricamento nel browser (fixture)', () => {
     expect(await session.evaluate('fetch("https://api.pokebonk.com/x").then(() => "ok", () => "bloccato")')).toBe('bloccato')
     expect(session.blocked.some(u => u.startsWith('https://api.pokebonk.com/'))).toBe(true)
   }, 90_000)
+
+  test('i WebSocket verso l\'esterno non si aprono', async () => {
+    const r = await session!.evaluate(`new Promise(r => { try { const ws = new WebSocket('wss://api.pokebonk.com/socket'); ws.onopen = () => r('aperto'); ws.onerror = ws.onclose = () => r('fallito') } catch (e) { r('fallito') } })`)
+    expect(r).toBe('fallito')
+    expect(session!.blocked.some(u => u.startsWith('wss://api.pokebonk.com/'))).toBe(true)
+  }, 30_000)
+
+  test('una funzione che non risponde va in timeout invece di bloccare', async () => {
+    const h = await session!.evaluate(`(() => { const f = function hang() { return new Promise(() => {}) }; return globalThis.__bonk.serialize(f) })()`)
+    const fn = revive(h) as FnHandle
+    await expect(session!.call(fn, [], { timeoutMs: 200 })).rejects.toThrow(/timeout/i)
+  }, 30_000)
 
   test('le funzioni si chiamano nel browser tramite handle', async () => {
     const stats = session!.modules['stats-Xy12_a-B.js']!
@@ -129,6 +188,16 @@ describe.skipIf(!hasChromium)('caricamento nel browser (fixture)', () => {
     expect(out.damage).toBeCloseTo(2.2)
     await expect(session!.call(stats.i as FnHandle, [null])).rejects.toThrow()
   }, 30_000)
+
+  test('un import dinamico di main al caricamento: main non gira, errore e avviso chiari', async () => {
+    const s2 = await openGame(resolve(__dirname, 'fixtures/main-dynamic'))
+    try {
+      expect(Object.keys(s2.errors)).toEqual(['moves-D1.js'])
+      expect(s2.modules['stats-D3.js']).toEqual({ ok: 1 })
+      expect(await s2.evaluate('globalThis.__MAIN_LOADED__ === true')).toBe(false)
+      expect(s2.warnings.join('\n')).toMatch(/main-D2\.js.*bloccat.*dipende da main/s)
+    } finally { await s2.close() }
+  }, 90_000)
 
   test('loadModules restituisce le esportazioni e chiude il browser', async () => {
     const mods = await loadModules(dir)
