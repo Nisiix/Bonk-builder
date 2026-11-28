@@ -4,7 +4,7 @@ import {
   isMoveDef, isFusionDef, isItemDef, isRelicDef, isMon, isPassiveMap, isDict, isTypeChart,
   isStatsFn, isClassFn, isFusionResolver, findBaseStats, withBase, monTypes,
   isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
-  isRosterEntry, isSeasonConfig, statsCallArgs, isVitaminDef, isFormList, isSpeciesExtraMap, findPassiveSpeciesRules,
+  isRosterEntry, isSeasonConfig, statsCallArgs, isVitaminDef, isFormList, isSpeciesExtraMap, findPassiveSpeciesRules, isArchetypeTable,
 } from '../../scripts/extract/detectors'
 
 // Casi del brief (verbatim)
@@ -260,5 +260,18 @@ describe('vitamine, forme e mod per specie', () => {
       { passive: 'ee', species: [13], mods: [{ stat: 'regen', add: 0.5 }] },
     ])
     expect(findPassiveSpeciesRules('var A={x:1,y:2};')).toEqual([])
+  })
+})
+
+describe('isArchetypeTable', () => {
+  const archs = ['strike', 'lob', 'wave', 'nova', 'beam', 'orbit', 'cone', 'dash', 'bolt', 'weather']
+  const table = Object.fromEntries(archs.map(k => [k, { dmg: 10, cd: 1, stats: ['dmg', 'cd'] }]))
+  test('tabella degli archetipi (almeno 10, chiavi note, liste di statistiche note)', () => expect(isArchetypeTable(table)).toBe(true))
+  test('troppo corta, archetipo sconosciuto, statistica sconosciuta o lista vuota: no', () => {
+    expect(isArchetypeTable(Object.fromEntries(Object.entries(table).slice(0, 9)))).toBe(false)
+    expect(isArchetypeTable({ ...table, laser: { dmg: 1, cd: 1, stats: ['dmg'] } })).toBe(false)
+    expect(isArchetypeTable({ ...table, strike: { dmg: 1, cd: 1, stats: ['mana'] } })).toBe(false)
+    expect(isArchetypeTable({ ...table, strike: { dmg: 1, cd: 1, stats: [] } })).toBe(false)
+    expect(isArchetypeTable([1, 2, 3])).toBe(false)
   })
 })

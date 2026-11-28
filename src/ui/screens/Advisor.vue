@@ -144,7 +144,7 @@ const vitamins = computed(() => Object.entries(build.value?.vitamins ?? {}).filt
           <button
             v-for="(u, i) in build.unions" :key="u.join('+')" type="button" class="build-chip"
             :aria-label="`Rimuovi Unione ${names.unionPair(u.join('+'))}`" @click="store.removeUnion(i)"
-          >{{ names.union(u.join('+')) }} <span aria-hidden="true">✕</span></button>
+          >{{ names.union(u.join('+')) }}<template v-if="(build.fusionStars?.[u.join('+')] ?? 1) > 1"> ★{{ build.fusionStars![u.join('+')] }}</template> <span aria-hidden="true">✕</span></button>
         </div>
         <div class="build-group">
           <h3>Strumenti</h3>

@@ -1,11 +1,13 @@
 import { applyModGroups, applyTypeBoost, baseStatsFor, collectEffects, finalizeStats } from './effects'
 import type { Unmodeled } from './effects'
 import {
-  ARCH_DPS_ESTIMATED, ARCH_UNMODELED, ARCH_UNMODELED_REASON, ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED,
-  damageTakenFraction, fusionCooldown, fusionDps, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, resolveFusion,
+  ARCH_DPS_ESTIMATED, ARCH_UNMODELED, ARCH_UNMODELED_REASON, ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, FUSION_MAX_STARS,
+  damageTakenFraction, fusionDps, fusionHitsPerSec, fusionMods, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods,
+  resolveFusion,
 } from './combat'
 import type { DpsCtx, EnemyMix } from './combat'
 import { translate } from './i18n'
+import { MOVE_LEVEL, growthStage } from './stats'
 import type { Build, FusionDef, GameData, MoveDef, Objective, StatBlock } from './types'
 
 export interface ScoreBreakdown {
@@ -24,22 +26,46 @@ export interface ScoreBreakdown {
 }
 
 /**
- * Pesi del punteggio Σ peso · ln(asse) (sommano a 1; `move` = velocità di movimento).
- * - speed (Speedrun, classifica "vittoria più rapida"): si vince battendo i boss, la cui vita è fissata
- *   alla comparsa: conta soprattutto il DPS su bersaglio singolo contro i boss (con `eliteDamage`, senza
- *   area), poi la velocità di movimento (si attraversa la mappa e si raggiungono gli altari) e un po' di
- *   sopravvivenza (morire annulla la corsa).
- * - damage (Danno massimo, classifica "più abbattimenti"): conta il danno totale su tante ondate, cioè il
- *   DPS sui nemici della mappa per l'area colpita (clear); un po' di sopravvivenza per durare.
+ * Pesi del punteggio Σ peso · ln(asse) − peso_time · ln(tempo dei boss) (sommano a 1; `move` = velocità di
+ * movimento, `time` = secondi attesi delle lotte con i boss di una partita classica, vedi bossTimeSeconds).
+ * - speed (Speedrun, classifica "vittoria più rapida"): si vince battendo i boss, ma la loro vita si adatta
+ *   al tuo DPS (vita = DPS × T, tra la vita base e 4 volte la base) e non può scendere più in fretta di
+ *   vita/25–35 s: il tempo dei boss quasi non dipende dal DPS. Conta quindi il tempo per attraversare le
+ *   ondate (danno alle ondate = clear) e la mappa (velocità di movimento), un po' di sopravvivenza (morire
+ *   annulla la corsa) e il tempo dei boss (dallo stadio). Il DPS sui boss non ha peso: servirebbe la vita
+ *   base dei boss, che non è nei dati (vedi BOSS_TIME_REASON).
+ * - damage (Danno massimo, classifica "más bajas"): conta il danno totale su tante ondate, cioè il DPS sui
+ *   nemici della mappa per l'area colpita (clear); un po' di sopravvivenza per durare.
  * - survival (Sopravvivenza, modalità senza fine): soprattutto i PS effettivi con il recupero; un po' di
  *   pulizia (le ondate vanno tenute basse) e di DPS sui boss.
  * Sono una scelta del motore, non valori del gioco.
  */
-export const OBJECTIVE_WEIGHTS: Record<Objective, { dps: number; ehp: number; clear: number; move: number }> = {
-  speed: { dps: 0.6, ehp: 0.15, clear: 0.05, move: 0.2 },
-  damage: { dps: 0.05, ehp: 0.15, clear: 0.8, move: 0 },
-  survival: { dps: 0.1, ehp: 0.75, clear: 0.15, move: 0 },
+export const OBJECTIVE_WEIGHTS: Record<Objective, { dps: number; ehp: number; clear: number; move: number; time: number }> = {
+  speed: { dps: 0, ehp: 0.15, clear: 0.45, move: 0.25, time: 0.15 },
+  damage: { dps: 0.05, ehp: 0.15, clear: 0.8, move: 0, time: 0 },
+  survival: { dps: 0.1, ehp: 0.75, clear: 0.15, move: 0, time: 0 },
 }
+
+/**
+ * Lotte con i boss di una partita classica (gioco): guardiani delle zone 1 e 2 e leggendario della zona 3.
+ * La vita del boss alla comparsa è il tuo DPS recente × T × (1 + 0,15 × stadio) × difficoltà, limitata tra la
+ * vita base e 4 volte la base; non può calare più in fretta di vita / BOSS_MIN_SECONDS. Nella fascia
+ * intermedia la lotta dura T × (1 + 0,15 × stadio).
+ */
+export const BOSS_FIGHT_SECONDS = [40, 50, 60] as const
+export const BOSS_MIN_SECONDS = [25, 30, 35] as const
+export const BOSS_TIER_K = 0.15
+export const BOSS_TIME_REASON = 'vita base dei boss non nei dati: si assume che la vita si adatti al tuo DPS (lotta di durata fissa), quindi il DPS sui boss non conta per lo Speedrun'
+/** Secondi attesi delle lotte con i boss (nella fascia in cui la vita si adatta al DPS; vedi BOSS_FIGHT_SECONDS). */
+export function bossTimeSeconds(tier: number): number {
+  const k = 1 + BOSS_TIER_K * Math.min(2, Math.max(0, tier))
+  return BOSS_FIGHT_SECONDS.reduce((a, t, i) => a + Math.max(BOSS_MIN_SECONDS[i]!, t * k), 0)
+}
+
+/** Una Macchina di Bill per zona, a uso singolo (gioco): al massimo 3 Unioni in una partita classica. */
+export const MAX_UNIONS = 3
+/** Stati con danno nel tempo (bruciatura, veleno, maledizione) che il motore non valuta. */
+export const DOT_STATUSES: ReadonlySet<string> = new Set(['burn', 'poison', 'curse'])
 
 /** Classifiche del gioco per obiettivo: "Supervivencia más larga", "Victoria más rápida" (anche in Pesadilla), "Más bajas". */
 export const LEADERBOARD_MODE: Record<Objective, string[]> = {
@@ -137,6 +163,11 @@ export function validUnions(build: Build, data: GameData, unmodeled: Unmodeled[]
     if (ka === kb || used.has(ka) || used.has(kb)) { unmodeled.push({ source: key, reason: 'mossa già in un\'altra Unione: non valutata' }); continue }
     const fusion = cachedFusion(a, b, data.fusions)
     if (fusion.kind !== 'glitch' && made.has(fusion.key)) { unmodeled.push({ source: key, reason: 'fusione già creata: il gioco non la ripete' }); continue }
+    // Gioco: le mosse di clima e potenziamento entrano solo nella fusione firma (del kit del Pokémon).
+    if ((ARCH_UNMODELED.has(a.arch) && a.arch !== 'random' || ARCH_UNMODELED.has(b.arch) && b.arch !== 'random') && fusion.kind !== 'signature') {
+      unmodeled.push({ source: key, reason: 'mossa di clima o potenziamento: si fonde solo nella fusione firma' }); continue
+    }
+    if (out.length >= MAX_UNIONS) { unmodeled.push({ source: key, reason: `una Macchina di Bill per zona: al massimo ${MAX_UNIONS} Unioni` }); continue }
     used.add(ka); used.add(kb); made.add(fusion.key)
     out.push({ a, b, key, fusion })
   }
@@ -151,43 +182,60 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   unmodeled.push(...effects.unmodeled)
   const estimatedSources = [...effects.estimatedSources]
   const axes = { dps: 0, ehp: 0, clear: 0 }
-  if (!mon) return { total: sumLog(axes, 1, objective), axes, unmodeled, estimatedSources }
+  if (!mon) return { total: sumLog(axes, 1, bossTimeSeconds(0), objective), axes, unmodeled, estimatedSources }
   const stats = applyTypeBoost(finalizeStats(applyModGroups(baseStatsFor(build, data, mon), effects.groups)), effects.typeBoost)
   const mix = build.map ? enemyMixOf(data, build.map) : null
   if (build.map && !mix) unmodeled.push({ source: build.map, reason: 'mappa sconosciuta nei dati di gioco: nemico neutro' })
   const bosses = build.map ? bossMixOf(data, build.map) ?? mix : null
-  const base: DpsCtx = { typeChart: data.typeChart, monTypes: mon.types, adaptability: mon.passive === 'adaptability' }
+  const base: DpsCtx = { typeChart: data.typeChart, monTypes: mon.types, adaptability: mon.passive === 'adaptability', ...(data.archetypes ? { archetypes: data.archetypes } : {}) }
   const mobCtx: DpsCtx = { ...base, ...(mix ? { enemyMix: mix } : {}) }
-  const bossCtx: DpsCtx = { ...base, ...(bosses ? { enemyMix: bosses } : {}), dmgMul: stats.eliteDamage }
+  const bossCtx: DpsCtx = { ...base, ...(bosses ? { enemyMix: bosses } : {}), dmgMul: stats.eliteDamage, single: true }
+  const est = (k: string) => { if (!estimatedSources.includes(k)) estimatedSources.push(k) }
+  // Miglioramenti dei livelli: a caso, contati come valore atteso (stima); senza tabella non valutati.
+  const upgrades = (arch: MoveDef['arch'], k: string) => {
+    if (!data.archetypes?.[arch]) unmodeled.push({ source: k, reason: 'miglioramenti dei livelli non valutati: archetipo senza lista nei dati' })
+    else if (data.archetypes[arch]!.stats.length) est(k)
+  }
 
   // Le Unioni sono fusioni: le due mosse d'origine non sparano più, spara la fusione.
   const unions = validUnions(build, data, unmodeled)
   const fused = new Set(unions.flatMap(u => [u.a.key, u.b.key]))
 
-  let mob = 0, boss = 0, hits = 0, drain = 0
+  let mob = 0, boss = 0, hits = 0, drain = 0, clear = 0
   for (const k of build.moves) {
     const m = ix.moves.get(k)
     if (!m) { unmodeled.push({ source: k, reason: 'mossa sconosciuta nei dati di gioco: non valutata' }); continue }
     if (fused.has(k)) continue
     if (ARCH_UNMODELED.has(m.arch)) { unmodeled.push({ source: k, reason: ARCH_UNMODELED_REASON[m.arch] ?? 'effetto della mossa non valutato' }); continue }
-    if (ARCH_DPS_ESTIMATED.has(m.arch) && !estimatedSources.includes(k)) estimatedSources.push(k)
+    if (ARCH_DPS_ESTIMATED.has(m.arch)) est(k)
+    upgrades(m.arch, k)
+    if (m.status && DOT_STATUSES.has(m.status) && m.statusChance > 0) unmodeled.push({ source: k, reason: `danno nel tempo dello stato (${m.status}) non valutato` })
     const d = moveDps(m, stats, mobCtx)
     mob += d
+    clear += d * stats.area * moveMods(m, MOVE_LEVEL, base).area
     boss += moveDps(m, stats, bossCtx)
-    hits += hitsPerUse(m, stats) / moveCooldown(m, stats)
+    hits += hitsPerUse(m, stats, base) / moveCooldown(m, stats, base)
     if (m.drain > 0) drain += d * m.drain
   }
   for (const u of unions) {
-    mob += fusionDps(u.fusion, u.a, u.b, stats, mobCtx)
-    boss += fusionDps(u.fusion, u.a, u.b, stats, bossCtx)
-    hits += u.fusion.hits / fusionCooldown(u.fusion, stats)
+    const stars = Math.min(FUSION_MAX_STARS, Math.max(1, Math.floor(build.fusionStars?.[u.key] ?? 1)))
+    if (data.archetypes) est(u.key)
+    else unmodeled.push({ source: u.key, reason: 'miglioramenti dei livelli non valutati: archetipi assenti nei dati' })
+    const d = fusionDps(u.fusion, u.a, u.b, stats, mobCtx, stars)
+    mob += d
+    clear += d * stats.area * fusionMods(u.a, u.b, stars, MOVE_LEVEL, base).area
+    boss += fusionDps(u.fusion, u.a, u.b, stats, bossCtx, stars)
+    hits += fusionHitsPerSec(u.fusion, u.a, u.b, stats, base, stars)
   }
 
   axes.dps = boss
   axes.ehp = sustainedEhp(build, data, mon, stats, effects.dmgTaken, hits, drain + SHELL_BELL_DRAIN * (build.items['shell-bell'] ?? 0) * mob)
-  // Ondate: il DPS per bersaglio × l'area (più area, più nemici colpiti: stima del motore).
-  axes.clear = mob * stats.area
-  return { total: sumLog(axes, stats.moveSpeed, objective), axes, unmodeled, estimatedSources }
+  // Ondate: per ogni mossa il DPS per bersaglio × la sua area (statistica × mods della mossa): più area,
+  // più nemici colpiti (stima del motore).
+  axes.clear = clear
+  if (OBJECTIVE_WEIGHTS[objective].time > 0) unmodeled.push({ source: 'tempo dei boss', reason: BOSS_TIME_REASON })
+  const time = bossTimeSeconds(growthStage(build.level, mon.evoStage))
+  return { total: sumLog(axes, stats.moveSpeed, time, objective), axes, unmodeled, estimatedSources }
 }
 
 /**
@@ -206,10 +254,10 @@ export function sustainedEhp(build: Build, data: GameData, mon: GameData['mons']
   return (s.maxHp + s.shieldMax + WINDOW_SECONDS * sustain) / (damageTakenFraction(s) * incoming * dmgTaken)
 }
 
-function sumLog(axes: { dps: number; ehp: number; clear: number }, moveSpeed: number, objective: Objective): number {
+function sumLog(axes: { dps: number; ehp: number; clear: number }, moveSpeed: number, bossSeconds: number, objective: Objective): number {
   const w = OBJECTIVE_WEIGHTS[objective]
   const ln = (x: number) => Math.log(Math.max(x, 1e-6))
-  return w.dps * ln(axes.dps) + w.ehp * ln(axes.ehp) + w.clear * ln(axes.clear) + w.move * ln(moveSpeed)
+  return w.dps * ln(axes.dps) + w.ehp * ln(axes.ehp) + w.clear * ln(axes.clear) + w.move * ln(moveSpeed) - w.time * ln(bossSeconds)
 }
 
 /** Punteggio totale senza contributi: veloce, per le ricerche (Task 7). */

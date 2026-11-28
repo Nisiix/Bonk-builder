@@ -325,3 +325,60 @@ describe('fusioni (formula del gioco)', () => {
     expect(fusionTypeCls(g, mv('ember'), mv('ember'))).toEqual({ type: 'normal', cls: 'physical' })
   })
 })
+
+describe('miglioramenti dei livelli, ★ e copie delle fusioni (gioco)', () => {
+  const arch = data.archetypes!
+  test('valore atteso a rarità comune: 2 statistiche a caso su k', async () => {
+    const { BASE_MODS, UPGRADE_COMMON, expectedMods, upgradeChance } = await import('../../src/engine/combat')
+    expect(upgradeChance(['dmg', 'cd', 'area', 'crit'], 'dmg')).toBe(0.5)
+    expect(upgradeChance(['cd', 'dur'], 'cd')).toBe(1)
+    expect(upgradeChance(['cd', 'dur'], 'dmg')).toBe(0)
+    expect(upgradeChance(undefined, 'dmg')).toBe(0)
+    const m = expectedMods(['dmg', 'cd', 'area', 'crit'], 7)
+    expect(m.dmg).toBeCloseTo(1 + 0.08 * 7 + UPGRADE_COMMON.dmg * 0.5 * 7)
+    expect(m.cd).toBeCloseTo((1 - 0.08 * 0.5) ** 7)
+    expect(m.area).toBeCloseTo(1 + 0.15 * 3.5)
+    expect(m.crit).toBeCloseTo(0.05 * 3.5)
+    expect(m.count).toBe(0)
+    // senza lista: solo +0,08 di danno per livello
+    expect(expectedMods(undefined, 7)).toEqual({ ...BASE_MODS, dmg: 1 + 0.08 * 7 })
+  })
+  test('mods della fusione: danno/area/durata a + b − 1, ricarica a × b, colpi e critico a + b', async () => {
+    const { mergeMods } = await import('../../src/engine/combat')
+    const a = { dmg: 1.5, cd: 0.8, count: 1, area: 1.2, dur: 1.1, crit: 0.05 }
+    const b = { dmg: 1.3, cd: 0.9, count: 2, area: 1.3, dur: 1.4, crit: 0.1 }
+    const m = mergeMods(a, b)
+    expect(m.dmg).toBeCloseTo(1.8); expect(m.cd).toBeCloseTo(0.72); expect(m.count).toBe(3)
+    expect(m.area).toBeCloseTo(1.5); expect(m.dur).toBeCloseTo(1.5); expect(m.crit).toBeCloseTo(0.15)
+  })
+  test('i miglioramenti aumentano il DPS delle mosse (e senza archetipi resta il solo +0,08)', () => {
+    const plain = moveDps(mv('tackle'), stats, ctx)
+    const up = moveDps(mv('tackle'), stats, { ...ctx, archetypes: arch })
+    expect(up).toBeGreaterThan(plain)
+  })
+  test('★ delle fusioni: più ★, più DPS; oltre ★5 nessun effetto', async () => {
+    const { FUSION_MAX_STARS } = await import('../../src/engine/combat')
+    const f = data.fusions.find(x => x.key === 'fu-2')!
+    const c = { ...ctx, archetypes: arch }
+    const d = [1, 2, 3, 4, 5].map(st => fusionDps(f, mv('water-gun'), mv('bite'), stats, c, st))
+    for (let i = 1; i < d.length; i++) expect(d[i]).toBeGreaterThan(d[i - 1])
+    expect(fusionDps(f, mv('water-gun'), mv('bite'), stats, c, 9)).toBeCloseTo(d[FUSION_MAX_STARS - 1])
+  })
+  test('fusione che si ripete: copie al 70% solo contro più nemici', async () => {
+    const { FUSION_REPEAT_DMG, expectedRepeatCopies } = await import('../../src/engine/combat')
+    const f = data.fusions.find(x => x.key === 'fu-1')!
+    expect(f.repeats).toBe(true)
+    const a = mv('razor-leaf'), b = mv('solar-beam')
+    const c = { ...ctx, archetypes: arch }
+    const once = fusionDps({ ...f, repeats: false }, a, b, stats, c, 5)
+    const copies = expectedRepeatCopies(a, b, 5, MOVE_LEVEL, stats, c)
+    expect(copies).toBeGreaterThan(0)
+    expect(copies).toBeLessThanOrEqual(2)
+    expect(fusionDps(f, a, b, stats, c, 5)).toBeCloseTo(once * (1 + FUSION_REPEAT_DMG * copies))
+    expect(fusionDps(f, a, b, stats, { ...c, single: true }, 5)).toBeCloseTo(once)
+    // con proiettili ≥ 2 le copie sono sempre 2
+    expect(expectedRepeatCopies(a, b, 1, 1, { ...stats, projectiles: 2 }, c)).toBe(2)
+    // senza miglioramenti di colpi né proiettili: nessuna copia
+    expect(expectedRepeatCopies(a, b, 1, 1, { ...stats, projectiles: 0 }, c)).toBe(0)
+  })
+})

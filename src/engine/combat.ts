@@ -1,5 +1,5 @@
 import { FUSION_LEVEL, MOVE_LEVEL } from './stats'
-import type { FusionDef, GameData, MoveClass, MoveDef, PkType, StatBlock } from './types'
+import type { FusionDef, GameData, MoveClass, MoveDef, PkType, StatBlock, UpgradeStat } from './types'
 
 /**
  * La formula dell'armatura è quella del gioco: riduzione = armor / (armor + 45), al massimo 0.99999
@@ -95,6 +95,13 @@ export interface DpsCtx {
   moveLevel?: number
   /** Moltiplicatore in più su tutto il danno (es. `eliteDamage` contro élite e jefes). */
   dmgMul?: number
+  /**
+   * Archetipi del gioco (GameData.archetypes): con la tabella si contano i miglioramenti attesi dei livelli
+   * e i proiettili seguono la lista dell'archetipo; senza, nessun miglioramento (motivo in objectives.ts).
+   */
+  archetypes?: GameData['archetypes']
+  /** Bersaglio singolo (boss): le copie delle fusioni che si ripetono vanno ad altri bersagli e non contano. */
+  single?: boolean
 }
 
 /** Valore della tabella dei tipi come lo usa il gioco (vedi TYPE_CHART_CONVERSION). */
@@ -122,6 +129,9 @@ export const ARCH_USES_PROJECTILES: ReadonlySet<MoveDef['arch']> = new Set([
   'bolt', 'orb', 'lob', 'barrage', 'homing', 'beam', 'orbit', 'strike', 'dash', 'chain', 'smite', 'meteor',
   'boomerang', 'trap', 'vortex', 'wave', 'drain', 'random', 'fusion',
 ])
+/** Il gioco somma i proiettili se la lista dell'archetipo contiene `count` (senza tabella: ARCH_USES_PROJECTILES). */
+const usesProjectiles = (arch: MoveDef['arch'], ctx: Pick<DpsCtx, 'archetypes'>): boolean =>
+  ctx.archetypes?.[arch] ? ctx.archetypes[arch]!.stats.includes('count') : ARCH_USES_PROJECTILES.has(arch)
 /** Danno per uso = danno × colpi (gioco). */
 const ARCH_PER_HIT: ReadonlySet<MoveDef['arch']> = new Set(['bolt', 'drain', 'homing', 'orb', 'lob', 'barrage', 'smite', 'meteor', 'strike'])
 /** Danno per uso = danno, i colpi non si moltiplicano (gioco). */
@@ -140,6 +150,90 @@ export const ARCH_UNMODELED_REASON: Partial<Record<MoveDef['arch'], string>> = {
   weather: 'mossa di clima: effetto sul meteo non valutato',
   buff: 'mossa di potenziamento: bonus temporaneo non valutato',
   random: 'mossa casuale: l\'attacco cambia a caso, non valutato',
+}
+
+/**
+ * Miglioramenti dei livelli (gioco): a ogni livello una mossa riceve +0,08 di danno e DUE statistiche a caso
+ * (senza ripetizione) dalla lista del suo archetipo (tre con rarità ≥ 1,6). Valori a rarità comune (1), come
+ * per le vitamine: danno +0,22, ricarica −8%, +1 colpo/proiettile, area +15%, durata +20%, critico +5%.
+ * Velocità, perforazione, rimbalzi e stato non cambiano il danno valutato.
+ */
+export const UPGRADE_PICKS = 2
+export const UPGRADE_COMMON: Readonly<Record<'dmg' | 'cd' | 'count' | 'area' | 'dur' | 'crit', number>> = {
+  dmg: 0.22, cd: 0.08, count: 1, area: 0.15, dur: 0.2, crit: 0.05,
+}
+/** Livello ★ massimo di una fusione (gioco; 6 con l'Estuche MT, non modellato). */
+export const FUSION_MAX_STARS = 5
+/** Copie delle fusioni che si ripetono (gioco): fino a 2, al 70% del danno. */
+export const FUSION_REPEAT_MAX = 2
+export const FUSION_REPEAT_DMG = 0.7
+
+/** Modificatori di un'istanza di mossa (come `mods` del gioco), qui come valori attesi. */
+export interface MoveMods { dmg: number; cd: number; count: number; area: number; dur: number; crit: number }
+export const BASE_MODS: Readonly<MoveMods> = { dmg: 1, cd: 1, count: 0, area: 1, dur: 1, crit: 0 }
+
+/** Probabilità che un livello migliori `stat` (2 statistiche a caso su k), 0 se non è nella lista. */
+export function upgradeChance(stats: readonly UpgradeStat[] | undefined, stat: UpgradeStat): number {
+  return stats?.includes(stat) ? Math.min(1, UPGRADE_PICKS / stats.length) : 0
+}
+
+/**
+ * Mods ATTESI dopo `ups` livelli a rarità comune, partendo da `from`. Media dei mod (non del DPS): la
+ * ricarica attesa è il prodotto delle medie, (1 − 0,08 p)^ups. Senza lista dell'archetipo: solo +0,08/livello.
+ */
+export function expectedMods(stats: readonly UpgradeStat[] | undefined, ups: number, from: Readonly<MoveMods> = BASE_MODS): MoveMods {
+  const n = Math.max(0, ups)
+  const p = (k: UpgradeStat) => upgradeChance(stats, k) * n
+  return {
+    dmg: from.dmg + MOVE_LEVEL_DMG * n + UPGRADE_COMMON.dmg * p('dmg'),
+    cd: from.cd * (1 - UPGRADE_COMMON.cd * upgradeChance(stats, 'cd')) ** n,
+    count: from.count + UPGRADE_COMMON.count * p('count'),
+    area: from.area + UPGRADE_COMMON.area * p('area'),
+    dur: from.dur + UPGRADE_COMMON.dur * p('dur'),
+    crit: from.crit + UPGRADE_COMMON.crit * p('crit'),
+  }
+}
+
+/** Mods di una fusione dalle mosse d'origine (gioco): danno, area e durata a + b − 1, ricarica a × b, colpi e critico a + b. */
+export function mergeMods(a: Readonly<MoveMods>, b: Readonly<MoveMods>): MoveMods {
+  return { dmg: a.dmg + b.dmg - 1, cd: a.cd * b.cd, count: a.count + b.count, area: a.area + b.area - 1, dur: a.dur + b.dur - 1, crit: a.crit + b.crit }
+}
+
+/** Mods attesi di una mossa al livello `level` (livelli − 1 miglioramenti). */
+export const moveMods = (m: MoveDef, level: number, ctx: Pick<DpsCtx, 'archetypes'>): MoveMods =>
+  expectedMods(ctx.archetypes?.[m.arch]?.stats, level - 1)
+
+/** Mods attesi di una fusione a ★`stars` creata da `a` e `b` al livello `level`. */
+export function fusionMods(a: MoveDef, b: MoveDef, stars: number, level: number, ctx: Pick<DpsCtx, 'archetypes'>): MoveMods {
+  return expectedMods(ctx.archetypes?.fusion?.stats, stars - 1, mergeMods(moveMods(a, level, ctx), moveMods(b, level, ctx)))
+}
+
+/** Distribuzione di una somma di binomiali (prove, probabilità): pmf indicizzata dal valore. */
+function binomialSum(parts: { n: number; p: number }[]): number[] {
+  let pmf = [1]
+  for (const { n, p } of parts) {
+    for (let i = 0; i < n; i++) {
+      const next = new Array<number>(pmf.length + 1).fill(0)
+      pmf.forEach((q, k) => { next[k] += q * (1 - p); next[k + 1] += q * p })
+      pmf = next
+    }
+  }
+  return pmf
+}
+
+/**
+ * Copie attese di una fusione che si ripete (gioco): min(2, floor(colpi in più + proiettili)), dove i colpi in
+ * più sono la somma dei miglioramenti `count` (a caso) delle due mosse d'origine e dei ★ della fusione.
+ */
+export function expectedRepeatCopies(a: MoveDef, b: MoveDef, stars: number, level: number, s: StatBlock, ctx: Pick<DpsCtx, 'archetypes'>): number {
+  const arch = ctx.archetypes
+  const parts = [
+    { n: Math.max(0, level - 1), p: upgradeChance(arch?.[a.arch]?.stats, 'count') },
+    { n: Math.max(0, level - 1), p: upgradeChance(arch?.[b.arch]?.stats, 'count') },
+    { n: Math.max(0, stars - 1), p: upgradeChance(arch?.fusion?.stats, 'count') },
+  ]
+  const base = Math.floor(Math.max(0, s.projectiles))
+  return binomialSum(parts).reduce((acc, q, k) => acc + q * Math.min(FUSION_REPEAT_MAX, (k * UPGRADE_COMMON.count) + base), 0)
 }
 
 /** Moltiplicatore di danno della mossa per livello (mods.dmg senza i miglioramenti scelti). */
@@ -207,11 +301,22 @@ const stabOf = (type: PkType, ctx: DpsCtx) => {
   return own ? (ctx.adaptability ? STAB_ADAPTABILITY_MULT : STAB_MULT) : 1
 }
 
+/** Forma di una mossa nella build: danno per colpo, colpi, durata, ricarica e critico in più (gioco, con i mods attesi). */
+interface Shape { real: number; count: number; dur: number; cd: number; crit: number }
+function moveShape(m: MoveDef, s: StatBlock, ctx: DpsCtx): Shape {
+  const level = ctx.moveLevel ?? MOVE_LEVEL
+  const mods = moveMods(m, level, ctx)
+  const cls = m.cls === 'physical' ? s.physical : s.special
+  const real = m.dmg * MOVE_BASE_MULT * mods.dmg * levelFactor(level) * s.damage * cls * stabOf(m.type, ctx) * (s.typeBoost[m.type] ?? 1)
+  // mods.count è intero nel gioco: floor(count + mods.count + proiettili) = floor(count + proiettili) + mods.count
+  const count = Math.max(1, Math.floor(m.count + (usesProjectiles(m.arch, ctx) ? s.projectiles : 0)) + mods.count)
+  return { real, count, dur: m.dur * mods.dur * s.duration, cd: Math.max(MIN_COOLDOWN, m.cd * mods.cd / Math.max(s.attackSpeed, 1e-6)), crit: m.critBonus + mods.crit }
+}
+
 /** Colpi per uso (anteprima del gioco), per il robo di vita. Clima, potenziamenti e casuali: 0. */
-export function hitsPerUse(m: MoveDef, s: StatBlock): number {
+export function hitsPerUse(m: MoveDef, s: StatBlock, ctx: Pick<DpsCtx, 'archetypes' | 'moveLevel'> = {}): number {
   if (ARCH_UNMODELED.has(m.arch) || m.dmg <= 0) return 0
-  const count = Math.max(1, Math.floor(m.count + (ARCH_USES_PROJECTILES.has(m.arch) ? s.projectiles : 0)))
-  const dur = m.dur * s.duration
+  const { count, dur } = moveShape(m, s, { typeChart: {} as GameData['typeChart'], ...ctx })
   if (m.arch === 'beam') return dur / 0.09
   if (m.arch === 'cone') return dur / 0.1
   if (m.arch === 'nova' || m.arch === 'spin') return Math.max(1, m.pulses ?? 1)
@@ -219,27 +324,24 @@ export function hitsPerUse(m: MoveDef, s: StatBlock): number {
   return count
 }
 
-/** Ricarica effettiva di una mossa: max(0,12, cd / velocità d'attacco). */
-export const moveCooldown = (m: MoveDef, s: StatBlock): number => Math.max(MIN_COOLDOWN, m.cd / Math.max(s.attackSpeed, 1e-6))
+/** Ricarica effettiva di una mossa: max(0,12, cd × mods.cd / velocità d'attacco). */
+export const moveCooldown = (m: MoveDef, s: StatBlock, ctx: Pick<DpsCtx, 'archetypes' | 'moveLevel'> = {}): number =>
+  moveShape(m, s, { typeChart: {} as GameData['typeChart'], ...ctx }).cd
 
 /**
- * DPS atteso di una mossa, con la formula dell'anteprima del gioco: danno = dmg × 1,3 × mods.dmg del
- * livello × fattore di livello × danno × classe della MOSSA × STAB × bonus di tipo; colpi = count (+
- * proiettili se l'archetipo li usa); ricarica = max(0,12, cd / velocità d'attacco); danno per uso secondo
- * l'archetipo (raggi e coni scalano con la durata, nova e trottola con gli impulsi). In più il motore
- * conta critico e megacritico attesi. Con `targetTypes` o `enemyMix`: × efficacia; `superEffective` vale
- * solo sui colpi superefficaci.
+ * DPS atteso di una mossa, con la formula dell'anteprima del gioco: danno = dmg × 1,3 × mods.dmg × fattore di
+ * livello × danno × classe della MOSSA × STAB × bonus di tipo; colpi = count + mods.count (+ proiettili se la
+ * lista dell'archetipo ha `count`); ricarica = max(0,12, cd × mods.cd / velocità d'attacco); danno per uso
+ * secondo l'archetipo (raggi e coni scalano con la durata, nova e trottola con gli impulsi). In più il motore
+ * conta critico e megacritico attesi. Con `targetTypes` o `enemyMix`: × efficacia; `superEffective` vale solo
+ * sui colpi superefficaci.
  *
- * Livello: le mosse sono al livello massimo (MOVE_LEVEL). I miglioramenti scelti a ogni livello (+danno,
- * −ricarica, +colpi, …) dipendono dalla rarità tirata a caso e NON sono contati.
+ * Livello: le mosse sono al livello massimo (MOVE_LEVEL). I miglioramenti dei livelli sono a caso: si usano i
+ * mods ATTESI a rarità comune (expectedMods), e la mossa è segnalata come stima in objectives.ts.
  */
 export function moveDps(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
   if (ARCH_UNMODELED.has(m.arch)) return 0
-  const level = ctx.moveLevel ?? MOVE_LEVEL
-  const cls = m.cls === 'physical' ? s.physical : s.special
-  const real = m.dmg * MOVE_BASE_MULT * moveLevelDmg(level) * levelFactor(level) * s.damage * cls * stabOf(m.type, ctx) * (s.typeBoost[m.type] ?? 1)
-  const count = Math.max(1, Math.floor(m.count + (ARCH_USES_PROJECTILES.has(m.arch) ? s.projectiles : 0)))
-  const dur = m.dur * s.duration
+  const { real, count, dur, cd, crit } = moveShape(m, s, ctx)
   const pulses = m.pulses ?? 1
   let use: number
   if (m.arch === 'beam') use = real * dur * (m.power >= 110 ? 1.3 : 1) / 0.09
@@ -248,29 +350,43 @@ export function moveDps(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
   else if (ARCH_SINGLE.has(m.arch)) use = real
   else if (ARCH_PER_HIT.has(m.arch)) use = real * count
   else use = real * count // stima per ARCH_DPS_ESTIMATED (il gioco non mostra un danno)
-  return use * critFactor(s, m.critBonus) / moveCooldown(m, s) * effectiveness(m.type, s, ctx) * (ctx.dmgMul ?? 1)
+  return use * critFactor(s, crit) / cd * effectiveness(m.type, s, ctx) * (ctx.dmgMul ?? 1)
 }
 
-/** Ricarica effettiva di una fusione: max(0,3, cd / velocità d'attacco). */
-export const fusionCooldown = (f: FusionDef, s: StatBlock): number => Math.max(FUSION_MIN_COOLDOWN, f.cd / Math.max(s.attackSpeed, 1e-6))
+/** Ricarica effettiva di una fusione: max(0,3, cd × mods.cd / velocità d'attacco). */
+export function fusionCooldown(f: FusionDef, s: StatBlock, mods: Readonly<MoveMods> = BASE_MODS): number {
+  return Math.max(FUSION_MIN_COOLDOWN, f.cd * mods.cd / Math.max(s.attackSpeed, 1e-6))
+}
 
 /**
- * DPS di una fusione, con la formula del gioco: la fusione è una mossa a sé (le due mosse d'origine
- * vengono tolte), con dmg = 17 × power, i suoi tipo e classe (fusionTypeCls), STAB e bonus di tipo sul suo
- * tipo, ricarica max(0,3, cd / velocità d'attacco) e danno per uso = danno × colpi (`hits`). Livello: una
- * fusione nuova (FUSION_LEVEL, fattore di livello con +7) creata da due mosse al livello massimo, i cui
- * mods.dmg si sommano (a + b − 1). In più la compensazione di area e ricarica (fusionAreaCdFactor) e il
- * critico atteso. Non contati: le copie di "repite" (fino a 2 al 70%, con i proiettili) e i livelli che la
- * fusione può guadagnare dopo la creazione.
+ * DPS di una fusione, con la formula del gioco: la fusione è una mossa a sé (le due mosse d'origine vengono
+ * tolte), con dmg = 17 × power, i suoi tipo e classe (fusionTypeCls), STAB e bonus di tipo sul suo tipo,
+ * ricarica max(0,3, cd × mods.cd / velocità d'attacco) e danno per uso = danno × colpi (`hits`). I mods sono
+ * quelli sommati delle due mosse d'origine al livello massimo (mergeMods) più i ★ della fusione (ogni ★:
+ * +0,08 di danno e due miglioramenti dalla lista dell'archetipo `fusion`); fattore di livello con +7. In più
+ * la compensazione di area e ricarica (fusionAreaCdFactor) e il critico atteso. Fusioni che si ripetono:
+ * fino a 2 copie al 70% verso ALTRI bersagli, contate solo contro più nemici (non con `ctx.single`).
+ * Non contati: i livelli oltre ★5 (Estuche MT).
  */
-export function fusionDps(f: FusionDef, a: MoveDef, b: MoveDef, s: StatBlock, ctx: DpsCtx): number {
+export function fusionDps(f: FusionDef, a: MoveDef, b: MoveDef, s: StatBlock, ctx: DpsCtx, stars = FUSION_LEVEL): number {
   const { type, cls } = fusionTypeCls(f, a, b)
-  const parentDmg = moveLevelDmg(ctx.moveLevel ?? MOVE_LEVEL)
-  const mods = parentDmg + parentDmg - 1
-  const cdRaw = f.cd / Math.max(s.attackSpeed, 1e-6)
-  const real = FUSION_BASE_DMG * f.power * MOVE_BASE_MULT * mods * levelFactor(FUSION_LEVEL, true) * fusionAreaCdFactor(s.area, cdRaw)
+  const level = ctx.moveLevel ?? MOVE_LEVEL
+  const st = Math.min(FUSION_MAX_STARS, Math.max(1, stars))
+  const mods = fusionMods(a, b, st, level, ctx)
+  const cdRaw = f.cd * mods.cd / Math.max(s.attackSpeed, 1e-6)
+  const real = FUSION_BASE_DMG * f.power * MOVE_BASE_MULT * mods.dmg * levelFactor(st, true) * fusionAreaCdFactor(s.area * mods.area, cdRaw)
     * s.damage * (cls === 'physical' ? s.physical : s.special) * stabOf(type, ctx) * (s.typeBoost[type] ?? 1)
-  return real * f.hits * critFactor(s) / fusionCooldown(f, s) * effectiveness(type, s, ctx) * (ctx.dmgMul ?? 1)
+  const copies = f.repeats && !ctx.single ? FUSION_REPEAT_DMG * expectedRepeatCopies(a, b, st, level, s, ctx) : 0
+  return real * f.hits * (1 + copies) * critFactor(s, mods.crit) / fusionCooldown(f, s, mods) * effectiveness(type, s, ctx) * (ctx.dmgMul ?? 1)
+}
+
+/** Colpi al secondo di una fusione (con le copie se si ripete), per il robo di vita. */
+export function fusionHitsPerSec(f: FusionDef, a: MoveDef, b: MoveDef, s: StatBlock, ctx: Pick<DpsCtx, 'archetypes' | 'moveLevel' | 'single'>, stars = FUSION_LEVEL): number {
+  const level = ctx.moveLevel ?? MOVE_LEVEL
+  const st = Math.min(FUSION_MAX_STARS, Math.max(1, stars))
+  const mods = fusionMods(a, b, st, level, ctx)
+  const copies = f.repeats && !ctx.single ? expectedRepeatCopies(a, b, st, level, s, ctx) : 0
+  return f.hits * (1 + copies) / fusionCooldown(f, s, mods)
 }
 
 /**

@@ -38,7 +38,7 @@ function fakeModules(): Record<string, Record<string, unknown>> {
     'stats-1.js': { a: fh(0, 'a', 3), i: fh(1, 'i', 1), k: ['maxHp', 'regen'] },
     'registry-1.js': {
       f: [
-        { key: 'fu-1', kind: 'signature', moves: ['razor-leaf', 'solar-beam'], type: 'grass', cls: 'special', cd: 3.4, power: 1, hits: 4.6, range: 8, status: null, name: 'Rayo Floral' },
+        { key: 'fu-1', kind: 'signature', moves: ['razor-leaf', 'solar-beam'], type: 'grass', cls: 'special', cd: 3.4, power: 1, hits: 4.6, range: 8, status: null, name: 'Rayo Floral', repeats: true },
         { key: 're-steam', kind: 'reaction', pair: [['water'], ['fire']], type: 'water', cls: 'special', cd: 3, power: 1.2, hits: 2 },
         { key: 're-x', kind: 'reaction', pair: ['water', 'fire'], type: 'fire', cls: 'special', cd: 3, power: 1.2, hits: 2, member: 1 },
         { key: 'glitch', kind: 'glitch', type: 'normal', cls: 'physical', cd: 4, power: 0.7, hits: 1 },
@@ -73,6 +73,9 @@ function fakeModules(): Record<string, Record<string, unknown>> {
         ['razor-leaf', { key: 'razor-leaf', name: 'Hoja Afilada', type: 'grass', cls: 'physical', arch: 'strike', dmg: 12, cd: 1.2, count: 1, area: 1, speed: 10, dur: 0, pierce: 0, status: null, statusChance: 0, drain: 0, critBonus: 0.1, flinch: 0, power: 1 }],
         ['solar-beam', { key: 'solar-beam', type: 'grass', type2: 'fire', category: 'special', arch: 'wave', dmg: 30, cd: 4, status: 'burn' }],
       ]),
+      // tabella degli archetipi (forma del gioco, numeri inventati): danno, ricarica e lista dei miglioramenti
+      t: Object.fromEntries((['strike', 'lob', 'wave', 'nova', 'beam', 'orbit', 'cone', 'dash', 'bolt', 'weather'] as const)
+        .map(k => [k, { dmg: 10, cd: 1, stats: k === 'weather' ? ['cd', 'dur'] : ['dmg', 'cd', 'area'] }])),
       c: Object.fromEntries((['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'] as const).map(t => [t, t === 'fire' ? { grass: 2 } : {}])),
     },
     'it-1.js': { default: Object.fromEntries([['Fotosíntesis', 'Fotosintesi'], ['__proto__', 'proto'], ['constructor', 'costruttore'], ...Array.from({ length: 23 }, (_, i) => [`Texto ${i}`, `Testo ${i}`])]) },
@@ -124,6 +127,14 @@ describe('extractGameData', () => {
     expect(d.fusions.map(f => f.key)).toEqual(['fu-1', 're-steam', 're-x', 'glitch'])
     expect(d.fusions[0]).toMatchObject({ name: 'Rayo Floral', desc: '', moves: ['razor-leaf', 'solar-beam'] })
     expect(d.fusions[2]).toMatchObject({ pair: [['water'], ['fire']], member: 1 })
+    // copie delle fusioni che si ripetono: solo il flag, solo se vero
+    expect(d.fusions[0].repeats).toBe(true)
+    expect('repeats' in d.fusions[1]).toBe(false)
+  })
+  test('archetipi: liste dei miglioramenti dei livelli', () => {
+    expect(Object.keys(d.archetypes ?? {}).length).toBe(10)
+    expect(d.archetypes!.strike).toEqual({ stats: ['dmg', 'cd', 'area'] })
+    expect(d.archetypes!.weather).toEqual({ stats: ['cd', 'dur'] })
   })
   test('normalizza strumenti, scarta i mod sconosciuti con avviso', () => {
     expect(d.items.map(i => i.key)).toEqual(['oran-berry', 'thick-club', 'odd-charm'])

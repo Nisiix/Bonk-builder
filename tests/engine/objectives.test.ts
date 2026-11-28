@@ -19,11 +19,11 @@ const b: Build = {
 describe('obiettivi', () => {
   test('pesi (sommano a 1) e classifiche del gioco', () => {
     expect(OBJECTIVE_WEIGHTS).toEqual({
-      speed: { dps: 0.6, ehp: 0.15, clear: 0.05, move: 0.2 },
-      damage: { dps: 0.05, ehp: 0.15, clear: 0.8, move: 0 },
-      survival: { dps: 0.1, ehp: 0.75, clear: 0.15, move: 0 },
+      speed: { dps: 0, ehp: 0.15, clear: 0.45, move: 0.25, time: 0.15 },
+      damage: { dps: 0.05, ehp: 0.15, clear: 0.8, move: 0, time: 0 },
+      survival: { dps: 0.1, ehp: 0.75, clear: 0.15, move: 0, time: 0 },
     })
-    for (const w of Object.values(OBJECTIVE_WEIGHTS)) expect(w.dps + w.ehp + w.clear + w.move).toBeCloseTo(1)
+    for (const w of Object.values(OBJECTIVE_WEIGHTS)) expect(w.dps + w.ehp + w.clear + w.move + w.time).toBeCloseTo(1)
     expect(LEADERBOARD_MODE).toEqual({ survival: ['endless'], speed: ['fast', 'nightmare'], damage: ['kills'] })
   })
 
@@ -61,8 +61,12 @@ describe('obiettivi', () => {
   })
 
   test('estimatedSources: effetti speciali con costanti provvisorie', () => {
-    expect(evaluate(b, data, 'damage').estimatedSources).toEqual(['rage-candy-bar'])
-    expect(evaluate(b, data, 'survival').estimatedSources).toEqual([])
+    // + miglioramenti dei livelli (2 statistiche a caso per livello): valore atteso, quindi stima
+    expect(evaluate(b, data, 'damage').estimatedSources).toEqual(['rage-candy-bar', 'tackle', 'razor-leaf+solar-beam'])
+    expect(evaluate(b, data, 'survival').estimatedSources).toEqual(['tackle', 'razor-leaf+solar-beam'])
+    const noArch: GameData = { ...data, archetypes: undefined }
+    expect(evaluate(b, noArch, 'survival').estimatedSources).toEqual([])
+    expect(evaluate(b, noArch, 'survival').unmodeled).toContainEqual({ source: 'tackle', reason: 'miglioramenti dei livelli non valutati: archetipo senza lista nei dati' })
   })
 
   test('deterministico', () => expect(evaluate(b, data, 'speed')).toEqual(evaluate(b, data, 'speed')))
@@ -125,7 +129,7 @@ describe('fusioni nella build (gioco)', () => {
   test('le mosse d\'origine smettono di sparare: spara solo la fusione', () => {
     const fused: Build = { ...plain, unions: [['razor-leaf', 'solar-beam']] }
     const s = buildStats(fused, data, 'damage')!
-    const ctx = { typeChart: data.typeChart, monTypes: ['normal' as const], adaptability: false, dmgMul: s.eliteDamage }
+    const ctx = { typeChart: data.typeChart, monTypes: ['normal' as const], adaptability: false, dmgMul: s.eliteDamage, archetypes: data.archetypes, single: true }
     expect(evaluate(fused, data, 'damage').axes.dps).toBeCloseTo(fusionDps(fu1, mv('razor-leaf'), mv('solar-beam'), s, ctx) + moveDps(mv('tackle'), s, ctx))
   })
   test('la stessa fusione non si crea due volte (tranne la glitch); mossa in due Unioni rifiutata', () => {
@@ -196,5 +200,52 @@ describe('PS effettivi con recupero (sustainedEhp)', () => {
     const sq = data.mons.find(m => m.key === 'squirtle')!
     const onMap = sustainedEhp({ ...plain, map: 'prato' }, data, sq, s, 1, 0, 0)
     expect(onMap).toBeCloseTo(s.maxHp / taken / (2 / 3 * 1.35 + 1 / 3 * 0.8))
+  })
+})
+
+describe('regole della Macchina di Bill e del round 2', () => {
+  const base: Build = { monKey: 'eevee', level: 40, moves: [], unions: [], items: {}, relics: [], vitamins: {} }
+  test('una Macchina di Bill per zona: al massimo 3 Unioni', async () => {
+    const { MAX_UNIONS } = await import('../../src/engine/objectives')
+    expect(MAX_UNIONS).toBe(3)
+    const b: Build = {
+      ...base,
+      moves: ['razor-leaf', 'solar-beam', 'water-gun', 'bite', 'ember', 'bubble', 'tackle', 'karate-chop'],
+      unions: [['razor-leaf', 'solar-beam'], ['water-gun', 'bite'], ['ember', 'bubble'], ['tackle', 'karate-chop']],
+    }
+    const un: { source: string; reason: string }[] = []
+    expect(validUnions(b, data, un).map(u => u.key)).toEqual(['razor-leaf+solar-beam', 'water-gun+bite', 'ember+bubble'])
+    expect(un).toContainEqual({ source: 'tackle+karate-chop', reason: 'una Macchina di Bill per zona: al massimo 3 Unioni' })
+  })
+  test('mosse di clima o potenziamento: si fondono solo nella fusione firma', () => {
+    const b: Build = { ...base, moves: ['growth', 'tackle'], unions: [['growth', 'tackle']] }
+    const un: { source: string; reason: string }[] = []
+    expect(validUnions(b, data, un)).toEqual([])
+    expect(un).toContainEqual({ source: 'growth+tackle', reason: 'mossa di clima o potenziamento: si fonde solo nella fusione firma' })
+    const sig: GameData = { ...data, fusions: [...data.fusions, { key: 'fu-9', kind: 'signature', moves: ['growth', 'tackle'], type: 'grass', cls: 'special', cd: 3, power: 1, hits: 2, name: 'Prueba', desc: 'Fusión de prueba.' }] }
+    expect(validUnions(b, sig).map(u => u.fusion.key)).toEqual(['fu-9'])
+  })
+  test('stati con danno nel tempo (bruciatura, veleno, maledizione): non valutati, mai 0 silenzioso', () => {
+    const r = evaluate({ ...base, moves: ['ember'] }, data, 'damage')
+    expect(r.unmodeled).toContainEqual({ source: 'ember', reason: 'danno nel tempo dello stato (burn) non valutato' })
+    expect(evaluate({ ...base, moves: ['tackle'] }, data, 'damage').unmodeled.some(u => u.reason.includes('danno nel tempo'))).toBe(false)
+  })
+  test('Speedrun: tempo dei capi adattato al DPS, segnalato come non valutato; danno e sopravvivenza no', async () => {
+    const { BOSS_FIGHT_SECONDS, BOSS_TIME_REASON, bossTimeSeconds } = await import('../../src/engine/objectives')
+    expect(BOSS_FIGHT_SECONDS).toEqual([40, 50, 60])
+    // tre lotte (una per zona), T × (1 + 0,15 × stadio)
+    expect(bossTimeSeconds(0)).toBeCloseTo(150)
+    expect(bossTimeSeconds(2)).toBeCloseTo(195)
+    const b: Build = { ...base, moves: ['tackle'] }
+    expect(evaluate(b, data, 'speed').unmodeled).toContainEqual({ source: 'tempo dei boss', reason: BOSS_TIME_REASON })
+    for (const o of ['damage', 'survival'] as const) expect(evaluate(b, data, o).unmodeled.some(u => u.source === 'tempo dei boss')).toBe(false)
+    // più DPS sui capi non accorcia la corsa: l'asse dps non pesa per Speedrun
+    expect(OBJECTIVE_WEIGHTS.speed.dps).toBe(0)
+  })
+  test('pulizia delle ondate: DPS × area della statistica × area della mossa (miglioramenti attesi)', () => {
+    const one = evaluate({ ...base, moves: ['tackle'] }, data, 'damage').axes
+    const noArch = evaluate({ ...base, moves: ['tackle'] }, { ...data, archetypes: undefined }, 'damage').axes
+    // con la lista di Placaje (area tra i miglioramenti) la pulizia cresce più del DPS
+    expect(one.clear / one.dps).toBeGreaterThan(noArch.clear / noArch.dps)
   })
 })

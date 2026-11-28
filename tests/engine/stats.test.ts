@@ -46,3 +46,8 @@ describe.skipIf(!golden)('golden: statistiche del gioco originale (tests/golden/
     })
   }
 })
+
+test('livello di fine partita: 40 (curva dei PE e sfide del gioco, nessun tetto dichiarato)', async () => {
+  const { ENDGAME_LEVEL } = await import('../../src/engine/stats')
+  expect(ENDGAME_LEVEL).toBe(40)
+})

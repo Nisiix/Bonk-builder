@@ -58,8 +58,11 @@ const fusionDef = z.strictObject({
   pair: z.tuple([z.array(pkType), z.array(pkType)]).optional(),
   type: pkType, type2: pkType.optional(), cls: moveClass,
   cd: z.number(), power: z.number(), hits: z.number(), member: z.number().optional(),
-  name: z.string(), desc: z.string(),
+  name: z.string(), desc: z.string(), repeats: z.boolean().optional(),
 })
+
+export const UPGRADE_STATS = ['dmg', 'cd', 'count', 'area', 'speed', 'dur', 'pierce', 'crit', 'status', 'bounce'] as const
+const archetypeDef = z.strictObject({ stats: z.array(z.enum(UPGRADE_STATS)) })
 
 const itemDef = z.strictObject({
   key: z.string(), name: z.string(), desc: z.string(),
@@ -112,4 +115,5 @@ export const gameDataSchema = z.strictObject({
   lab: z.array(labUpgrade).optional(),
   vitamins: z.array(vitaminDef).optional(),
   speciesExtras: z.array(speciesExtra).optional(),
+  archetypes: z.partialRecord(z.enum(MOVE_ARCHS), archetypeDef).optional(),
 }) satisfies z.ZodType<GameData>

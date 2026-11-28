@@ -34,7 +34,7 @@ const vitamins = computed(() => Object.entries(props.build.vitamins).filter(([, 
       <h3 class="build-section__title">Unioni</h3>
       <ul class="card-grid">
         <li v-for="u in build.unions" :key="u.join('+')" class="info-card">
-          <span class="info-card__name">{{ names.union(u.join('+')) }}</span>
+          <span class="info-card__name">{{ names.union(u.join('+')) }} <span class="info-card__count">★{{ build.fusionStars?.[u.join('+')] ?? 1 }}</span></span>
         </li>
       </ul>
     </section>

@@ -79,8 +79,8 @@ describe('ScoreBars', () => {
   })
   const axes = { dps: 120, ehp: 900, clear: 3 }
   const cases: ['survival' | 'speed' | 'damage', string][] = [
-    // Speedrun: DPS sui boss; Danno massimo: danno alle ondate (Pulizia); Sopravvivenza: PS effettivi.
-    ['survival', 'Resistenza'], ['speed', 'DPS sui boss'], ['damage', 'Pulizia'],
+    // Speedrun: ondate (Pulizia; i capi si adattano al DPS); Danno massimo: Pulizia; Sopravvivenza: PS effettivi.
+    ['survival', 'Resistenza'], ['speed', 'Pulizia'], ['damage', 'Pulizia'],
   ]
   it.each(cases)('obiettivo %s evidenzia %s', (objective, label) => {
     const w = mount(ScoreBars, { props: { axes, objective } })

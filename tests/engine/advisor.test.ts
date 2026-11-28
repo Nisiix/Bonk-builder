@@ -99,10 +99,12 @@ describe('consigliere', () => {
     expect(r.why).toMatch(/^[+−]\d/)
     expect(r.why).toContain('parte non valutata')
   })
-  test('Unione: fusione valutata con la formula del gioco (niente stima, niente parte non valutata)', () => {
+  test('Unione: fusione valutata con la formula del gioco (niente "fusione stimata", niente parte non valutata)', () => {
     const r = one(b, { kind: 'union', key: 'tackle+razor-leaf' })
     expect(r.why).not.toContain('parte non valutata')
-    expect(r.why).not.toContain('stima')
+    expect(r.why).not.toContain('fusione stimata')
+    // i ★ e i livelli pescano miglioramenti a caso: valore atteso → "(stima)"
+    expect(r.why).toContain('(stima)')
   })
   test('Unione che ripeterebbe una fusione già creata: motivo del gioco (la glitch invece si ripete)', () => {
     // vine-2: copia di Látigo Cepa fuori dalla firma → Planta + Planta = fusione di tipo, come razor-leaf + vine-whip

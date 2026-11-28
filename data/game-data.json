@@ -1,6 +1,6 @@
 {
   "version": "v0.10.42",
-  "extractedAt": "2026-11-28T15:50:03.650Z",
+  "extractedAt": "2026-11-28T16:30:57.845Z",
   "mons": [
     {
       "key": "bulbasaur",
@@ -25614,7 +25614,8 @@
       "hits": 4.6,
       "member": 1,
       "name": "Rayo Floral",
-      "desc": "Junta luz de sol y dispara un rayo solar del que brotan hojas afiladas a ambos lados; donde acaba, florece una explosión de pétalos."
+      "desc": "Junta luz de sol y dispara un rayo solar del que brotan hojas afiladas a ambos lados; donde acaba, florece una explosión de pétalos.",
+      "repeats": true
     },
     {
       "key": "fu-4",
@@ -25760,7 +25761,8 @@
       "hits": 4.6,
       "member": 23,
       "name": "Mugre Corrosiva",
-      "desc": "Un montón de basura cae sobre los enemigos y deja un charco ácido que envenena y corroe: los que lo pisan reciben más daño."
+      "desc": "Un montón de basura cae sobre los enemigos y deja un charco ácido que envenena y corroe: los que lo pisan reciben más daño.",
+      "repeats": true
     },
     {
       "key": "fu-27",
@@ -25793,7 +25795,8 @@
       "hits": 4.3,
       "member": 29,
       "name": "Marea Tóxica",
-      "desc": "Una ola de veneno sale de ti en círculo; los enemigos que ya estaban envenenados revientan en salpicaduras que contagian a los de al lado."
+      "desc": "Una ola de veneno sale de ti en círculo; los enemigos que ya estaban envenenados revientan en salpicaduras que contagian a los de al lado.",
+      "repeats": true
     },
     {
       "key": "fu-32",
@@ -25827,7 +25830,8 @@
       "hits": 4.4,
       "member": 35,
       "name": "Luna Gravitatoria",
-      "desc": "Una pequeña luna aparece sobre los enemigos y los atrae con su gravedad; luego cae y estalla en esquirlas de estrella."
+      "desc": "Una pequeña luna aparece sobre los enemigos y los atrae con su gravedad; luego cae y estalla en esquirlas de estrella.",
+      "repeats": true
     },
     {
       "key": "fu-37",
@@ -25860,7 +25864,8 @@
       "hits": 4.2,
       "member": 39,
       "name": "Gran Concierto",
-      "desc": "Una nana duerme a los enemigos de alrededor y, cuando están dormidos, un vozarrón enorme los golpea con fuerza y los despierta."
+      "desc": "Una nana duerme a los enemigos de alrededor y, cuando están dormidos, un vozarrón enorme los golpea con fuerza y los despierta.",
+      "repeats": true
     },
     {
       "key": "fu-41",
@@ -26176,7 +26181,8 @@
       "hits": 4,
       "member": 129,
       "name": "Furia de Gyarados",
-      "desc": "Una cascada revienta del suelo, Gyarados emerge de ella y barre un arco enorme con un hiperrayo."
+      "desc": "Una cascada revienta del suelo, Gyarados emerge de ella y barre un arco enorme con un hiperrayo.",
+      "repeats": true
     },
     {
       "key": "fu-131",
@@ -26193,7 +26199,8 @@
       "hits": 3.9,
       "member": 131,
       "name": "Marea Glacial",
-      "desc": "Una ola avanza y se congela a su paso en un muro de hielo que, al poco, estalla en esquirlas que congelan."
+      "desc": "Una ola avanza y se congela a su paso en un muro de hielo que, al poco, estalla en esquirlas que congelan.",
+      "repeats": true
     },
     {
       "key": "fu-133",
@@ -26225,7 +26232,8 @@
       "hits": 3.9,
       "member": 143,
       "name": "Siesta Aplastante",
-      "desc": "Una sombra enorme crece sobre los enemigos y Snorlax cae a plomo: el suelo tiembla en ondas y, tras el golpe, echa una cabezadita que te cura un poco."
+      "desc": "Una sombra enorme crece sobre los enemigos y Snorlax cae a plomo: el suelo tiembla en ondas y, tras el golpe, echa una cabezadita que te cura un poco.",
+      "repeats": true
     },
     {
       "key": "fu-147",
@@ -26258,7 +26266,8 @@
       "hits": 4.1,
       "member": 151,
       "name": "Burbuja Primigenia",
-      "desc": "Una burbuja rosa crece sobre los enemigos y los retiene dentro; al reventar, los golpea con fuerza psíquica y luz de luna."
+      "desc": "Una burbuja rosa crece sobre los enemigos y los retiene dentro; al reventar, los golpea con fuerza psíquica y luz de luna.",
+      "repeats": true
     },
     {
       "key": "fu-77",
@@ -26291,7 +26300,8 @@
       "hits": 4,
       "member": 79,
       "name": "Géiser Psíquico",
-      "desc": "Un anillo psíquico se expande desde ti y, a su paso, revientan géiseres de agua hirviendo que queman y confunden."
+      "desc": "Un anillo psíquico se expande desde ti y, a su paso, revientan géiseres de agua hirviendo que queman y confunden.",
+      "repeats": true
     },
     {
       "key": "fu-81",
@@ -26324,7 +26334,8 @@
       "hits": 4.1,
       "member": 83,
       "name": "Puerro Estelar",
-      "desc": "El puerro cae del cielo como un meteoro envuelto en plumas y estrellas, y su impacto suelta una onda de choque y estrellas fugaces."
+      "desc": "El puerro cae del cielo como un meteoro envuelto en plumas y estrellas, y su impacto suelta una onda de choque y estrellas fugaces.",
+      "repeats": true
     },
     {
       "key": "fu-84",
@@ -26486,7 +26497,8 @@
       "hits": 4.4,
       "member": 106,
       "name": "Patada Huracán",
-      "desc": "Una ráfaga de patadas giratorias levanta un torbellino que avanza hacia los enemigos; al final, una patada cae del cielo como un meteoro."
+      "desc": "Una ráfaga de patadas giratorias levanta un torbellino que avanza hacia los enemigos; al final, una patada cae del cielo como un meteoro.",
+      "repeats": true
     },
     {
       "key": "fu-107",
@@ -26503,7 +26515,8 @@
       "hits": 4.4,
       "member": 107,
       "name": "Puño Glaciar",
-      "desc": "Concentra la fuerza en un puño helado que congela a los enemigos de delante; un segundo golpe certero los hace añicos."
+      "desc": "Concentra la fuerza en un puño helado que congela a los enemigos de delante; un segundo golpe certero los hace añicos.",
+      "repeats": true
     },
     {
       "key": "fu-108",
@@ -26554,7 +26567,8 @@
       "hits": 4.5,
       "member": 111,
       "name": "Embestida Megalítica",
-      "desc": "Un rinoceronte fantasma embiste en línea recta arrollando lo que encuentra; al final de su carrera cae un pedrusco enorme."
+      "desc": "Un rinoceronte fantasma embiste en línea recta arrollando lo que encuentra; al final de su carrera cae un pedrusco enorme.",
+      "repeats": true
     },
     {
       "key": "fu-113",
@@ -26669,7 +26683,8 @@
       "hits": 4.4,
       "member": 122,
       "name": "Muro Explosivo",
-      "desc": "Levanta cuatro paneles de cristal que encierran a un grupo de enemigos y hace estallar una bruma feérica dentro de la caja."
+      "desc": "Levanta cuatro paneles de cristal que encierran a un grupo de enemigos y hace estallar una bruma feérica dentro de la caja.",
+      "repeats": true
     },
     {
       "key": "fu-124",
@@ -26702,7 +26717,8 @@
       "hits": 4.6,
       "member": 125,
       "name": "Jaula Fulgurante",
-      "desc": "Encierra a un grupo en una jaula de rayos que los paraliza y descarga dentro un ataque fulgor que cae del cielo."
+      "desc": "Encierra a un grupo en una jaula de rayos que los paraliza y descarga dentro un ataque fulgor que cae del cielo.",
+      "repeats": true
     },
     {
       "key": "fu-126",
@@ -26734,7 +26750,8 @@
       "hits": 4.4,
       "member": 127,
       "name": "Guillotina Titánica",
-      "desc": "Atrapa con los cuernos al enemigo más cercano, lo voltea y lo lanza contra la horda: donde cae revienta una onda brutal."
+      "desc": "Atrapa con los cuernos al enemigo más cercano, lo voltea y lo lanza contra la horda: donde cae revienta una onda brutal.",
+      "repeats": true
     },
     {
       "key": "fu-128",
@@ -26767,7 +26784,8 @@
       "hits": 4.4,
       "member": 132,
       "name": "Metamorfusión",
-      "desc": "Ditto se transforma en cada lanzamiento: copia la fusión de firma de otro miembro de la Liga al azar."
+      "desc": "Ditto se transforma en cada lanzamiento: copia la fusión de firma de otro miembro de la Liga al azar.",
+      "repeats": true
     },
     {
       "key": "fu-137",
@@ -26852,7 +26870,8 @@
       "hits": 4.6,
       "member": 144,
       "name": "Era Glacial",
-      "desc": "Un vendaval helado de plumas de hielo barre lo que tienes delante y tras él una ola de hielo cubre el suelo y congela a los enemigos."
+      "desc": "Un vendaval helado de plumas de hielo barre lo que tienes delante y tras él una ola de hielo cubre el suelo y congela a los enemigos.",
+      "repeats": true
     },
     {
       "key": "fu-145",
@@ -26868,7 +26887,8 @@
       "hits": 4.8,
       "member": 145,
       "name": "Tormenta Suprema",
-      "desc": "Carga y dispara un electrorrayo que atraviesa todo; donde pasa se desata una tormenta y caen rayos a lo largo de su recorrido."
+      "desc": "Carga y dispara un electrorrayo que atraviesa todo; donde pasa se desata una tormenta y caen rayos a lo largo de su recorrido.",
+      "repeats": true
     },
     {
       "key": "fu-146",
@@ -26884,7 +26904,8 @@
       "hits": 4.8,
       "member": 146,
       "name": "Sol Fénix",
-      "desc": "Un fénix de plumas de fuego se lanza en picado sobre los enemigos y estalla en un pequeño sol que lo abrasa todo."
+      "desc": "Un fénix de plumas de fuego se lanza en picado sobre los enemigos y estalla en un pequeño sol que lo abrasa todo.",
+      "repeats": true
     },
     {
       "key": "fu-150",
@@ -26900,7 +26921,8 @@
       "hits": 5,
       "member": 150,
       "name": "Supremacía Genética",
-      "desc": "Fragmentos psíquicos giran a tu alrededor y se clavan en los enemigos; luego cae un psicoataque y rayos de onda mental lo cruzan en estrella."
+      "desc": "Fragmentos psíquicos giran a tu alrededor y se clavan en los enemigos; luego cae un psicoataque y rayos de onda mental lo cruzan en estrella.",
+      "repeats": true
     },
     {
       "key": "fu-152",
@@ -26916,7 +26938,8 @@
       "hits": 3.6,
       "member": 152,
       "name": "Bosque Ancestral",
-      "desc": "Cuatro hileras de raíces salen en cruz y al final de cada una crece un tronco que estalla en astillas."
+      "desc": "Cuatro hileras de raíces salen en cruz y al final de cada una crece un tronco que estalla en astillas.",
+      "repeats": true
     },
     {
       "key": "fu-155",
@@ -26932,7 +26955,8 @@
       "hits": 4,
       "member": 155,
       "name": "Muralla Ígnea",
-      "desc": "Una línea de pilares de fuego avanza y al final se cierra en un anillo de explosiones."
+      "desc": "Una línea de pilares de fuego avanza y al final se cierra en un anillo de explosiones.",
+      "repeats": true
     },
     {
       "key": "fu-158",
@@ -26949,7 +26973,8 @@
       "hits": 4,
       "member": 158,
       "name": "Marea de Fauces",
-      "desc": "Una ola con forma de mandíbula avanza arrastrando a los enemigos y al final muerde todo lo que lleva."
+      "desc": "Una ola con forma de mandíbula avanza arrastrando a los enemigos y al final muerde todo lo que lleva.",
+      "repeats": true
     },
     {
       "key": "fu-161",
@@ -26983,7 +27008,8 @@
       "hits": 4.8,
       "member": 163,
       "name": "Ojos de la Noche",
-      "desc": "Dos ojos enormes se abren sobre la horda y la paralizan con la mirada; después Noctowl cae en picado desde el centro."
+      "desc": "Dos ojos enormes se abren sobre la horda y la paralizan con la mirada; después Noctowl cae en picado desde el centro.",
+      "repeats": true
     },
     {
       "key": "fu-165",
@@ -27066,7 +27092,8 @@
       "hits": 4.4,
       "member": 177,
       "name": "Ojo Solar",
-      "desc": "Un ojo enorme se abre sobre la horda, la marca y dispara un rayo de sol que barre el campo."
+      "desc": "Un ojo enorme se abre sobre la horda, la marca y dispara un rayo de sol que barre el campo.",
+      "repeats": true
     },
     {
       "key": "fu-179",
@@ -27083,7 +27110,8 @@
       "hits": 4.4,
       "member": 179,
       "name": "Nube de Algodón Eléctrica",
-      "desc": "Una nube de algodón atrapa a la horda, el haz del faro la ilumina y la nube descarga todo lo que acumuló."
+      "desc": "Una nube de algodón atrapa a la horda, el haz del faro la ilumina y la nube descarga todo lo que acumuló.",
+      "repeats": true
     },
     {
       "key": "fu-183",
@@ -27267,7 +27295,8 @@
       "hits": 4.4,
       "member": 202,
       "name": "Réplica Final",
-      "desc": "Durante 2,4 s cada golpe que recibes deja una marca de espejo; al final todas estallan a la vez, más fuerte cuanto más daño te hizo cada golpe."
+      "desc": "Durante 2,4 s cada golpe que recibes deja una marca de espejo; al final todas estallan a la vez, más fuerte cuanto más daño te hizo cada golpe.",
+      "repeats": true
     },
     {
       "key": "fu-203",
@@ -27316,7 +27345,8 @@
       "hits": 4.4,
       "member": 206,
       "name": "Taladro Telúrico",
-      "desc": "El taladro perfora el suelo en línea recta y el pulso estalla a lo largo de la grieta con el tipo del terreno del mapa."
+      "desc": "El taladro perfora el suelo en línea recta y el pulso estalla a lo largo de la grieta con el tipo del terreno del mapa.",
+      "repeats": true
     },
     {
       "key": "fu-207",
@@ -27464,7 +27494,8 @@
       "hits": 3.3,
       "member": 220,
       "name": "Alud Rodante",
-      "desc": "Una bola de nieve echa a rodar delante de ti y crece sin parar hasta ser un glaciar que arrolla a todo y se estrella al final con una explosión de hielo."
+      "desc": "Una bola de nieve echa a rodar delante de ti y crece sin parar hasta ser un glaciar que arrolla a todo y se estrella al final con una explosión de hielo.",
+      "repeats": true
     },
     {
       "key": "fu-222",
@@ -27496,7 +27527,8 @@
       "hits": 3.7,
       "member": 223,
       "name": "Cañón de Tinta",
-      "desc": "El cañón se carga de tinta y dispara un chorro negro a presión que atraviesa la fila; al final se abre en una ola de tinta que ciega a todo el cono."
+      "desc": "El cañón se carga de tinta y dispara un chorro negro a presión que atraviesa la fila; al final se abre en una ola de tinta que ciega a todo el cono.",
+      "repeats": true
     },
     {
       "key": "fu-225",
@@ -27529,7 +27561,8 @@
       "hits": 2.8,
       "member": 226,
       "name": "Gran Surf",
-      "desc": "Saltas fuera del agua tres veces seguidas, cada vez más lejos, y en el último chapuzón levantas una ola gigante que arrasa todo lo que tienes delante."
+      "desc": "Saltas fuera del agua tres veces seguidas, cada vez más lejos, y en el último chapuzón levantas una ola gigante que arrasa todo lo que tienes delante.",
+      "repeats": true
     },
     {
       "key": "fu-227",
@@ -27545,7 +27578,8 @@
       "hits": 3.4,
       "member": 227,
       "name": "Vendaval de Espadas",
-      "desc": "Un torbellino de plumas-espada avanza por el campo arrastrando y cortando a todo lo que toca, y al final estalla en una lluvia de filos."
+      "desc": "Un torbellino de plumas-espada avanza por el campo arrastrando y cortando a todo lo que toca, y al final estalla en una lluvia de filos.",
+      "repeats": true
     },
     {
       "key": "fu-228",
@@ -27579,7 +27613,8 @@
       "hits": 3.6,
       "member": 231,
       "name": "Rodada Sísmica",
-      "desc": "Giras como una rueda en llamas y, en cada vuelta, el suelo se levanta en una ola de tierra que barre el campo."
+      "desc": "Giras como una rueda en llamas y, en cada vuelta, el suelo se levanta en una ola de tierra que barre el campo.",
+      "repeats": true
     },
     {
       "key": "fu-234",
@@ -27612,7 +27647,8 @@
       "hits": 4,
       "member": 235,
       "name": "Lienzo Final",
-      "desc": "Pintas un círculo de cuatro colores en el suelo y cada color cae como un rayo de su tipo; al final, una mancha enorme lo cierra en el centro."
+      "desc": "Pintas un círculo de cuatro colores en el suelo y cada color cae como un rayo de su tipo; al final, una mancha enorme lo cierra en el centro.",
+      "repeats": true
     },
     {
       "key": "fu-237",
@@ -27628,7 +27664,8 @@
       "hits": 3.6,
       "member": 237,
       "name": "Peonza Demoledora",
-      "desc": "Giras barriendo el suelo y, al terminar cada vuelta, la pierna cae como un hacha sobre un enemigo y agrieta la tierra; tres vueltas seguidas."
+      "desc": "Giras barriendo el suelo y, al terminar cada vuelta, la pierna cae como un hacha sobre un enemigo y agrieta la tierra; tres vueltas seguidas.",
+      "repeats": true
     },
     {
       "key": "fu-241",
@@ -27645,7 +27682,8 @@
       "hits": 4.4,
       "member": 241,
       "name": "Rodada Lechera",
-      "desc": "Un guantazo abre paso a Miltank, que rueda en espiral convertida en una rueda de acero: cada enemigo que pilla sale despedido y, al final, aplasta el suelo."
+      "desc": "Un guantazo abre paso a Miltank, que rueda en espiral convertida en una rueda de acero: cada enemigo que pilla sale despedido y, al final, aplasta el suelo.",
+      "repeats": true
     },
     {
       "key": "fu-243",
@@ -27677,7 +27715,8 @@
       "hits": 4.4,
       "member": 244,
       "name": "Furia Volcánica",
-      "desc": "Entei carga tres veces envuelto en llamas y cada carga termina en una erupción que abre el suelo."
+      "desc": "Entei carga tres veces envuelto en llamas y cada carga termina en una erupción que abre el suelo.",
+      "repeats": true
     },
     {
       "key": "fu-245",
@@ -27727,7 +27766,8 @@
       "hits": 4.5,
       "member": 249,
       "name": "Ojo del Huracán",
-      "desc": "Un huracán marino de lluvia y espuma arrastra a los enemigos hacia su centro y, justo entonces, el Aerochorro lo cruza de lado a lado."
+      "desc": "Un huracán marino de lluvia y espuma arrastra a los enemigos hacia su centro y, justo entonces, el Aerochorro lo cruza de lado a lado.",
+      "repeats": true
     },
     {
       "key": "fu-250",
@@ -27896,7 +27936,8 @@
       "power": 1.14,
       "hits": 5,
       "name": "Sol Abrasador",
-      "desc": "Un pequeño sol se forma sobre los enemigos, llueve llamas a su alrededor y acaba estallando en un anillo de fuego."
+      "desc": "Un pequeño sol se forma sobre los enemigos, llueve llamas a su alrededor y acaba estallando en un anillo de fuego.",
+      "repeats": true
     },
     {
       "key": "fu-t-water",
@@ -27929,7 +27970,8 @@
       "power": 0.52,
       "hits": 4.4,
       "name": "Tormenta Eléctrica",
-      "desc": "Durante unos segundos caen rayos sin parar sobre los enemigos que te rodean y los paralizan."
+      "desc": "Durante unos segundos caen rayos sin parar sobre los enemigos que te rodean y los paralizan.",
+      "repeats": true
     },
     {
       "key": "fu-t-ice",
@@ -27995,7 +28037,8 @@
       "power": 1.15,
       "hits": 4.4,
       "name": "Distorsión Mental",
-      "desc": "Tres ondas psíquicas salen de ti: la primera atrae a los enemigos, la segunda los confunde y la tercera los aplasta."
+      "desc": "Tres ondas psíquicas salen de ti: la primera atrae a los enemigos, la segunda los confunde y la tercera los aplasta.",
+      "repeats": true
     },
     {
       "key": "fu-t-bug",
@@ -28250,7 +28293,8 @@
       "power": 0.1,
       "hits": 4,
       "name": "MissingNo.",
-      "desc": "Es lo que sale de dos movimientos sin relación (de tipos distintos y sin reacción ni fusión de firma). Funciona: cada vez que se lanza se convierte en la fusión de un tipo al azar, rodeada de bloques corruptos."
+      "desc": "Es lo que sale de dos movimientos sin relación (de tipos distintos y sin reacción ni fusión de firma). Funciona: cada vez que se lanza se convierte en la fusión de un tipo al azar, rodeada de bloques corruptos.",
+      "repeats": true
     }
   ],
   "items": [
@@ -36799,6 +36843,244 @@
       "dice": true
     }
   ],
+  "archetypes": {
+    "bolt": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "pierce",
+        "speed",
+        "crit",
+        "bounce"
+      ]
+    },
+    "orb": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "area",
+        "speed",
+        "status"
+      ]
+    },
+    "lob": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "area",
+        "status"
+      ]
+    },
+    "barrage": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "pierce",
+        "crit",
+        "speed"
+      ]
+    },
+    "homing": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "speed",
+        "crit"
+      ]
+    },
+    "beam": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "dur",
+        "count",
+        "crit"
+      ]
+    },
+    "cone": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "dur",
+        "status"
+      ]
+    },
+    "nova": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "status",
+        "crit"
+      ]
+    },
+    "aura": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "status"
+      ]
+    },
+    "orbit": {
+      "stats": [
+        "dmg",
+        "count",
+        "area",
+        "dur",
+        "speed",
+        "cd"
+      ]
+    },
+    "strike": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "count",
+        "crit"
+      ]
+    },
+    "dash": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "count",
+        "speed",
+        "crit"
+      ]
+    },
+    "chain": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "area",
+        "status"
+      ]
+    },
+    "smite": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "area",
+        "crit"
+      ]
+    },
+    "meteor": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "area",
+        "status"
+      ]
+    },
+    "boomerang": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "area",
+        "speed",
+        "crit"
+      ]
+    },
+    "trap": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "area",
+        "dur"
+      ]
+    },
+    "vortex": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "dur",
+        "count"
+      ]
+    },
+    "wave": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "speed",
+        "count",
+        "status"
+      ]
+    },
+    "trail": {
+      "stats": [
+        "dmg",
+        "area",
+        "dur",
+        "status"
+      ]
+    },
+    "drain": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "speed"
+      ]
+    },
+    "spin": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "crit"
+      ]
+    },
+    "weather": {
+      "stats": [
+        "cd",
+        "dur"
+      ]
+    },
+    "buff": {
+      "stats": [
+        "cd",
+        "dur"
+      ]
+    },
+    "random": {
+      "stats": [
+        "dmg",
+        "cd",
+        "count",
+        "area",
+        "dur",
+        "crit",
+        "status"
+      ]
+    },
+    "fusion": {
+      "stats": [
+        "dmg",
+        "cd",
+        "area",
+        "count",
+        "dur",
+        "crit"
+      ]
+    }
+  },
   "speciesExtras": [
     {
       "mon": "crobat",

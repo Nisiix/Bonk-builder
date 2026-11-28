@@ -65,7 +65,7 @@ export const fixtureData: GameData = {
     move({ key: 'rain-dance', name: 'Danza Lluvia', type: 'water', type2: 'electric', cls: 'special', arch: 'weather', dmg: 2, cd: 10, dur: 6, area: 4 }),
   ],
   fusions: [
-    { key: 'fu-1', kind: 'signature', moves: ['razor-leaf', 'solar-beam'], type: 'grass', cls: 'special', cd: 3.4, power: 1, hits: 4.6, name: 'Rayo Floral', desc: 'Fusión de prueba.' },
+    { key: 'fu-1', kind: 'signature', moves: ['razor-leaf', 'solar-beam'], type: 'grass', cls: 'special', cd: 3.4, power: 1, hits: 4.6, repeats: true, name: 'Rayo Floral', desc: 'Fusión de prueba.' },
     { key: 'fu-2', kind: 'signature', moves: ['water-gun', 'bite'], type: 'water', type2: 'dark', cls: 'physical', cd: 2.8, power: 1.1, hits: 3, name: 'Colmillo Marea', desc: 'Fusión de prueba.' },
     { key: 're-steam', kind: 'reaction', pair: [['water'], ['fire']], type: 'water', cls: 'special', cd: 3, power: 1.2, hits: 2, name: 'Vapor', desc: 'Reacción de prueba.' },
     { key: 'ty-grass', kind: 'type', type: 'grass', cls: 'special', cd: 2.5, power: 1.05, hits: 3, member: 2, name: 'Fusión Planta', desc: 'Fusión de tipo.' },
@@ -140,4 +140,14 @@ export const fixtureData: GameData = {
   ],
   // SOLO TEST: mod per specie inventati (Machop senza passiva).
   speciesExtras: [{ mon: 'machop', mods: [{ stat: 'physical', mul: 1.1 }] }],
+  // SOLO TEST: liste dei miglioramenti per archetipo inventate (le subite di livello ne pescano 2 a caso).
+  archetypes: {
+    strike: { stats: ['dmg', 'cd', 'area', 'crit'] },
+    wave: { stats: ['dmg', 'cd', 'area', 'count'] },
+    lob: { stats: ['dmg', 'cd', 'count', 'area', 'status'] },
+    nova: { stats: ['dmg', 'cd', 'area', 'status'] },
+    buff: { stats: ['cd', 'dur'] },
+    weather: { stats: ['cd', 'dur'] },
+    fusion: { stats: ['dmg', 'cd', 'area', 'count', 'dur', 'crit'] },
+  },
 }

@@ -65,6 +65,7 @@ const buildSchema = z.object({
   vitamins: z.record(z.string(), z.number()),
   map: z.string().optional(),
   labMax: z.boolean().optional(),
+  fusionStars: z.record(z.string(), z.number()).optional(),
 })
 
 const scoreSchema = z.object({
@@ -88,6 +89,15 @@ const resultSchema = z.object({
 })
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+
+/** Tiene i ★ solo delle Unioni ancora nella build. */
+function keepStars(b: Build): Build {
+  if (!b.fusionStars) return b
+  const keys = new Set(b.unions.map(u => `${u[0]}+${u[1]}`))
+  const fusionStars = Object.fromEntries(Object.entries(b.fusionStars).filter(([k]) => keys.has(k)))
+  const { fusionStars: _old, ...rest } = b
+  return Object.keys(fusionStars).length ? { ...rest, fusionStars } : rest
+}
 
 function load(storage: StorageLike | null, data: GameData): Partial<Persisted> {
   let raw: unknown
@@ -208,10 +218,10 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       }
     },
     removeMove(key: string) {
-      editBuild(b => ({ ...b, moves: b.moves.filter(m => m !== key), unions: b.unions.filter(u => !u.includes(key)) }))
+      editBuild(b => keepStars({ ...b, moves: b.moves.filter(m => m !== key), unions: b.unions.filter(u => !u.includes(key)) }))
     },
     removeUnion(index: number) {
-      editBuild(b => ({ ...b, unions: b.unions.filter((_, i) => i !== index) }))
+      editBuild(b => keepStars({ ...b, unions: b.unions.filter((_, i) => i !== index) }))
     },
     /** Toglie una copia dello strumento. */
     removeItem(key: string) {

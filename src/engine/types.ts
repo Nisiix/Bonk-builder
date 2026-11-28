@@ -14,7 +14,10 @@ export interface MoveDef { key: string; name: string; type: PkType; type2?: PkTy
   /** Impulsi delle mosse nova/spin (es. Enfado 3): il gioco conta danno × 0,4 × impulsi. Assente = 1. */
   pulses?: number
 }
-export interface FusionDef { key: string; kind: 'signature'|'reaction'|'type'|'glitch'; moves?: [string, string]; pair?: [PkType[], PkType[]]; type: PkType; type2?: PkType; cls: MoveClass; cd: number; power: number; hits: number; member?: number; name: string; desc: string }
+export interface FusionDef { key: string; kind: 'signature'|'reaction'|'type'|'glitch'; moves?: [string, string]; pair?: [PkType[], PkType[]]; type: PkType; type2?: PkType; cls: MoveClass; cd: number; power: number; hits: number; member?: number; name: string; desc: string
+  /** Il gioco lancia fino a 2 copie in più al 70% (una per proiettile in più), verso altri bersagli. */
+  repeats?: boolean
+}
 export interface ItemDef { key: string; name: string; desc: string; rarity: 0|1|2|3|4; mods: Mod[]; max: number }
 export interface RelicDef { key: string; name: string; rarity: number; mods: Mod[]; passiveName: string; passiveDesc: string; params: Record<string, number> }
 export interface PassiveDef {
@@ -41,7 +44,11 @@ export interface MapEnemy { mon: string; w: number }
 export interface MapDef { key: string; name: string; desc: string; types: PkType[]; late: PkType[]; enemies: MapEnemy[]; bosses: string[]; legendaries: string[]; weather: string[] }
 /** Potenziamento del Laboratorio: quelli con `stat` e `per` sommano per × livello alle statistiche di base. */
 export interface LabUpgrade { key: string; name: string; desc: string; max: number; stat?: StatKey; per?: number }
-export interface GameData { version: string; extractedAt: string; mons: Mon[]; moves: MoveDef[]; fusions: FusionDef[]; items: ItemDef[]; relics: RelicDef[]; passives: PassiveDef[]; typeChart: Record<PkType, Partial<Record<PkType, number>>>; dict?: Record<string, string>; maps?: MapDef[]; lab?: LabUpgrade[]; vitamins?: VitaminDef[]; speciesExtras?: SpeciesExtra[] }
+/** Statistiche che un livello di mossa può migliorare (gioco: due a caso dalla lista dell'archetipo). */
+export type UpgradeStat = 'dmg' | 'cd' | 'count' | 'area' | 'speed' | 'dur' | 'pierce' | 'crit' | 'status' | 'bounce'
+/** Archetipo di mossa del gioco: le statistiche che i suoi livelli possono migliorare. */
+export interface ArchetypeDef { stats: UpgradeStat[] }
+export interface GameData { version: string; extractedAt: string; mons: Mon[]; moves: MoveDef[]; fusions: FusionDef[]; items: ItemDef[]; relics: RelicDef[]; passives: PassiveDef[]; typeChart: Record<PkType, Partial<Record<PkType, number>>>; dict?: Record<string, string>; maps?: MapDef[]; lab?: LabUpgrade[]; vitamins?: VitaminDef[]; speciesExtras?: SpeciesExtra[]; archetypes?: Partial<Record<MoveDef['arch'], ArchetypeDef>> }
 export type StatBlock = Record<StatKey, number> & { typeBoost: Partial<Record<PkType, number>> };
 export interface Build {
   monKey: string; level: number; moves: string[]; unions: [string, string][]; items: Record<string, number>; relics: string[]
@@ -51,5 +58,7 @@ export interface Build {
   map?: string
   /** Laboratorio al massimo: i potenziamenti con statistica si sommano alla base. */
   labMax?: boolean
+  /** Livello ★ delle fusioni (chiave dell'Unione "a+b" → 1–5; assente = ★1). Ogni ★ in più costa una scelta di livello. */
+  fusionStars?: Record<string, number>
 }
 export type Objective = 'survival'|'speed'|'damage';

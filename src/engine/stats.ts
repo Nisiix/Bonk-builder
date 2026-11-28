@@ -87,10 +87,14 @@ export function growthStage(level: number, evoStage = 0, pendingEvo = false): nu
 }
 
 /**
- * Livello usato per la build di fine partita. Conta per la crescita (Madurez a 24 e 44: da 44 in su il
- * Pokémon è completamente cresciuto) e per le subite di livello disponibili (una scelta per livello).
+ * Livello usato per la build di fine partita: quello tipico alla fine di una partita classica (3 zone).
+ * Nei bundle non c'è un tetto di livello né l'esperienza di una partita: c'è solo la curva (esperienza per
+ * livello = round(8 + 5,5 L + L^1,8), cioè circa 15.000 in tutto fino al 40 e 27.000 fino al 50) e le sfide
+ * (giornaliera "livello 22", settimanale "livello 30", trofei "livello 30" e "livello 50" con la ricompensa
+ * più alta). Senza un dato migliore si usa 40 (decisione del progetto). Conta per la crescita (Madurez a 24 e
+ * 44) e per le scelte di livello disponibili (una per livello).
  */
-export const ENDGAME_LEVEL = 50
+export const ENDGAME_LEVEL = 40
 
 /**
  * Livello delle mosse di una build di fine partita: il massimo del gioco (8; 10 con l'Estuche MT, non

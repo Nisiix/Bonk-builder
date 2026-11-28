@@ -9,12 +9,12 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PK_TYPES, STAT_KEYS, MOVE_CLASSES, gameDataSchema } from '../../src/engine/schema'
-import type { BaseStats, FusionDef, GameData, ItemDef, LabUpgrade, MapDef, Mod, Mon, MoveDef, PassiveDef, PkType, RelicDef, SpeciesExtra, StatKey, VitaminDef } from '../../src/engine/types'
+import type { BaseStats, FusionDef, GameData, ItemDef, LabUpgrade, MapDef, Mod, Mon, MoveDef, PassiveDef, PkType, RelicDef, SpeciesExtra, StatKey, UpgradeStat, VitaminDef } from '../../src/engine/types'
 import {
   isObj, isPkType, entriesOf, isMoveDef, isFusionDef, isItemDef, isRelicDef, isMon, isPassiveMap, isDict, isTypeChart,
   findBaseStats, monTypes, monKey, relicParams,
   isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
-  isRosterEntry, isSeasonConfig, isMapList, isLabList, isVitaminDef, isFormList, isSpeciesExtraMap, findPassiveSpeciesRules,
+  isRosterEntry, isSeasonConfig, isMapList, isLabList, isVitaminDef, isFormList, isSpeciesExtraMap, isArchetypeTable, findPassiveSpeciesRules,
   type PassiveSpeciesRule,
 } from './detectors'
 import { FnHandle, openGame, type BuiltMoves } from './serve-and-load'
@@ -72,6 +72,8 @@ interface Candidates {
   lab: Obj[] | null
   /** vitamine (la prima di ogni chiave), forme di Johto (id), mod in più per specie (id → voce) */
   vitamins: Map<string, Obj>
+  /** tabella degli archetipi (il primo trovato) */
+  archetypes: Obj | null
   forms: number[] | null
   speciesExtras: Map<number, Obj> | null
 }
@@ -100,7 +102,7 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
   const c: Candidates = {
     mons: new Map(), moves: new Map(), fusions: new Map(), items: new Map(), relics: new Map(), passives: new Map(),
     typeChart: null, dict: Object.create(null) as Record<string, string>, functions: [], roster: new Map(), maxDex: null,
-    maps: null, lab: null, vitamins: new Map(), forms: null, speciesExtras: null,
+    maps: null, lab: null, vitamins: new Map(), archetypes: null, forms: null, speciesExtras: null,
   }
   const origin = new Map<string, string>() // "categoria:chiave" → file
   const fusionMoves = new Set<string>() // mosse con arch "fusion": devono avere una FusionDef con la stessa chiave
@@ -131,6 +133,7 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
         else if (fingerprint(c.lab) !== fingerprint((v as unknown[]).filter(isObj))) w.add(`laboratorio: un secondo elenco diverso in ${file} (tengo il primo)`)
         return false
       }
+      if (isArchetypeTable(v)) { if (!c.archetypes) c.archetypes = toObj(v); return false }
       if (isFormList(v)) { if (!c.forms) c.forms = (v as Obj[]).map(f => f.form as number); return false }
       if (isSpeciesExtraMap(v)) {
         if (!c.speciesExtras) c.speciesExtras = new Map(entriesOf(v)!.map(([k, x]) => [Number(k), x as Obj]))
@@ -272,6 +275,8 @@ function normFusion(raw: Obj, w: Warnings): FusionDef {
   if (num(raw.member) !== undefined) out.member = raw.member as number
   out.name = str(raw.name, key)
   out.desc = str(raw.desc, '')
+  // il registro del gioco marca `repeats` al caricamento (per chiave o nella definizione)
+  if (raw.repeats === true) out.repeats = true
   return out
 }
 
@@ -613,6 +618,11 @@ export function extractGameData(
   if (lab.length) data.lab = lab
   const vitamins = normVitamins(c.vitamins, w)
   if (vitamins.length) data.vitamins = vitamins
+  if (c.archetypes) {
+    const arch: NonNullable<GameData['archetypes']> = {}
+    for (const [k, v] of Object.entries(c.archetypes)) arch[k as MoveDef['arch']] = { stats: [...((v as Obj).stats as UpgradeStat[])] }
+    data.archetypes = arch
+  } else w.add('tabella degli archetipi non trovata: miglioramenti dei livelli delle mosse non valutati')
   const extras = normSpeciesExtras(c.speciesExtras, text.passiveSpeciesRules ?? [], keyById, w)
   if (extras.length) data.speciesExtras = extras
   if (Object.keys(c.dict).length) data.dict = c.dict
@@ -738,7 +748,7 @@ export function planArmorOutput(dir: string, version: string): { doc: string | n
 export function formatSummary(data: GameData, warnings: string[]): string {
   const lines = [
     `Versione ${data.version} (${data.extractedAt})`,
-    `  mons ${data.mons.length}, moves ${data.moves.length}, fusions ${data.fusions.length}, items ${data.items.length}, relics ${data.relics.length}, passives ${data.passives.length}, typeChart ${Object.keys(data.typeChart).length} tipi, dict ${Object.keys(data.dict ?? {}).length} voci, maps ${data.maps?.length ?? 0}, lab ${data.lab?.length ?? 0}, vitamins ${data.vitamins?.length ?? 0}, speciesExtras ${data.speciesExtras?.length ?? 0}, lineBase ${data.mons.filter(m => m.lineBase).length}`,
+    `  mons ${data.mons.length}, moves ${data.moves.length}, fusions ${data.fusions.length}, items ${data.items.length}, relics ${data.relics.length}, passives ${data.passives.length}, typeChart ${Object.keys(data.typeChart).length} tipi, dict ${Object.keys(data.dict ?? {}).length} voci, maps ${data.maps?.length ?? 0}, lab ${data.lab?.length ?? 0}, vitamins ${data.vitamins?.length ?? 0}, speciesExtras ${data.speciesExtras?.length ?? 0}, lineBase ${data.mons.filter(m => m.lineBase).length}, archetypes ${Object.keys(data.archetypes ?? {}).length}, fusioni con copie ${data.fusions.filter(f => f.repeats).length}`,
   ]
   if (warnings.length) lines.push(`Avvisi (${warnings.length}):`, ...warnings.map(w => `  - ${w}`))
   return lines.join('\n')

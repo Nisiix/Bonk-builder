@@ -2,7 +2,7 @@
  * Riconoscitori di forma per i dati e le funzioni dei bundle del gioco.
  * Non dipendono dai nomi minificati delle esportazioni: controllano chiavi obbligatorie e tipi.
  */
-import { PK_TYPES, MOVE_ARCHS, MOVE_CLASSES, FUSION_KINDS } from '../../src/engine/schema'
+import { PK_TYPES, MOVE_ARCHS, MOVE_CLASSES, FUSION_KINDS, UPGRADE_STATS } from '../../src/engine/schema'
 import type { BaseStats, PkType } from '../../src/engine/types'
 
 type Obj = Record<string, unknown>
@@ -376,4 +376,16 @@ export function findPassiveSpeciesRules(code: string): PassiveSpeciesRule[] {
     for (const e of m[2]!.matchAll(/"?([a-z][\w-]*)"?:(\d+)/g)) out.push({ passive: e[1]!, species: [Number(e[2])], mods: [mod] })
   }
   return out
+}
+
+/**
+ * Tabella degli archetipi delle mosse: `{<arch>: {dmg, cd, …, stats: [statistiche migliorabili]}}`, con almeno
+ * 10 archetipi noti e liste di statistiche note.
+ */
+export function isArchetypeTable(x: unknown): boolean {
+  const e = entriesOf(x)
+  if (!e || e.length < 10) return false
+  return e.every(([k, v]) => typeof k === 'string' && (MOVE_ARCHS as readonly string[]).includes(k)
+    && isObj(v) && isNum(v.dmg) && isNum(v.cd) && Array.isArray(v.stats) && v.stats.length > 0
+    && v.stats.every(st => (UPGRADE_STATS as readonly string[]).includes(st as string)))
 }
