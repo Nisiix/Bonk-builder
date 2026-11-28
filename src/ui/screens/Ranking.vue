@@ -8,6 +8,8 @@ import { formatDayMonth } from '../dates'
 import { formatIt } from '../format'
 import type { Names } from '../names'
 import DifficultySelect from '../components/DifficultySelect.vue'
+import { DEFAULT_TIER } from '../../engine/pressure'
+import { ENDLESS_TIER_NOTE } from '../names'
 import MapSelect from '../components/MapSelect.vue'
 import MonCard from '../components/MonCard.vue'
 import Panel from '../components/Panel.vue'
@@ -22,9 +24,11 @@ const objective = ref<Objective>(s.objective)
 const map = ref<string | null>(s.map && props.rankings?.maps[s.map] ? s.map : maps.value[0]?.key ?? null)
 const difficulty = ref<number>(s.difficulty)
 const monByKey = computed(() => new Map(props.store.data.mons.map(m => [m.key, m])))
+/** La modalità senza fine del gioco è sempre a difficoltà Normale: la Sopravvivenza ha una classifica sola. */
+const tier = computed(() => (objective.value === 'survival' ? DEFAULT_TIER : difficulty.value))
 
 const list = computed(() => {
-  const l = map.value ? props.rankings?.maps[map.value]?.[String(difficulty.value)]?.[objective.value] ?? [] : []
+  const l = map.value ? props.rankings?.maps[map.value]?.[String(tier.value)]?.[objective.value] ?? [] : []
   const best = l[0]?.score ?? 0
   // Il punteggio è logaritmico: e^(Δ) − 1 è la differenza percentuale rispetto al primo.
   return l.map((e, i) => ({ ...e, pos: i + 1, mon: monByKey.value.get(e.mon)!, gap: Math.expm1(e.score - best) }))
@@ -56,7 +60,11 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
           <MapSelect v-model="map" :maps="maps" :names="names" label="Mappa della classifica" />
         </div>
         <div class="filter-row__label">Difficoltà</div>
-        <DifficultySelect v-model="difficulty" :names="names" label="Difficoltà della classifica" />
+        <DifficultySelect
+          v-model="difficulty" :names="names" label="Difficoltà della classifica"
+          :fixed="objective === 'survival' ? DEFAULT_TIER : undefined"
+        />
+        <p v-if="objective === 'survival'" class="hint">{{ ENDLESS_TIER_NOTE }}</p>
       </Panel>
 
       <ol class="rank-list" :aria-label="`Classifica ${OBJECTIVE_LABEL[objective]}`">
@@ -70,12 +78,14 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
             <span>Resistenza {{ n0(e.axes.ehp) }}</span>
             <span>Pulizia {{ n0(e.axes.clear) }}</span>
             <span v-if="objective === 'damage' && e.kos !== undefined">KO {{ n0(e.kos) }}</span>
+            <span v-else-if="objective === 'survival' && e.survivedSec !== undefined">{{ e.completed ? 'Oltre' : 'Sopravvive' }} {{ formatIt(e.survivedSec / 60, 1) }} min</span>
+            <span v-else-if="objective === 'speed' && e.completed && e.runSec !== undefined">Vittoria in {{ formatIt(e.runSec / 60, 1) }} min</span>
             <span v-else-if="e.survivedSec !== undefined">{{ e.completed ? 'Completata' : `Muore a ${formatIt(e.survivedSec / 60, 1)} min` }}</span>
             <span v-if="e.unmodeled">{{ e.unmodeled }} effetti non valutati</span>
           </div>
           <PillButton
             color="purple" class="rank-card__go" :disabled="store.state.computing"
-            @click="store.showBuild(e.mon.key, objective, map, difficulty)"
+            @click="store.showBuild(e.mon.key, objective, map, tier)"
           >Vedi la build</PillButton>
         </li>
       </ol>

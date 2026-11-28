@@ -41,14 +41,20 @@ export interface VitaminDef { key: string; name: string; desc: string; stat: Sta
 export interface SpeciesExtra { mon: string; passive?: string; mods: Mod[]; rain?: Mod[] }
 /** Un Pokémon nemico di una mappa con il suo peso nella stima (abitanti 1, boss/guardiani/totem 0.5, speciali 0.25). */
 export interface MapEnemy { mon: string; w: number }
-export interface MapDef { key: string; name: string; desc: string; types: PkType[]; late: PkType[]; enemies: MapEnemy[]; bosses: string[]; legendaries: string[]; weather: string[] }
+export interface MapDef {
+  key: string; name: string; desc: string; types: PkType[]; late: PkType[]; enemies: MapEnemy[]; bosses: string[]; legendaries: string[]; weather: string[]
+  /** Guardiani possibili per zona (il gioco ne sceglie uno); assente = bosses[zona]. */
+  guardians?: string[][]
+  /** Santuario (4ª zona con il leggendario e la Prórroga); assente = la 3ª zona ha il leggendario. */
+  sanctuary?: { legendaries: string[] }
+}
 /** Potenziamento del Laboratorio: quelli con `stat` e `per` sommano per × livello alle statistiche di base. */
 export interface LabUpgrade { key: string; name: string; desc: string; max: number; stat?: StatKey; per?: number }
 /** Statistiche che un livello di mossa può migliorare (gioco: due a caso dalla lista dell'archetipo). */
 export type UpgradeStat = 'dmg' | 'cd' | 'count' | 'area' | 'speed' | 'dur' | 'pierce' | 'crit' | 'status' | 'bounce'
 /** Archetipo di mossa del gioco: le statistiche che i suoi livelli possono migliorare. */
 export interface ArchetypeDef { stats: UpgradeStat[] }
-export interface GameData { version: string; extractedAt: string; mons: Mon[]; moves: MoveDef[]; fusions: FusionDef[]; items: ItemDef[]; relics: RelicDef[]; passives: PassiveDef[]; typeChart: Record<PkType, Partial<Record<PkType, number>>>; dict?: Record<string, string>; maps?: MapDef[]; lab?: LabUpgrade[]; vitamins?: VitaminDef[]; speciesExtras?: SpeciesExtra[]; archetypes?: Partial<Record<MoveDef['arch'], ArchetypeDef>>; director?: DirectorDef; difficulties?: DifficultyDef[] }
+export interface GameData { version: string; extractedAt: string; mons: Mon[]; moves: MoveDef[]; fusions: FusionDef[]; items: ItemDef[]; relics: RelicDef[]; passives: PassiveDef[]; typeChart: Record<PkType, Partial<Record<PkType, number>>>; dict?: Record<string, string>; maps?: MapDef[]; lab?: LabUpgrade[]; vitamins?: VitaminDef[]; speciesExtras?: SpeciesExtra[]; archetypes?: Partial<Record<MoveDef['arch'], ArchetypeDef>>; director?: DirectorDef; difficulties?: DifficultyDef[]; bossFights?: BossFightDef; endless?: EndlessDef; overtime?: OvertimeDef }
 
 /**
  * Direttore delle apparizioni della partita classica (gioco, letto dai bundle). Tempi in secondi, minuti dove detto.
@@ -123,6 +129,70 @@ export interface DirectorDef {
   hitCap: number
   hitIframes: number
   dodgeIframes: number
+}
+/**
+ * Lotte con i boss della partita classica. Il guardiano di una zona si sveglia quando vuoi (altare); la vita del
+ * boss alla comparsa è il tuo DPS recente (85° percentile del danno al secondo sul bersaglio più colpito) ×
+ * secondi della lotta × (1 + tierK × livello di difficoltà) × statistica «difficulty», tra la vita base e
+ * hpCap × la base; un guardiano non perde vita più in fretta di vita / capSecs.
+ */
+export interface BossFightDef {
+  /** Secondi della lotta: guardiani per zona e leggendario. */
+  guardianSecs: number[]
+  legendarySecs: number
+  /** Tempo minimo della lotta con un guardiano (vita / capSecs al secondo al più). */
+  capSecs: number[]
+  /** Riserva del tetto: il danno di capBank s può arrivare subito, quindi la lotta dura almeno capSecs − capBank s. */
+  capBank: number
+  tierK: number
+  hpCap: number
+  /** Vita base: (vita del nemico) × curva della zona a max(minMinutes, m) × zoneHp[zona] × bossHp. */
+  zoneHp: number[]
+  minMinutes: number
+  bossHp: number
+  /** Leggendario del santuario: curva della zona `sanctuaryStage` al minuto `sanctuaryMinutes` × zoneHp[3] × i fattori. */
+  sanctuaryStage: number
+  sanctuaryMinutes: number
+  sanctuaryHp: number[]
+}
+/**
+ * Modalità senza fine (classifica «tiempo sobrevivido», sempre a difficoltà Normale). t = secondi di partita.
+ * Orologio (min): t/60 fino a clockKnee, poi clockKnee + clockSlope × (t/60 − clockKnee). Tempo virtuale τ =
+ * orologio in s, oltre vtKnee s: vtKnee + vtSlope × (τ − vtKnee).
+ */
+export interface EndlessDef {
+  clockKnee: number; clockSlope: number; vtKnee: number; vtSlope: number
+  /** Crediti: rendita classica a τ × (1 + min(incomeRamp, τ / incomeRampSecs)) × (cataclisma: incomeCata, apocalisse: incomeApoc). */
+  incomeRamp: number; incomeRampSecs: number; incomeCata: number; incomeApoc: number
+  /** Inizio di cataclisma e apocalisse (s di partita). */
+  cataclysm: number; apocalypse: number
+  /** Vita (e = orologio in min): (1 + hpLin e + hpQuad max(0, e − hpQuadDelay)² + hpCube e³) × hpGrow^max(0, e − growFrom) × hpNight^max(0, e − night/60). */
+  hpLin: number; hpQuad: number; hpQuadDelay: number; hpCube: number; growFrom: number; hpGrow: number; night: number; hpNight: number
+  /** Danno: (1 + dmgLin e)(1 + dmgLin2 e) × dmgGrow^max(0, e − growFrom) × dmgNight^max(0, e − night/60). */
+  dmgLin: number; dmgLin2: number; dmgGrow: number; dmgNight: number
+  /** Dopo cataclisma/apocalisse (minuti c, a): vita × hpKCata^c × hpKApoc^a × hpKApoc2^(a²); danno idem con dmgK*. */
+  hpKCata: number; hpKApoc: number; hpKApoc2: number; dmgKCata: number; dmgKApoc: number; dmgKApoc2: number
+  /** Cure × max(healMin, 1 − healRate × min dopo l'apocalisse) × (1 − (t − collapse) / (collapseEnd − collapse)), tra 0 e 1. */
+  healMin: number; healRate: number; collapse: number; collapseEnd: number
+  /** Tetto dei vivi: formula classica a τ × (1 + capMin × orologio in min). Élite: min(eliteMax, eliteBase + eliteMin × orologio). */
+  capMin: number; eliteMax: number; eliteBase: number; eliteMin: number
+}
+/**
+ * Prórroga del santuario (dopo la vittoria, mappe con santuario): round di roundSecs s fino a maxRounds; i KO del
+ * round r valgono mult[r] (oltre la lista: +1 a round) nella classifica se esci vivo dal portale.
+ */
+export interface OvertimeDef {
+  roundSecs: number; maxRounds: number; mult: number[]
+  /** Nemici al secondo: min(rateMax, rate0 + rateGrow × s) × clamp(difficoltà × quantità, 1, amountMax), al più `bodies` vivi. */
+  rate0: number; rateGrow: number; rateMax: number; amountMax: number; bodies: number
+  /** Peso di un nemico (vita e KO): min(weightMax, 1 + s / weightSecs). */
+  weightSecs: number; weightMax: number
+  /** Vita × hpMul × hpPerMin^(s/60) × lateHp^(max(0, s − late)/60); danno × dmgPerMin^(s/60) × lateDmg^(...). */
+  hpMul: number; hpPerMin: number; dmgPerMin: number; late: number; lateHp: number; lateDmg: number
+  /** Ogni eliteEvery s: elites0 + eliteGrow × (round + 1) élite. */
+  eliteEvery: number; elites0: number; eliteGrow: number
+  /** Cure × max(healFloor, 1 − (s − drainFrom) / (healEnd − drainFrom)). */
+  drainFrom: number; healEnd: number; healFloor: number
 }
 export type StatBlock = Record<StatKey, number> & { typeBoost: Partial<Record<PkType, number>> };
 export interface Build {

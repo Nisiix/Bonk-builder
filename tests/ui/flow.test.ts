@@ -145,6 +145,18 @@ describe('flusso principale', () => {
     expect(w.find('.plan-context').text()).toContain('Difficoltà: Difficile')
     expect(JSON.parse(storage.map.get(STORAGE_KEY)!).difficulty).toBe(1)
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.difficulty).toBe(1)
+    // Sopravvivenza: selettore disattivato con la nota, e la richiesta non porta il livello
+    store.go('pickMode')
+    await flushPromises()
+    await byText(w, '.choice-card', 'Sopravvivenza').trigger('click')
+    const fixed = w.find('[aria-label="Difficoltà"]')
+    expect(fixed.findAll('button').every(b => b.attributes('disabled') !== undefined)).toBe(true)
+    expect(fixed.find('[aria-pressed="true"]').text()).toBe('✓ Normale')
+    expect(w.text()).toContain('La modalità senza fine del gioco è sempre a difficoltà Normale.')
+    await byText(w, 'button', 'Calcola').trigger('click')
+    await flushPromises()
+    expect(seen.at(-1)).toEqual(expect.objectContaining({ objective: 'survival' }))
+    expect(seen.at(-1)!.difficulty).toBeUndefined()
     // un livello che non esiste nei dati si scarta
     storage.setItem(STORAGE_KEY, JSON.stringify({ difficulty: 9 }))
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.difficulty).toBe(0)
@@ -716,7 +728,31 @@ describe('classifica', () => {
     await byText(w, '.segmented__btn', 'KO').trigger('click')
     expect(w.find('.rank-card').text()).toContain('KO 12.345')
     await byText(w, '.segmented__btn', 'Sopravvivenza').trigger('click')
-    expect(w.find('.rank-card').text()).toContain('Muore a 25,0 min')
+    expect(w.find('.rank-card').text()).toContain('Sopravvive 25,0 min')
+    await byText(w, '.segmented__btn', 'Speedrun').trigger('click')
+    expect(w.find('.rank-card').text()).toContain('Completata')
+  })
+
+  it('Sopravvivenza: una classifica sola (livello Normale), selettore della difficoltà disattivato con la nota', async () => {
+    const seen: OptimizeRequest[] = []
+    const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
+    const { wrapper: w, store } = setup({ runner, rankings: parseRankings(raw, fixtureData) })
+    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
+    await byText(w, '.segmented__btn', 'KO').trigger('click')
+    await byText(w, '.segmented__btn', 'Incubo').trigger('click')
+    await byText(w, '.segmented__btn', 'Sopravvivenza').trigger('click')
+    const group = w.find('[aria-label="Difficoltà della classifica"]')
+    expect(group.findAll('button').every(b => b.attributes('disabled') !== undefined)).toBe(true)
+    expect(group.find('[aria-pressed="true"]').text()).toBe('✓ Normale')
+    expect(w.text()).toContain('La modalità senza fine del gioco è sempre a difficoltà Normale.')
+    // la classifica del livello 0, anche con Incubo scelto per le altre modalità
+    expect(w.findAll('.rank-card').map(c => c.text())).toEqual([expect.stringContaining('Squirtle')])
+    await byText(w, '.rank-card button', 'Vedi la build').trigger('click')
+    await flushPromises()
+    expect(seen[0]!.objective).toBe('survival')
+    expect(seen[0]!.difficulty).toBeUndefined()
+    expect(store.state.lastResult?.build.difficulty).toBeUndefined()
+    expect(w.find('.plan-context').text()).toContain('Difficoltà: Normale')
   })
 
   it('senza classifica valida lo dice', async () => {

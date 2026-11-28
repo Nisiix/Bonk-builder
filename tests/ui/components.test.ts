@@ -82,7 +82,7 @@ describe('ScoreBars', () => {
   const axes = { dps: 120, ehp: 900, clear: 3 }
   const cases: ['survival' | 'speed' | 'damage', string][] = [
     // Speedrun: ondate (Pulizia; i capi si adattano al DPS); KO: Pulizia; Sopravvivenza: PS effettivi.
-    ['survival', 'Resistenza'], ['speed', 'Pulizia'], ['damage', 'Pulizia'],
+    ['survival', 'Resistenza'], ['speed', 'DPS sui boss'], ['damage', 'Pulizia'],
   ]
   it.each(cases)('obiettivo %s evidenzia %s', (objective, label) => {
     const w = mount(ScoreBars, { props: { axes, objective } })
@@ -141,6 +141,15 @@ describe('StatSheet', () => {
     expect(w.text()).toContain('KO stimati12.345')
     expect(w.text()).toContain('Tempo di sopravvivenza12,5 min')
     expect(w.text()).toContain('Partita completataNo')
+  })
+  it('Speedrun: durata della corsa; Sopravvivenza: solo il tempo, senza «partita completata»', () => {
+    const run = { kos: 10, survivedSec: 750, completed: true, runSec: 270 }
+    const speed = mount(StatSheet, { props: { build, data: fixtureData, objective: 'speed' as const, axes, run } })
+    expect(speed.text()).toContain('Durata della corsa (lotte con i boss)4,5 min')
+    const surv = mount(StatSheet, { props: { build, data: fixtureData, objective: 'survival' as const, axes, run: { ...run, completed: false } } })
+    expect(surv.text()).toContain('Tempo di sopravvivenza (senza fine)12,5 min')
+    expect(surv.text()).not.toContain('Partita completata')
+    expect(surv.text()).not.toContain('KO stimati')
   })
   it('senza simulazione (nessuna mappa) non mostra quelle righe', () => {
     const w = mount(StatSheet, { props: { build, data: fixtureData, objective: 'damage' as const, axes } })

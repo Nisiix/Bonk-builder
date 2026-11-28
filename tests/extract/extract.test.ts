@@ -381,7 +381,7 @@ describe('extractGameData: mappe, Laboratorio e stadio evolutivo', () => {
   const modules = {
     'assets-1.js': {
       season: { season: 4, maxDex: 19 }, lab,
-      maps: [map('forest'), map('desert', { residents: [1, 20] }), map('coast'), map('cave'), { id: 'vuota', name: 'V', desc: '', types: ['ghost'], weather: [] }],
+      maps: [map('forest'), map('desert', { residents: [1, 20] }), map('coast', { sanctuary: { name: 'S', arena: 'coast', legendaries: [6] } }), map('cave'), { id: 'vuota', name: 'V', desc: '', types: ['ghost'], weather: [] }],
     },
   }
   const files = { 'pokemon.json': species }
@@ -394,6 +394,12 @@ describe('extractGameData: mappe, Laboratorio e stadio evolutivo', () => {
     expect(f).toMatchObject({ name: 'Mapa forest', types: ['grass', 'bug'], late: ['fairy'], bosses: ['sp-5'], legendaries: ['sp-6'], weather: ['clear', 'rain'] })
     const w = Object.fromEntries(f.enemies.map(e => [e.mon, e.w]))
     expect(w).toEqual({ 'sp-1': 1, 'sp-2': 1, 'sp-3': 1, 'sp-4': 0.25, 'sp-5': 0.5, 'sp-7': 0.5, 'sp-8': 0.5, 'sp-9': 0.5, 'sp-10': 0.5 })
+  })
+  test('mappe: guardiani candidati per zona e leggendari del santuario', () => {
+    const f = d.maps!.find(m => m.key === 'forest')!
+    expect(f.guardians).toEqual([['sp-5', 'sp-1', 'sp-7']])
+    expect(f.sanctuary).toBeUndefined()
+    expect(d.maps!.find(m => m.key === 'coast')!.sanctuary).toEqual({ legendaries: ['sp-6'] })
   })
   test('mappe: specie oltre maxDex scartate con un avviso', () => {
     const desert = d.maps!.find(m => m.key === 'desert')!

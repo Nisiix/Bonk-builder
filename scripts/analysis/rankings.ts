@@ -35,7 +35,7 @@ export function finalForms(evo: Evo[], d: GameData): string[] {
 
 type Row = {
   mon: string; map: string; tier: number; objective: Objective; score: number; axes: RankEntry['axes']; unmodeled: number
-  kos?: number; survivedSec?: number; completed?: boolean
+  kos?: number; survivedSec?: number; completed?: boolean; runSec?: number
 }
 
 function runShard(mons: string[]): Row[] {
@@ -44,11 +44,14 @@ function runShard(mons: string[]): Row[] {
     for (const map of (data.maps ?? []).map(m => m.key)) {
       for (const tier of TIERS) {
         for (const objective of OBJ) {
+          // la modalità senza fine del gioco è sempre a difficoltà Normale: Sopravvivenza calcolata una volta (livello 0)
+          if (objective === 'survival' && tier !== DEFAULT_TIER) continue
           const r = optimize(data, { monKey: mon, objective, level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, map, ...(tier ? { difficulty: tier } : {}) })
           const sc = r.score
           rows.push({
             mon, map, tier, objective, score: sc.total, axes: sc.axes, unmodeled: new Set(sc.unmodeled.map(u => u.source)).size,
             ...(sc.kos !== undefined ? { kos: sc.kos, survivedSec: sc.survivedSec, completed: sc.completed } : {}),
+            ...(sc.runSec !== undefined ? { runSec: sc.runSec } : {}),
           })
         }
       }
@@ -78,11 +81,14 @@ async function main() {
     for (const tier of TIERS) {
       const byObj: Record<Objective, RankEntry[]> = { survival: [], speed: [], damage: [] }
       for (const objective of OBJ) {
-        byObj[objective] = rows.filter(r => r.map === map && r.tier === tier && r.objective === objective)
+        // Sopravvivenza: la stessa classifica (livello 0) per ogni livello
+        const rowTier = objective === 'survival' ? DEFAULT_TIER : tier
+        byObj[objective] = rows.filter(r => r.map === map && r.tier === rowTier && r.objective === objective)
           .sort((a, b) => b.score - a.score).slice(0, TOP)
           .map(r => ({
             mon: r.mon, score: Number(r.score.toFixed(4)), axes: { dps: Math.round(r.axes.dps), ehp: Math.round(r.axes.ehp), clear: Math.round(r.axes.clear) }, unmodeled: r.unmodeled,
             ...(r.kos !== undefined ? { kos: Math.round(r.kos), survivedSec: Math.round(r.survivedSec!), completed: r.completed! } : {}),
+            ...(r.runSec !== undefined ? { runSec: Math.round(r.runSec * 10) / 10 } : {}),
           }))
       }
       out.maps[map]![String(tier)] = byObj

@@ -602,7 +602,9 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   const learnable = [...new Set(mon.learnable)].filter(k => moveKeys.has(k)).sort()
   const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
   const ctx: Ctx = {
-    data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, difficulty: req.difficulty, labMax: req.labMax, excluded: new Map(),
+    data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map(),
+    // la modalità senza fine del gioco è sempre a difficoltà Normale: la Sopravvivenza non porta un livello
+    difficulty: req.objective === 'survival' ? undefined : req.difficulty,
     vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable,
   }
 

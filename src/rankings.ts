@@ -7,6 +7,8 @@ export interface RankEntry {
   mon: string; score: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: number
   /** Simulazione delle ondate (facoltativa: le classifiche precedenti non l'hanno). */
   kos?: number; survivedSec?: number; completed?: boolean
+  /** Speedrun: secondi della corsa (lotte con i boss). */
+  runSec?: number
 }
 /** Classifica precalcolata da scripts/analysis/rankings.ts (data/rankings.json). */
 export interface Rankings {
@@ -21,7 +23,7 @@ export interface Rankings {
 
 const entry = z.object({
   mon: z.string(), score: z.number(), axes: z.object({ dps: z.number(), ehp: z.number(), clear: z.number() }), unmodeled: z.number(),
-  kos: z.number().optional(), survivedSec: z.number().optional(), completed: z.boolean().optional(),
+  kos: z.number().optional(), survivedSec: z.number().optional(), completed: z.boolean().optional(), runSec: z.number().optional(),
 })
 const list = z.array(entry)
 const schema = z.object({

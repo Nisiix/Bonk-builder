@@ -121,6 +121,7 @@ export const fixtureData: GameData = {
       key: 'prato', name: 'Prado de Prueba', desc: 'Mappa di test.', types: ['grass'], late: ['water'],
       enemies: [{ mon: 'bulbasaur', w: 1 }, { mon: 'squirtle', w: 0.5 }, { mon: 'nessuno', w: 1 }],
       bosses: ['squirtle'], legendaries: [], weather: ['clear'],
+      guardians: [['squirtle'], ['squirtle', 'eevee'], ['bulbasaur']], sanctuary: { legendaries: ['eevee'] },
     },
   ],
   lab: [
@@ -160,6 +161,23 @@ export const fixtureData: GameData = {
     { tier: 1, name: 'Difícil', enemyHp: 1.3, enemyDmg: 1.3, enemySpeed: 1.05, enemyAmount: 1.2, cap: 1.1, elite: 0.03, events: 1.1, eventsEarly: 10, xpMult: 1.1, stardust: 1.5 },
     { tier: 2, name: 'Pesadilla', enemyHp: 1.6, enemyDmg: 1.7, enemySpeed: 1.1, enemyAmount: 1.5, cap: 1.2, elite: 0.06, events: 1.3, eventsEarly: 20, xpMult: 1.2, stardust: 2 },
   ],
+  // SOLO TEST: lotte con i boss, modalità senza fine e Prórroga inventate (stessa forma di quelle estratte, numeri diversi).
+  bossFights: {
+    guardianSecs: [30, 40, 50], legendarySecs: 50, capSecs: [20, 25, 30], capBank: 2, tierK: 0.2, hpCap: 3,
+    zoneHp: [0.7, 0.6, 0.5, 0.5], minMinutes: 2, bossHp: 50, sanctuaryStage: 3, sanctuaryMinutes: 6, sanctuaryHp: [1.5, 2],
+  },
+  endless: {
+    clockKnee: 10, clockSlope: 1.2, vtKnee: 500, vtSlope: 0.5, incomeRamp: 0.5, incomeRampSecs: 3000, incomeCata: 2, incomeApoc: 3,
+    cataclysm: 1500, apocalypse: 2100, hpLin: 0.3, hpQuad: 0.1, hpQuadDelay: 1, hpCube: 0.002, growFrom: 15, hpGrow: 1.05,
+    night: 2400, hpNight: 1.1, dmgLin: 0.1, dmgLin2: 0.02, dmgGrow: 1.02, dmgNight: 1.05,
+    hpKCata: 1.05, hpKApoc: 1.1, hpKApoc2: 1.02, dmgKCata: 1.04, dmgKApoc: 1.08, dmgKApoc2: 1.02,
+    healMin: 0.3, healRate: 0.05, collapse: 3000, collapseEnd: 4200, capMin: 0.01, eliteMax: 0.2, eliteBase: 0.01, eliteMin: 0.005,
+  },
+  overtime: {
+    roundSecs: 30, maxRounds: 10, mult: [1.5, 2, 3], rate0: 20, rateGrow: 0.5, rateMax: 100, amountMax: 2, bodies: 200,
+    weightSecs: 40, weightMax: 5, hpMul: 1.4, hpPerMin: 3, dmgPerMin: 1.8, late: 200, lateHp: 8, lateDmg: 3,
+    eliteEvery: 20, elites0: 4, eliteGrow: 2, drainFrom: 60, healEnd: 240, healFloor: 0.4,
+  },
   // SOLO TEST: liste dei miglioramenti per archetipo inventate (le subite di livello ne pescano 2 a caso).
   archetypes: {
     strike: { stats: ['dmg', 'cd', 'area', 'crit'] },

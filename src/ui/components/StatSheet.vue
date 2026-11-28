@@ -8,7 +8,7 @@ import { formatIt } from '../format'
 const props = defineProps<{
   build: Build; data: GameData; objective: Objective; axes: ScoreBreakdown['axes']
   /** Simulazione delle ondate (assente senza mappa). */
-  run?: Pick<ScoreBreakdown, 'kos' | 'survivedSec' | 'completed'>
+  run?: Pick<ScoreBreakdown, 'kos' | 'survivedSec' | 'completed' | 'runSec'>
 }>()
 
 const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
@@ -26,12 +26,19 @@ const rows = computed(() => {
     ] },
   ]
   const run = props.run
+  const min = (sec: number) => `${formatIt(sec / 60, 1)} min`
   if (run?.kos !== undefined && run.survivedSec !== undefined) {
-    out[0]!.items.push(
-      { label: 'KO stimati', value: n0(run.kos) },
-      { label: 'Tempo di sopravvivenza', value: `${formatIt(run.survivedSec / 60, 1)} min` },
-      { label: 'Partita completata', value: run.completed ? 'Sì' : 'No' },
-    )
+    if (props.objective === 'survival') {
+      // modalità senza fine: si gioca finché si sopravvive, nessuna partita da completare
+      out[0]!.items.push({ label: 'Tempo di sopravvivenza (senza fine)', value: `${run.completed ? 'oltre ' : ''}${min(run.survivedSec)}` })
+    } else {
+      out[0]!.items.push({ label: 'KO stimati', value: n0(run.kos) })
+      if (props.objective === 'speed' && run.runSec !== undefined) out[0]!.items.push({ label: 'Durata della corsa (lotte con i boss)', value: min(run.runSec) })
+      out[0]!.items.push(
+        { label: 'Tempo di sopravvivenza', value: min(run.survivedSec) },
+        { label: 'Partita completata', value: run.completed ? 'Sì' : 'No' },
+      )
+    }
   }
   if (s) {
     out.push({ group: 'Attacco', items: [

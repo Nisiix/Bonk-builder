@@ -84,6 +84,8 @@ const scoreSchema = z.object({
   survivedSec: z.number().optional(),
   kos: z.number().optional(),
   completed: z.boolean().optional(),
+  runSec: z.number().optional(),
+  margin: z.number().optional(),
 })
 
 const resultSchema = z.object({
@@ -207,7 +209,8 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       const req: OptimizeRequest = {
         monKey: state.monKey, objective: state.objective, level: ENDGAME_LEVEL, fourthSlot: true, labMax: true,
         ...(state.map ? { map: state.map } : {}),
-        ...(state.difficulty ? { difficulty: state.difficulty } : {}),
+        // la modalità senza fine del gioco è sempre a difficoltà Normale
+        ...(state.difficulty && state.objective !== 'survival' ? { difficulty: state.difficulty } : {}),
       }
       state.computing = true
       state.error = null

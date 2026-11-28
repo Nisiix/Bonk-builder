@@ -7,9 +7,12 @@ import {
 } from './combat'
 import type { DpsCtx, EnemyMix } from './combat'
 import { translate } from './i18n'
-import { DEFAULT_TIER, PRESSURE_UNMODELED, difficultyOf, pressureTable, simulatePressure } from './pressure'
-import type { PressureResult } from './pressure'
-import { MOVE_LEVEL, growthStage } from './stats'
+import {
+  CLASSIC_UNMODELED, DEFAULT_TIER, ENDLESS_UNMODELED, KO_UNMODELED, PRESSURE_UNMODELED, SPEED_UNMODELED,
+  difficultyOf, endlessTable, pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
+} from './pressure'
+import type { PressureInput, PressureResult } from './pressure'
+import { MOVE_LEVEL } from './stats'
 import type { Build, FusionDef, GameData, MoveDef, Objective, StatBlock } from './types'
 
 export interface ScoreBreakdown {
@@ -27,49 +30,28 @@ export interface ScoreBreakdown {
   estimatedSources: string[]
   /** Simulazione delle ondate (assente senza mappa o senza direttore nei dati): secondi sopravvissuti. */
   survivedSec?: number
-  /** KO stimati nella partita classica (3 zone). */
+  /** KO stimati della classifica (partita classica e Prórroga incassata). */
   kos?: number
-  /** Partita classica completata viva. */
+  /** Vittoria viva (KO e Speedrun) o fine della modalità senza fine raggiunta. */
   completed?: boolean
+  /** Speedrun: secondi della corsa (lotte con i boss). */
+  runSec?: number
+  /** PS minimi lungo la partita / PS massimi (spareggio). */
+  margin?: number
 }
 
 /**
- * Pesi del punteggio Σ peso · ln(asse) − peso_time · ln(tempo dei boss) (sommano a 1; `move` = velocità di
- * movimento, `time` = secondi attesi delle lotte con i boss di una partita classica, vedi bossTimeSeconds).
- * - speed (Speedrun, classifica "vittoria più rapida"): si vince battendo i boss, ma la loro vita si adatta
- *   al tuo DPS (vita = DPS × T, tra la vita base e 4 volte la base) e non può scendere più in fretta di
- *   vita/25–35 s: il tempo dei boss quasi non dipende dal DPS. Conta quindi il tempo per attraversare le
- *   ondate (danno alle ondate = clear) e la mappa (velocità di movimento), un po' di sopravvivenza (morire
- *   annulla la corsa) e il tempo dei boss (dallo stadio). Il DPS sui boss non ha peso: servirebbe la vita
- *   base dei boss, che non è nei dati (vedi BOSS_TIME_REASON).
- * - damage (KO, classifica "más bajas"): conta il danno totale su tante ondate, cioè il DPS sui
- *   nemici della mappa per l'area colpita (clear); un po' di sopravvivenza per durare.
- * - survival (Sopravvivenza, modalità senza fine): soprattutto i PS effettivi con il recupero; un po' di
- *   pulizia (le ondate vanno tenute basse) e di DPS sui boss.
- * Sono una scelta del motore, non valori del gioco. Con una mappa (e il direttore nei dati) KO e Sopravvivenza
- * si calcolano dalla simulazione delle ondate (vedi runScore) e questi pesi restano solo per lo Speedrun
- * completato vivo e per le build senza mappa.
+ * Pesi del punteggio Σ peso · ln(asse) (sommano a 1), usati solo senza simulazione (nessuna mappa, o dati della
+ * modalità assenti) e per l'asse principale delle barre. Sono una scelta del motore, non valori del gioco.
+ * - speed: la corsa è la somma delle lotte con i boss (DPS sui boss) e va finita vivi (PS effettivi).
+ * - damage: danno totale su tante ondate (DPS sui nemici della mappa × area) e un po' di sopravvivenza.
+ * - survival: soprattutto i PS effettivi con il recupero; un po' di pulizia e di DPS sui boss.
+ * Con una mappa e i dati del gioco i punteggi vengono dalla simulazione (vedi runScore).
  */
-export const OBJECTIVE_WEIGHTS: Record<Objective, { dps: number; ehp: number; clear: number; move: number; time: number }> = {
-  speed: { dps: 0, ehp: 0.15, clear: 0.45, move: 0.25, time: 0.15 },
-  damage: { dps: 0.05, ehp: 0.15, clear: 0.8, move: 0, time: 0 },
-  survival: { dps: 0.1, ehp: 0.75, clear: 0.15, move: 0, time: 0 },
-}
-
-/**
- * Lotte con i boss di una partita classica (gioco): guardiani delle zone 1 e 2 e leggendario della zona 3.
- * La vita del boss alla comparsa è il tuo DPS recente × T × (1 + 0,15 × stadio) × difficoltà, limitata tra la
- * vita base e 4 volte la base; non può calare più in fretta di vita / BOSS_MIN_SECONDS. Nella fascia
- * intermedia la lotta dura T × (1 + 0,15 × stadio).
- */
-export const BOSS_FIGHT_SECONDS = [40, 50, 60] as const
-export const BOSS_MIN_SECONDS = [25, 30, 35] as const
-export const BOSS_TIER_K = 0.15
-export const BOSS_TIME_REASON = 'vita base dei boss non nei dati: si assume che la vita si adatti al tuo DPS (lotta di durata fissa), quindi il DPS sui boss non conta per lo Speedrun'
-/** Secondi attesi delle lotte con i boss (nella fascia in cui la vita si adatta al DPS; vedi BOSS_FIGHT_SECONDS). */
-export function bossTimeSeconds(tier: number): number {
-  const k = 1 + BOSS_TIER_K * Math.min(2, Math.max(0, tier))
-  return BOSS_FIGHT_SECONDS.reduce((a, t, i) => a + Math.max(BOSS_MIN_SECONDS[i]!, t * k), 0)
+export const OBJECTIVE_WEIGHTS: Record<Objective, { dps: number; ehp: number; clear: number }> = {
+  speed: { dps: 0.7, ehp: 0.3, clear: 0 },
+  damage: { dps: 0.05, ehp: 0.15, clear: 0.8 },
+  survival: { dps: 0.1, ehp: 0.75, clear: 0.15 },
 }
 
 /** Una Macchina di Bill per zona, a uso singolo (gioco): al massimo 3 Unioni in una partita classica. */
@@ -224,7 +206,7 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   unmodeled.push(...effects.unmodeled)
   const estimatedSources = [...effects.estimatedSources]
   const axes = { dps: 0, ehp: 0, clear: 0 }
-  if (!mon || !cachedStats) return { total: sumLog(axes, 1, bossTimeSeconds(0), objective), axes, unmodeled, estimatedSources }
+  if (!mon || !cachedStats) return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
   const stats = cachedStats
   const mix = build.map ? enemyMixOf(data, build.map) : null
   if (build.map && !mix) unmodeled.push({ source: build.map, reason: 'mappa sconosciuta nei dati di gioco: nemico neutro' })
@@ -278,54 +260,75 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   // Ondate: per ogni mossa il DPS per bersaglio × la sua area (statistica × mods della mossa): più area,
   // più nemici colpiti (stima del motore).
   axes.clear = clear
-  if (OBJECTIVE_WEIGHTS[objective].time > 0) unmodeled.push({ source: 'tempo dei boss', reason: BOSS_TIME_REASON })
-  const time = bossTimeSeconds(growthStage(build.level, mon.evoStage))
-  // Ondate del gioco (direttore delle apparizioni): KO, sopravvivenza e partita completata dalla simulazione.
-  const tier = build.difficulty ?? DEFAULT_TIER
-  const tab = build.map ? pressureTable(data, build.map, tier) : null
-  if (!tab) {
-    const why = !build.map ? 'nessuna mappa'
-      : !difficultyOf(data, tier) ? `livello di difficoltà ${tier} assente nei dati`
-        : 'direttore delle apparizioni o nemici della mappa assenti nei dati'
-    unmodeled.push({ source: PRESSURE_SOURCE, reason: `${why}: punteggio senza simulazione delle ondate` })
-    return { total: sumLog(axes, stats.moveSpeed, time, objective), axes, unmodeled, estimatedSources }
-  }
-  for (const reason of PRESSURE_UNMODELED) unmodeled.push({ source: PRESSURE_SOURCE, reason })
   const sp = sustainParts(build, data, mon, stats, hits, drainAll)
-  const run = simulatePressure(tab, {
+  const input: PressureInput = {
     clearDps: clear, stats, heal: sp.heal, taken: (1 - armorReduction(stats.armor)) * sp.incoming * effects.dmgTaken,
-  }, objective === 'survival')
-  return { total: runScore(run, axes, stats.moveSpeed, time, objective), axes, unmodeled, estimatedSources, run }
+    // contatore del gioco: danno al secondo sul bersaglio più colpito (le ondate); poi il DPS sui boss
+    meterDps: mob, bossDps: boss,
+  }
+  const run = simulateRun(build, data, objective, input, unmodeled)
+  if (!run) return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
+  return { total: runScore(run, objective), axes, unmodeled, estimatedSources, run }
+}
+
+/**
+ * Simulazione della modalità dell'obiettivo: senza fine (Sopravvivenza), partita classica con Prórroga (KO),
+ * lotte con i boss della partita classica (Speedrun). null (segnalato) senza mappa o senza i dati necessari.
+ */
+function simulateRun(build: Build, data: GameData, objective: Objective, input: PressureInput, unmodeled: Unmodeled[]): PressureResult | null {
+  const skip = (why: string) => { unmodeled.push({ source: PRESSURE_SOURCE, reason: `${why}: punteggio senza simulazione delle ondate` }); return null }
+  if (!build.map) return skip('nessuna mappa')
+  if (objective === 'survival') {
+    // La modalità senza fine del gioco è sempre a difficoltà Normale: il livello della build non conta.
+    const tab = endlessTable(data, build.map)
+    if (!tab) return skip('direttore, modalità senza fine o nemici della mappa assenti nei dati')
+    unmodeled.push(...[...PRESSURE_UNMODELED, ...ENDLESS_UNMODELED].map(reason => ({ source: PRESSURE_SOURCE, reason })))
+    return simulateEndless(tab, input)
+  }
+  const tier = build.difficulty ?? DEFAULT_TIER
+  const tab = pressureTable(data, build.map, tier)
+  if (!tab) return skip(!difficultyOf(data, tier) ? `livello di difficoltà ${tier} assente nei dati` : 'direttore delle apparizioni o nemici della mappa assenti nei dati')
+  const common = [...PRESSURE_UNMODELED, ...CLASSIC_UNMODELED]
+  if (objective === 'damage') {
+    unmodeled.push(...[...common, ...KO_UNMODELED].map(reason => ({ source: PRESSURE_SOURCE, reason })))
+    if (!tab.legendary || !data.overtime) unmodeled.push({ source: PRESSURE_SOURCE, reason: 'santuario o Prórroga assenti nei dati: solo i KO delle 3 zone' })
+    return simulateKos(data, tab, input)
+  }
+  const run = simulateSpeedrun(data, tab, input)
+  if (!run) return skip('lotte con i boss o guardiani della mappa assenti nei dati')
+  unmodeled.push(...[...common, ...SPEED_UNMODELED].map(reason => ({ source: PRESSURE_SOURCE, reason })))
+  if (!tab.legendary) unmodeled.push({ source: PRESSURE_SOURCE, reason: 'santuario assente nei dati: la corsa finisce col guardiano della zona 3' })
+  return run
 }
 
 /** Sorgente degli effetti non valutati della simulazione delle ondate. */
 export const PRESSURE_SOURCE = 'pressione dei nemici'
 /**
- * Spareggio: piccolo peso sui PS effettivi, così tra build con gli stessi KO o lo stesso tempo vince quella con
- * più margine (il modello a passi non vede i picchi degli eventi del direttore, non valutati).
+ * Spareggio: margine = PS minimi lungo la partita / PS massimi (0–1), con un peso piccolo, così tra build con gli
+ * stessi KO o lo stesso tempo vince quella che arriva in fondo con più vita (il modello a passi non vede i picchi
+ * degli eventi del direttore, non valutati). Vale al più l'1% dei KO o del tempo.
  */
-export const RUN_TIEBREAK = 0.02
+export const RUN_TIEBREAK = 0.01
 /**
- * KO e Speedrun: una partita in cui si muore prima della fine delle 3 zone vale questo in meno (sempre sotto
- * qualsiasi partita completata): la build deve sopravvivere in ogni modalità, e il modello non vede eventi,
- * nemici a distanza né boss (PRESSURE_UNMODELED), quindi una morte nel modello è già un margine nullo.
+ * Speedrun: una corsa in cui si muore prima della vittoria vale questo in meno (sempre sotto qualsiasi corsa
+ * completata): il tempo della classifica esiste solo con la vittoria.
  */
 export const DEATH_PENALTY = 20
 
 /**
- * Punteggio dalla simulazione delle ondate:
- * - KO (classifica «más bajas»): ln(KO della partita classica).
- * - Sopravvivenza: ln(secondi sopravvissuti) sulla partita più SURVIVAL_OVERTIME s fuori tempo.
- * - Speedrun: il punteggio della corsa (pulizia, velocità, tempo dei boss: OBJECTIVE_WEIGHTS.speed).
- * KO e Speedrun, se si muore prima della fine: DEATH_PENALTY in meno più ln(frazione di partita sopravvissuta),
- * così tra due build che muoiono vince quella che dura di più. Sempre + RUN_TIEBREAK × ln(PS effettivi).
+ * Punteggio dalla simulazione:
+ * - KO (classifica «más bajas»): ln(KO); i KO contano anche se si muore (come nel gioco), quindi nessuna penalità.
+ * - Sopravvivenza (classifica della modalità senza fine): ln(secondi sopravvissuti).
+ * - Speedrun: −ln(secondi della corsa); se si muore, DEATH_PENALTY in meno più ln(frazione di corsa sopravvissuta).
+ * Sempre + RUN_TIEBREAK × margine.
  */
-function runScore(r: PressureResult, axes: { dps: number; ehp: number; clear: number }, moveSpeed: number, bossSeconds: number, objective: Objective): number {
+function runScore(r: PressureResult, objective: Objective): number {
   const ln = (x: number) => Math.log(Math.max(x, 1e-6))
-  const tie = RUN_TIEBREAK * ln(axes.ehp)
+  const tie = RUN_TIEBREAK * r.margin
   if (objective === 'survival') return ln(Math.max(1, r.survivedSec)) + tie
-  const base = objective === 'damage' ? ln(Math.max(1, r.kos)) : sumLog(axes, moveSpeed, bossSeconds, 'speed')
-  return (r.completed ? base : base - DEATH_PENALTY + ln(r.survivedSec / r.classicSec)) + tie
+  if (objective === 'damage') return ln(Math.max(1, r.kos)) + tie
+  const run = Number.isFinite(r.runSec) ? r.runSec! : 1e9
+  return (r.completed ? -ln(run) : -ln(run) - DEATH_PENALTY + ln(r.survivedSec / run)) + tie
 }
 
 /**
@@ -353,10 +356,10 @@ export function sustainParts(build: Build, data: GameData, mon: GameData['mons']
   return { heal: sustain, incoming }
 }
 
-function sumLog(axes: { dps: number; ehp: number; clear: number }, moveSpeed: number, bossSeconds: number, objective: Objective): number {
+function sumLog(axes: { dps: number; ehp: number; clear: number }, objective: Objective): number {
   const w = OBJECTIVE_WEIGHTS[objective]
   const ln = (x: number) => Math.log(Math.max(x, 1e-6))
-  return w.dps * ln(axes.dps) + w.ehp * ln(axes.ehp) + w.clear * ln(axes.clear) + w.move * ln(moveSpeed) - w.time * ln(bossSeconds)
+  return w.dps * ln(axes.dps) + w.ehp * ln(axes.ehp) + w.clear * ln(axes.clear)
 }
 
 /** Punteggio totale senza contributi: veloce, per le ricerche (Task 7). */
@@ -428,7 +431,10 @@ export function evaluate(build: Build, data: GameData, objective: Objective): Sc
     unmodeled: full.unmodeled,
     estimated: ARMOR_IS_ESTIMATED || (build.unions.length > 0 && FUSION_IS_ESTIMATED),
     estimatedSources: full.estimatedSources,
-    ...(full.run ? { survivedSec: full.run.survivedSec, kos: full.run.kos, completed: full.run.completed } : {}),
+    ...(full.run ? {
+      survivedSec: full.run.survivedSec, kos: full.run.kos, completed: full.run.completed, margin: full.run.margin,
+      ...(full.run.runSec !== undefined && Number.isFinite(full.run.runSec) ? { runSec: full.run.runSec } : {}),
+    } : {}),
   }
 }
 

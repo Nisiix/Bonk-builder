@@ -4,6 +4,9 @@ import { DEFAULT_TIER, difficultyOf } from '../engine/pressure'
 import type { PlanStep } from '../engine/optimizer'
 import type { GameData } from '../engine/types'
 
+/** Nota per la Sopravvivenza: la modalità senza fine del gioco forza il livello Normale. */
+export const ENDLESS_TIER_NOTE = 'La modalità senza fine del gioco è sempre a difficoltà Normale.'
+
 export type Names = ReturnType<typeof makeNames>
 
 /**

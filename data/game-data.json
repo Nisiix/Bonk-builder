@@ -1,6 +1,6 @@
 {
   "version": "v0.10.42",
-  "extractedAt": "2026-11-28T20:41:15.684Z",
+  "extractedAt": "2026-11-28T21:19:12.146Z",
   "mons": [
     {
       "key": "bulbasaur",
@@ -34479,7 +34479,29 @@
         "clear",
         "clear",
         "rain"
-      ]
+      ],
+      "guardians": [
+        [
+          "scyther",
+          "raichu",
+          "golduck"
+        ],
+        [
+          "pinsir",
+          "poliwrath",
+          "persian"
+        ],
+        [
+          "nidoking",
+          "golem",
+          "arcanine"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "mew"
+        ]
+      }
     },
     {
       "key": "desert",
@@ -34668,7 +34690,29 @@
         "clear",
         "sand",
         "sun"
-      ]
+      ],
+      "guardians": [
+        [
+          "sandslash",
+          "hitmonlee",
+          "dodrio"
+        ],
+        [
+          "marowak",
+          "machamp",
+          "rhydon"
+        ],
+        [
+          "nidoqueen",
+          "aerodactyl",
+          "dragonite"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "moltres"
+        ]
+      }
     },
     {
       "key": "coast",
@@ -34821,7 +34865,26 @@
         "clear",
         "rain",
         "clear"
-      ]
+      ],
+      "guardians": [
+        [
+          "kingler",
+          "electrode"
+        ],
+        [
+          "gyarados",
+          "tentacruel"
+        ],
+        [
+          "starmie",
+          "electabuzz"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "zapdos"
+        ]
+      }
     },
     {
       "key": "glacier",
@@ -34962,7 +35025,26 @@
         "clear",
         "hail",
         "clear"
-      ]
+      ],
+      "guardians": [
+        [
+          "dewgong",
+          "hypno"
+        ],
+        [
+          "cloyster",
+          "jynx"
+        ],
+        [
+          "lapras",
+          "alakazam"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "articuno"
+        ]
+      }
     },
     {
       "key": "canela",
@@ -35115,7 +35197,26 @@
         "clear",
         "ash",
         "sun"
-      ]
+      ],
+      "guardians": [
+        [
+          "rapidash",
+          "ninetales"
+        ],
+        [
+          "magmar",
+          "porygon"
+        ],
+        [
+          "flareon",
+          "muk"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "charizard"
+        ]
+      }
     },
     {
       "key": "cave",
@@ -35294,7 +35395,26 @@
       ],
       "weather": [
         "clear"
-      ]
+      ],
+      "guardians": [
+        [
+          "lickitung",
+          "jigglypuff"
+        ],
+        [
+          "chansey",
+          "ditto"
+        ],
+        [
+          "venusaur",
+          "blastoise"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "mewtwo"
+        ]
+      }
     },
     {
       "key": "encina",
@@ -35475,7 +35595,26 @@
         "clear",
         "clear",
         "rain"
-      ]
+      ],
+      "guardians": [
+        [
+          "ariados",
+          "jumpluff"
+        ],
+        [
+          "heracross",
+          "togetic"
+        ],
+        [
+          "forretress",
+          "wobbuffet"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "celebi"
+        ]
+      }
     },
     {
       "key": "iris",
@@ -35656,7 +35795,26 @@
         "clear",
         "clear",
         "fog"
-      ]
+      ],
+      "guardians": [
+        [
+          "ursaring",
+          "stantler"
+        ],
+        [
+          "houndoom",
+          "misdreavus"
+        ],
+        [
+          "xatu",
+          "umbreon"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "ho-oh"
+        ]
+      }
     },
     {
       "key": "furia",
@@ -35817,7 +35975,27 @@
         "rain",
         "clear",
         "rain"
-      ]
+      ],
+      "guardians": [
+        [
+          "quagsire",
+          "octillery"
+        ],
+        [
+          "lanturn",
+          "mantine"
+        ],
+        [
+          "gyarados",
+          "kingdra",
+          "crobat"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "suicune"
+        ]
+      }
     },
     {
       "key": "plateado",
@@ -35978,7 +36156,27 @@
         "clear",
         "hail",
         "sand"
-      ]
+      ],
+      "guardians": [
+        [
+          "sneasel",
+          "piloswine"
+        ],
+        [
+          "skarmory",
+          "steelix"
+        ],
+        [
+          "tyranitar",
+          "scizor",
+          "pupitar"
+        ]
+      ],
+      "sanctuary": {
+        "legendaries": [
+          "entei"
+        ]
+      }
     },
     {
       "key": "graveyard",
@@ -52939,5 +53137,105 @@
       "xpMult": 1.3,
       "stardust": 2.5
     }
-  ]
+  ],
+  "bossFights": {
+    "zoneHp": [
+      0.8,
+      0.55,
+      0.5,
+      0.5
+    ],
+    "guardianSecs": [
+      40,
+      50,
+      60
+    ],
+    "legendarySecs": 60,
+    "minMinutes": 2.5,
+    "tierK": 0.15,
+    "capSecs": [
+      25,
+      30,
+      35
+    ],
+    "hpCap": 4,
+    "capBank": 3,
+    "bossHp": 70,
+    "sanctuaryStage": 3,
+    "sanctuaryMinutes": 7.5,
+    "sanctuaryHp": [
+      1.6,
+      1.35,
+      2.5
+    ]
+  },
+  "endless": {
+    "cataclysm": 1800,
+    "apocalypse": 2400,
+    "clockKnee": 15,
+    "clockSlope": 1.15,
+    "hpKCata": 1.08,
+    "hpKApoc": 1.15,
+    "hpKApoc2": 1.035,
+    "dmgKCata": 1.05,
+    "dmgKApoc": 1.1,
+    "dmgKApoc2": 1.025,
+    "incomeApoc": 2.5,
+    "incomeCata": 2,
+    "healMin": 0.33,
+    "healRate": 0.06,
+    "collapse": 3600,
+    "collapseEnd": 5400,
+    "vtKnee": 600,
+    "vtSlope": 0.55,
+    "incomeRamp": 0.6,
+    "incomeRampSecs": 3600,
+    "growFrom": 20,
+    "hpQuadDelay": 1.5,
+    "hpLin": 0.3,
+    "hpQuad": 0.12,
+    "hpCube": 0.0025,
+    "hpGrow": 1.06,
+    "hpNight": 1.15,
+    "dmgLin": 0.13,
+    "dmgLin2": 0.02,
+    "dmgGrow": 1.03,
+    "dmgNight": 1.1,
+    "night": 2700,
+    "capMin": 0.012,
+    "eliteMax": 0.25,
+    "eliteBase": 0.012,
+    "eliteMin": 0.004
+  },
+  "overtime": {
+    "mult": [
+      1.25,
+      1.5,
+      2,
+      2.5,
+      3,
+      4
+    ],
+    "roundSecs": 30,
+    "maxRounds": 24,
+    "rate0": 30,
+    "rateGrow": 0.8,
+    "rateMax": 150,
+    "amountMax": 3,
+    "bodies": 350,
+    "weightSecs": 45,
+    "weightMax": 7,
+    "hpPerMin": 4,
+    "dmgPerMin": 2,
+    "late": 480,
+    "lateHp": 12,
+    "lateDmg": 4,
+    "eliteEvery": 20,
+    "elites0": 6,
+    "eliteGrow": 2,
+    "drainFrom": 120,
+    "healEnd": 330,
+    "healFloor": 0.5,
+    "hpMul": 1.5
+  }
 }

@@ -93,6 +93,7 @@ const mapDef = z.strictObject({
   key: z.string(), name: z.string(), desc: z.string(), types: z.array(pkType), late: z.array(pkType),
   enemies: z.array(z.strictObject({ mon: z.string(), w: z.number() })),
   bosses: z.array(z.string()), legendaries: z.array(z.string()), weather: z.array(z.string()),
+  guardians: z.array(z.array(z.string())).optional(), sanctuary: z.strictObject({ legendaries: z.array(z.string()) }).optional(),
 })
 
 const labUpgrade = z.strictObject({
@@ -120,6 +121,24 @@ export const difficultyDef = z.strictObject({
   events: num, eventsEarly: num, xpMult: num, stardust: num,
 })
 
+const numRecord = <K extends string>(keys: readonly K[]) => z.strictObject(Object.fromEntries(keys.map(k => [k, num])) as Record<K, typeof num>)
+export const bossFightDef = z.strictObject({
+  guardianSecs: nums, legendarySecs: num, capSecs: nums, capBank: num, tierK: num, hpCap: num, zoneHp: nums, minMinutes: num, bossHp: num,
+  sanctuaryStage: num, sanctuaryMinutes: num, sanctuaryHp: nums,
+})
+export const ENDLESS_KEYS = [
+  'clockKnee', 'clockSlope', 'vtKnee', 'vtSlope', 'incomeRamp', 'incomeRampSecs', 'incomeCata', 'incomeApoc', 'cataclysm', 'apocalypse',
+  'hpLin', 'hpQuad', 'hpQuadDelay', 'hpCube', 'growFrom', 'hpGrow', 'night', 'hpNight', 'dmgLin', 'dmgLin2', 'dmgGrow', 'dmgNight',
+  'hpKCata', 'hpKApoc', 'hpKApoc2', 'dmgKCata', 'dmgKApoc', 'dmgKApoc2', 'healMin', 'healRate', 'collapse', 'collapseEnd',
+  'capMin', 'eliteMax', 'eliteBase', 'eliteMin',
+] as const
+export const endlessDef = numRecord(ENDLESS_KEYS)
+export const overtimeDef = z.strictObject({
+  roundSecs: num, maxRounds: num, mult: nums, rate0: num, rateGrow: num, rateMax: num, amountMax: num, bodies: num,
+  weightSecs: num, weightMax: num, hpMul: num, hpPerMin: num, dmgPerMin: num, late: num, lateHp: num, lateDmg: num,
+  eliteEvery: num, elites0: num, eliteGrow: num, drainFrom: num, healEnd: num, healFloor: num,
+})
+
 export const gameDataSchema = z.strictObject({
   version: z.string(),
   extractedAt: z.string(),
@@ -138,4 +157,7 @@ export const gameDataSchema = z.strictObject({
   archetypes: z.partialRecord(z.enum(MOVE_ARCHS), archetypeDef).optional(),
   director: directorDef.optional(),
   difficulties: z.array(difficultyDef).min(1).optional(),
+  bossFights: bossFightDef.optional(),
+  endless: endlessDef.optional(),
+  overtime: overtimeDef.optional(),
 }) satisfies z.ZodType<GameData>

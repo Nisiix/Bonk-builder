@@ -5,6 +5,8 @@ import type { Objective } from '../../engine/types'
 import type { Store } from '../../store'
 import type { Names } from '../names'
 import DifficultySelect from '../components/DifficultySelect.vue'
+import { DEFAULT_TIER } from '../../engine/pressure'
+import { ENDLESS_TIER_NOTE } from '../names'
 import MapSelect from '../components/MapSelect.vue'
 import MonCard from '../components/MonCard.vue'
 import Panel from '../components/Panel.vue'
@@ -52,7 +54,8 @@ const chosenMap = computed(() => maps.value.find(m => m.key === s.map))
       </Panel>
 
       <Panel title="Difficoltà">
-        <DifficultySelect v-model="s.difficulty" :names="names" />
+        <DifficultySelect v-model="s.difficulty" :names="names" :fixed="s.objective === 'survival' ? DEFAULT_TIER : undefined" />
+        <p v-if="s.objective === 'survival'" class="hint">{{ ENDLESS_TIER_NOTE }}</p>
       </Panel>
 
       <PillButton color="green" class="cta" :disabled="s.computing" @click="store.calculate()">

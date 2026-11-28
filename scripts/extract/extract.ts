@@ -22,6 +22,7 @@ import { downloadAssets } from './download'
 import { generateGolden } from './golden'
 import { findDirector, type DirectorResult } from './director'
 import { findDifficulties, type DifficultyResult } from './difficulty'
+import { findRunModes, type ModesResult } from './run-modes'
 
 type Obj = Record<string, unknown>
 
@@ -448,6 +449,9 @@ function normMaps(raw: Obj[] | null, species: Obj[] | null, mons: Mon[], w: Warn
       enemies: [...weight].map(([mon, wt]) => ({ mon, w: wt })),
       bosses: keys(flatInts(m.bosses)), legendaries: keys(flatInts(m.legendaries)),
       weather: (Array.isArray(m.weather) ? m.weather : []).filter((x): x is string => typeof x === 'string'),
+      // guardiani candidati per zona (uno per zona viene scelto a caso) e leggendari del santuario
+      ...(Array.isArray(m.guardians) ? { guardians: m.guardians.map(z => keys(flatInts([z]))) } : {}),
+      ...(isObj(m.sanctuary) ? { sanctuary: { legendaries: keys(flatInts((m.sanctuary as Obj).legendaries)) } } : {}),
     }
   })
   if (missing.size) w.add(`mappe: ${missing.size} specie nemiche non presenti tra i Pokémon estratti (scartate): ${sample([...missing].map(String))}`)
@@ -665,6 +669,11 @@ function bundleTexts(dir: string): Record<string, string> {
 /** Direttore delle apparizioni dai bundle JS, letti come testo. */
 export function readDirector(dir: string): DirectorResult {
   return findDirector(bundleTexts(dir))
+}
+
+/** Lotte con i boss, modalità senza fine e Prórroga dai bundle JS, letti come testo. */
+export function readRunModes(dir: string): ModesResult {
+  return findRunModes(bundleTexts(dir))
 }
 
 /** Livelli di difficoltà dai bundle JS, letti come testo. */
@@ -888,6 +897,12 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
     const tiers = readDifficulties(dir)
     if (tiers.difficulties) { ex.data.difficulties = tiers.difficulties; console.log(`  difficoltà: ${tiers.difficulties.map(t => t.name).join(', ')} (${[...new Set(Object.values(tiers.sources))].join(', ')})`) }
     else console.warn(`Attenzione: livelli di difficoltà non riconosciuti (mancano ${tiers.missing.join(', ')}): solo la difficoltà normale`)
+    const modes = readRunModes(dir)
+    const where = (b: string) => [...new Set(Object.entries(modes.sources).filter(([k]) => k.startsWith(`${b}.`)).map(([, v]) => v))].join(', ')
+    if (modes.bossFights) { ex.data.bossFights = modes.bossFights; console.log(`  lotte con i boss (${where('boss')})`) }
+    if (modes.endless) { ex.data.endless = modes.endless; console.log(`  modalità senza fine (${where('senza fine')})`) }
+    if (modes.overtime) { ex.data.overtime = modes.overtime; console.log(`  Prórroga (${where('Prórroga')})`) }
+    if (modes.missing.length) console.warn(`Attenzione: modalità della partita non riconosciute del tutto (mancano ${modes.missing.join(', ')}): quei blocchi non sono scritti e i relativi obiettivi restano approssimati`)
     // Si valida con lo schema ma si scrive l'oggetto originale: l'output di zod scarta le chiavi "__proto__" del dizionario.
     gameDataSchema.parse(ex.data)
     const golden = await generateGolden((fn, args) => session.call(fn, args), ex)

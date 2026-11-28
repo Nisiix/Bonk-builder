@@ -166,14 +166,13 @@ describe('ottimizzatore', () => {
     expect(Object.keys(r.build.vitamins).length).toBeGreaterThan(0)
   })
 
-  test('obiettivi: Speedrun premia velocità e pulizia (non il DPS sui capi), KO l\'area (build diverse)', () => {
+  test('obiettivi: Speedrun premia il DPS sui boss (non la velocità), KO l\'area (build diverse)', () => {
     const speed = optimize(data, { ...req, objective: 'speed' }).build
     const damage = optimize(data, { ...req, objective: 'damage' }).build
     expect(speed).not.toEqual(damage)
-    expect(speed.items['quick-powder']).toBeGreaterThan(0)
-    expect(damage.items['quick-powder']).toBeUndefined()
-    // i capi si adattano al DPS: il danno extra a élite e capi non accorcia la corsa
-    expect(speed.items['expert-belt']).toBeUndefined()
+    // la corsa è la somma delle lotte con i boss: conta il danno a élite e jefes, il tragitto non è valutato
+    expect(speed.items['expert-belt']).toBeGreaterThan(0)
+    expect(speed.items['quick-powder']).toBeUndefined()
     expect(damage.items['wide-lens']).toBeGreaterThan(0)
   })
 

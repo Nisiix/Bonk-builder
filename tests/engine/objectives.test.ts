@@ -19,11 +19,11 @@ const b: Build = {
 describe('obiettivi', () => {
   test('pesi (sommano a 1) e classifiche del gioco', () => {
     expect(OBJECTIVE_WEIGHTS).toEqual({
-      speed: { dps: 0, ehp: 0.15, clear: 0.45, move: 0.25, time: 0.15 },
-      damage: { dps: 0.05, ehp: 0.15, clear: 0.8, move: 0, time: 0 },
-      survival: { dps: 0.1, ehp: 0.75, clear: 0.15, move: 0, time: 0 },
+      speed: { dps: 0.7, ehp: 0.3, clear: 0 },
+      damage: { dps: 0.05, ehp: 0.15, clear: 0.8 },
+      survival: { dps: 0.1, ehp: 0.75, clear: 0.15 },
     })
-    for (const w of Object.values(OBJECTIVE_WEIGHTS)) expect(w.dps + w.ehp + w.clear + w.move + w.time).toBeCloseTo(1)
+    for (const w of Object.values(OBJECTIVE_WEIGHTS)) expect(w.dps + w.ehp + w.clear).toBeCloseTo(1)
     expect(LEADERBOARD_MODE).toEqual({ survival: ['endless'], speed: ['fast', 'nightmare'], damage: ['kills'] })
   })
 
@@ -34,11 +34,13 @@ describe('obiettivi', () => {
     expect(gain('damage')).toBeGreaterThan(0)
   })
 
-  test('speed conta la velocità di movimento, damage e survival no', () => {
+  test('la velocità di movimento non conta per nessun obiettivo (il tragitto non è valutato)', () => {
     const plus: Build = { ...b, vitamins: { ...b.vitamins, carbos: 4 } }
     const gain = (o: Objective) => evaluate(plus, data, o).total - evaluate(b, data, o).total
-    expect(gain('speed')).toBeCloseTo(OBJECTIVE_WEIGHTS.speed.move * Math.log(1.28))
-    expect(gain('damage')).toBeCloseTo(0)
+    for (const o of ['speed', 'damage', 'survival'] as const) {
+      expect(gain(o)).toBeCloseTo(0)
+      expect(evaluate({ ...plus, map: 'prato' }, data, o).total - evaluate({ ...b, map: 'prato' }, data, o).total).toBeCloseTo(0)
+    }
   })
 
   test('contributi ordinati e con etichetta italiana', () => {
@@ -230,17 +232,21 @@ describe('regole della Macchina di Bill e del round 2', () => {
     expect(r.unmodeled).toContainEqual({ source: 'ember', reason: 'danno nel tempo dello stato (burn) non valutato' })
     expect(evaluate({ ...base, moves: ['tackle'] }, data, 'damage').unmodeled.some(u => u.reason.includes('danno nel tempo'))).toBe(false)
   })
-  test('Speedrun: tempo dei capi adattato al DPS, segnalato come non valutato; danno e sopravvivenza no', async () => {
-    const { BOSS_FIGHT_SECONDS, BOSS_TIME_REASON, bossTimeSeconds } = await import('../../src/engine/objectives')
-    expect(BOSS_FIGHT_SECONDS).toEqual([40, 50, 60])
-    // tre lotte (una per zona), T × (1 + 0,15 × stadio)
-    expect(bossTimeSeconds(0)).toBeCloseTo(150)
-    expect(bossTimeSeconds(2)).toBeCloseTo(195)
-    const b: Build = { ...base, moves: ['tackle'] }
-    expect(evaluate(b, data, 'speed').unmodeled).toContainEqual({ source: 'tempo dei boss', reason: BOSS_TIME_REASON })
-    for (const o of ['damage', 'survival'] as const) expect(evaluate(b, data, o).unmodeled.some(u => u.source === 'tempo dei boss')).toBe(false)
-    // più DPS sui capi non accorcia la corsa: l'asse dps non pesa per Speedrun
-    expect(OBJECTIVE_WEIGHTS.speed.dps).toBe(0)
+  test('Speedrun: con la mappa il tempo della corsa viene dalle lotte con i boss; senza mappa i pesi', async () => {
+    const { SPEED_UNMODELED } = await import('../../src/engine/pressure')
+    const one: Build = { ...base, moves: ['tackle'] }
+    const noMap = evaluate(one, data, 'speed')
+    expect(noMap.runSec).toBeUndefined()
+    const onMap = evaluate({ ...one, map: 'prato' }, data, 'speed')
+    expect(onMap.runSec).toBeGreaterThan(0)
+    expect(onMap.unmodeled.map(u => u.reason)).toEqual(expect.arrayContaining([...SPEED_UNMODELED]))
+    for (const o of ['damage', 'survival'] as const) {
+      expect(evaluate({ ...one, map: 'prato' }, data, o).unmodeled.some(u => SPEED_UNMODELED.includes(u.reason))).toBe(false)
+    }
+    // più DPS sui boss (danno a élite e jefes), corsa più corta
+    const elite: GameData = { ...data, items: [...data.items, { key: 'mirino', name: 'Mirino', rarity: 1, desc: '', mods: [{ stat: 'eliteDamage', mul: 3 }], max: 1 }] }
+    const plus = evaluate({ ...one, map: 'prato', items: { mirino: 1 } }, elite, 'speed')
+    expect(plus.runSec!).toBeLessThan(evaluate({ ...one, map: 'prato' }, elite, 'speed').runSec!)
   })
   test('pulizia delle ondate: DPS × area della statistica × area della mossa (miglioramenti attesi)', () => {
     const one = evaluate({ ...base, moves: ['tackle'] }, data, 'damage').axes
