@@ -56,7 +56,7 @@ function deferredRunner(data: GameData) {
 
 async function toPlan(w: VueWrapper) {
   await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
-  await byText(w, 'button', 'Danno massimo').trigger('click')
+  await byText(w, 'button', 'KO').trigger('click')
   await byText(w, 'button', 'Calcola').trigger('click')
   await flushPromises()
 }
@@ -234,7 +234,7 @@ describe('risultato', () => {
       unmodeled: [],
       estimatedSources: ['rage-candy-bar'],
     }))
-    expect(w.find('.top-contributions').text()).toContain('+10% punteggio Danno massimo (stima)')
+    expect(w.find('.top-contributions').text()).toContain('+10% punteggio KO (stima)')
   })
 
   it('ogni effetto non valutato è elencato come "Non valutato: <nome> (<motivo>)"', async () => {
@@ -274,10 +274,10 @@ describe('risultato', () => {
       unmodeled: [],
     }))
     const rows = w.findAll('.top-contributions .contribution')
-    expect(rows[0].text()).toContain('+18% punteggio Danno massimo')
+    expect(rows[0].text()).toContain('+18% punteggio KO')
     expect(rows[0].classes()).toContain('contribution--pos')
-    expect(rows[1].text()).toContain('+5,0% punteggio Danno massimo')
-    expect(rows[2].text()).toContain('−15% punteggio Danno massimo')
+    expect(rows[1].text()).toContain('+5,0% punteggio KO')
+    expect(rows[2].text()).toContain('−15% punteggio KO')
     expect(rows[2].classes()).toContain('contribution--neg')
     expect(w.text()).not.toContain('Variazione del punteggio togliendo')
   })
@@ -297,7 +297,7 @@ describe('risultato', () => {
     expect(rows[0].text()).toContain('non valutato: effetto condizionale')
     expect(rows[0].text()).not.toMatch(/\+0/)
     expect(rows[0].classes()).toContain('contribution--na')
-    expect(rows[1].text()).toContain('+2,0% punteggio Danno massimo · parte non valutata')
+    expect(rows[1].text()).toContain('+2,0% punteggio KO · parte non valutata')
   })
 
   it('il totale è presentato come indice in scala logaritmica', async () => {
@@ -683,7 +683,7 @@ describe('classifica', () => {
     const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
     const { wrapper: w, store } = setup({ runner, rankings: parseRankings(raw, fixtureData) })
     await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
-    await byText(w, '.choice-card', 'Danno massimo').trigger('click')
+    await byText(w, '.choice-card', 'KO').trigger('click')
     const cards = w.findAll('.rank-card')
     expect(cards).toHaveLength(2)
     expect(cards[0].text()).toContain('Bulbasaur')
@@ -737,7 +737,7 @@ describe('cosa fare in mappa', () => {
     expect(t).toContain('Pioggia')
     expect(t).toMatch(/delle zone/)
   })
-  it('Danno massimo spiega che la classifica conta i KO', async () => {
+  it('KO spiega che la classifica conta i KO', async () => {
     expect((await plan('damage')).text()).toContain('conta i KO')
   })
 })

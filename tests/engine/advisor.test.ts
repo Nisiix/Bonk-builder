@@ -48,7 +48,7 @@ describe('consigliere', () => {
     expect(r.available).toBe(true)
     const after = { ...b, unions: [['tackle', 'razor-leaf']] as [string, string][] }
     expect(r.gain).toBeCloseTo(scoreTotal(after, data, 'damage') - scoreTotal(b, data, 'damage'), 12)
-    expect(r.why).toContain('punteggio Danno massimo')
+    expect(r.why).toContain('punteggio KO')
   })
   test('vitamine (tabella del gioco): sconosciuta, slot pieni, livello massimo, livelli esauriti, disponibile', () => {
     expect(one(b, { kind: 'vitamin', key: 'zzz' })).toMatchObject({ available: false, reason: expect.stringContaining('sconosciuta') })
@@ -84,7 +84,7 @@ describe('consigliere', () => {
   test('why in italiano non vuoto', () => {
     const r = adviseOffer(data, b, [{ kind: 'item', key: 'muscle-band' }, { kind: 'move', key: 'tackle' }], 'damage', false)
     for (const x of r) expect(x.why.length).toBeGreaterThan(0)
-    expect(r[0].why).toMatch(/^\+\d+(,\d)?% punteggio Danno massimo/)
+    expect(r[0].why).toMatch(/^\+\d+(,\d)?% punteggio KO/)
   })
   test('effetto non modellato: "non valutato"', () => {
     const r = one(b, { kind: 'relic', key: 'ember-core' })
@@ -117,7 +117,7 @@ describe('consigliere', () => {
   })
   test('effetto speciale con costante provvisoria: "(stima)"', () => {
     const r = one(b, { kind: 'item', key: 'rage-candy-bar' })
-    expect(r.why).toMatch(/^\+[\d,]+% punteggio Danno massimo \(stima\)$/)
+    expect(r.why).toMatch(/^\+[\d,]+% punteggio KO \(stima\)$/)
     expect(one(b, { kind: 'item', key: 'muscle-band' }).why).not.toContain('(stima)')
   })
   test('Reliquia con sola passiva non modellata: "non valutato", guadagno nullo', () => {

@@ -20,7 +20,7 @@ for (const vp of VIEWPORTS) {
 
     await page.goto(INDEX)
     await page.getByRole('button', { name: /Bulbasaur/ }).first().click()
-    await page.getByRole('button', { name: /^✓? ?Danno massimo/ }).click()
+    await page.getByRole('button', { name: /^✓? ?KO/ }).click()
     await page.getByRole('button', { name: 'Calcola la build migliore' }).click()
 
     await expect(page.locator('.build-section').first()).toBeVisible({ timeout: 3000 })

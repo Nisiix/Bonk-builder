@@ -5,7 +5,7 @@ import { formatIt } from '../format'
 export type ContributionTone = 'pos' | 'neg' | 'zero' | 'na'
 
 /**
- * `text` sostituisce il numero formattato (es. "+18% punteggio Danno massimo"); `tone` il colore
+ * `text` sostituisce il numero formattato (es. "+18% punteggio KO"); `tone` il colore
  * ('na' = non valutato). Senza `tone` il colore segue il valore arrotondato mostrato.
  */
 const props = defineProps<{ label: string; delta: number; text?: string; tone?: ContributionTone }>()

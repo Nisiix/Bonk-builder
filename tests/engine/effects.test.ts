@@ -109,7 +109,7 @@ describe('collectEffects', () => {
     expect(sources(dmg)).not.toContain('rage-candy-bar')
     expect(dmg.mods.some(m => m.add !== undefined && m.add > 0)).toBe(true)
     const surv = collectEffects(b, data, 'survival')
-    expect(surv.unmodeled).toContainEqual({ source: 'rage-candy-bar', reason: 'dipende dai PS bassi: valutato solo per Danno massimo' })
+    expect(surv.unmodeled).toContainEqual({ source: 'rage-candy-bar', reason: 'dipende dai PS bassi: valutato solo per KO' })
   })
   test('chiavi sconosciute → unmodeled', () => {
     const r = collectEffects(buildWith({ items: { ghost: 1 }, relics: ['nope'] }), data)
@@ -158,7 +158,7 @@ describe('collectEffects', () => {
   test('effetti speciali con costanti provvisorie: sorgente marcata come stima', () => {
     const b = buildWith({ items: { 'rage-candy-bar': 1, 'thick-club': 1 } })
     expect(collectEffects(b, data, 'damage').estimatedSources).toEqual(['rage-candy-bar'])
-    // fuori da Danno massimo l'effetto non è valutato: niente stima
+    // fuori da KO l'effetto non è valutato: niente stima
     expect(collectEffects(b, data, 'survival').estimatedSources).toEqual([])
   })
   test('reliquia senza mods né params: motivo dedicato', () => {

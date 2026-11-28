@@ -53,7 +53,7 @@ const zoneList = (zones: string[][]) => zones.map((z, i) => `Zona ${i + 1}: ${z.
   <div class="map-guide">
     <p class="hint">
       Dai testi e dai valori del gioco. «Dal gioco» è un effetto che il gioco descrive; «Consiglio» è una nostra deduzione.
-      <template v-if="objective === 'damage'"> La classifica classica conta i KO, quindi qui «Danno massimo» vuol dire più KO possibili.</template>
+      <template v-if="objective === 'damage'"> La classifica classica conta i KO: qui conta mandarne al tappeto il più possibile.</template>
     </p>
 
     <section v-if="notes && objective !== 'survival'" class="build-section">

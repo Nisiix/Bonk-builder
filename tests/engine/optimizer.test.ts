@@ -166,7 +166,7 @@ describe('ottimizzatore', () => {
     expect(Object.keys(r.build.vitamins).length).toBeGreaterThan(0)
   })
 
-  test('obiettivi: Speedrun premia velocità e pulizia (non il DPS sui capi), Danno massimo l\'area (build diverse)', () => {
+  test('obiettivi: Speedrun premia velocità e pulizia (non il DPS sui capi), KO l\'area (build diverse)', () => {
     const speed = optimize(data, { ...req, objective: 'speed' }).build
     const damage = optimize(data, { ...req, objective: 'damage' }).build
     expect(speed).not.toEqual(damage)
@@ -306,7 +306,7 @@ describe('ottimizzatore', () => {
     const delta = new Map(rr.score.contributions.map(c => [c.source, c.delta]))
     const d = rr.steps.map(s => delta.get(s.kind === 'vitamin' ? `vitamin:${s.key}` : s.key)!)
     for (let i = 1; i < d.length; i++) expect(d[i - 1]).toBeGreaterThanOrEqual(d[i])
-    for (const s of rr.steps) expect(s.why).toMatch(/punteggio Danno massimo/)
+    for (const s of rr.steps) expect(s.why).toMatch(/punteggio KO/)
     for (const s of rr.steps.filter(x => x.kind === 'vitamin')) expect(s.why).toMatch(/^\d+ livell(o|i) di .+ \(rarità comune\) · /)
     for (const s of rr.steps.filter(x => x.kind === 'item')) expect(s.why).toMatch(/^\d+ cop(ia|ie) · /)
   })
@@ -348,7 +348,7 @@ describe('ottimizzatore', () => {
 
     test('strumento condizionale fuori dal suo obiettivo e Reliquie con passiva non modellata', () => {
       expect(surv.build.items['rage-candy-bar']).toBeUndefined()
-      expect(reasonOf(surv, 'rage-candy-bar')).toEqual(['dipende dai PS bassi: valutato solo per Danno massimo'])
+      expect(reasonOf(surv, 'rage-candy-bar')).toEqual(['dipende dai PS bassi: valutato solo per KO'])
       expect(surv.build.relics).not.toContain('ember-core')
       expect(reasonOf(surv, 'ember-core')).toEqual(['Reliquia senza effetti noti: non valutata'])
       expect(surv.build.relics).not.toContain('lucky-coin')
@@ -377,7 +377,7 @@ describe('ottimizzatore', () => {
     const dmg = optimize(data, { ...req, ownedItems: ['rage-candy-bar'] })
     expect(dmg.score.estimatedSources).toContain('rage-candy-bar')
     const s = dmg.steps.find(x => x.kind === 'item' && x.key === 'rage-candy-bar')!
-    expect(s.why).toMatch(/^1 copia · già posseduto · \+[\d,]+% punteggio Danno massimo \(stima\)$/)
+    expect(s.why).toMatch(/^1 copia · già posseduto · \+[\d,]+% punteggio KO \(stima\)$/)
     // mosse: "(stima)" solo per il valore atteso dei miglioramenti a caso (estimatedSources)
     for (const x of dmg.steps.filter(y => y.kind === 'move')) expect(x.why.includes('(stima)')).toBe(dmg.score.estimatedSources.includes(x.key))
     const noArch = optimize({ ...data, archetypes: undefined }, { ...req, ownedItems: ['rage-candy-bar'], beamWidth: 20 })

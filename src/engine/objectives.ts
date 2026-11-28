@@ -34,7 +34,7 @@ export interface ScoreBreakdown {
  *   ondate (danno alle ondate = clear) e la mappa (velocità di movimento), un po' di sopravvivenza (morire
  *   annulla la corsa) e il tempo dei boss (dallo stadio). Il DPS sui boss non ha peso: servirebbe la vita
  *   base dei boss, che non è nei dati (vedi BOSS_TIME_REASON).
- * - damage (Danno massimo, classifica "más bajas"): conta il danno totale su tante ondate, cioè il DPS sui
+ * - damage (KO, classifica "más bajas"): conta il danno totale su tante ondate, cioè il DPS sui
  *   nemici della mappa per l'area colpita (clear); un po' di sopravvivenza per durare.
  * - survival (Sopravvivenza, modalità senza fine): soprattutto i PS effettivi con il recupero; un po' di
  *   pulizia (le ondate vanno tenute basse) e di DPS sui boss.

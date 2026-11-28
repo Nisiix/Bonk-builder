@@ -14,7 +14,7 @@ const props = defineProps<{ store: Store; names: Names }>()
 const MODES: { key: Objective; color: 'green' | 'yellow' | 'red'; desc: string }[] = [
   { key: 'survival', color: 'green', desc: 'Resistere il più a lungo: vita, armatura, cure e rigenerazione.' },
   { key: 'speed', color: 'yellow', desc: 'Finire la partita in fretta: danno ad area, velocità e pulizia delle ondate.' },
-  { key: 'damage', color: 'red', desc: 'Il massimo danno al secondo, sul bersaglio singolo e sui boss.' },
+  { key: 'damage', color: 'red', desc: 'Più KO possibili: danno su tante ondate di nemici, cioè danno al secondo per area.' },
 ]
 const s = props.store.state
 const mon = computed(() => props.store.data.mons.find(m => m.key === s.monKey))

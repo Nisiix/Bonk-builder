@@ -7,7 +7,7 @@ import type { PkType } from '../src/engine/types'
  */
 export const RAGE_CANDY_BAR_DAMAGE_PER_COPY = 0.25
 
-/** PS assunti per gli effetti "PS bassi" (obiettivo Danno massimo). */
+/** PS assunti per gli effetti "PS bassi" (obiettivo KO). */
 export const LOW_HP_ASSUMED_FRACTION = 0.4
 
 /** Hueso Grueso: bonus per copia = min(0,5, armatura / 200) (armatura negativa = 0). */
@@ -56,7 +56,7 @@ export const specialEffects: SpecialEffect[] = [
     key: 'rage-candy-bar',
     // RAGE_CANDY_BAR_DAMAGE_PER_COPY è provvisorio: il guadagno si mostra come "(stima)".
     estimated: true,
-    inapplicable: ctx => (ctx.objective === 'damage' ? undefined : 'dipende dai PS bassi: valutato solo per Danno massimo'),
+    inapplicable: ctx => (ctx.objective === 'damage' ? undefined : 'dipende dai PS bassi: valutato solo per KO'),
     // PS assunti al 40% (LOW_HP_ASSUMED_FRACTION).
     evaluate: ({ copies }) => ({ damage: RAGE_CANDY_BAR_DAMAGE_PER_COPY * copies }),
   },

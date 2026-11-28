@@ -1149,7 +1149,7 @@ export const MAP_NOTES: Record<string, MapNotes> = {
 
 /**
  * Cosa fare in ogni zona, per modalità, nell'ordine in cui conviene. Speedrun = «Contro il tempo»
- * (vittoria più rapida). Danno massimo = la classifica classica, che conta i KO. Sopravvivenza = la
+ * (vittoria più rapida). KO = la classifica classica, che conta i KO. Sopravvivenza = la
  * modalità senza zone, con boss ogni 5 minuti.
  */
 export const ADVICE: Record<Objective, Advice[]> = {

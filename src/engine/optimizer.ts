@@ -111,7 +111,7 @@ export function vitaminLevelBudget(level: number, moveCount: number, slots: numb
 export const OBJECTIVE_LABEL: Record<Objective, string> = {
   survival: 'Sopravvivenza',
   speed: 'Speedrun',
-  damage: 'Danno massimo',
+  damage: 'KO',
 }
 
 const EPS = 1e-12
