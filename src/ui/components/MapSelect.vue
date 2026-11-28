@@ -30,8 +30,8 @@ const optId = (i: number) => `${uid}-opt-${i}`
 
 const thumbStyle = (m?: MapDef) => {
   const t = m?.types ?? []
-  const a = t[0] ? TYPE_COLORS[t[0]].fill : '#3a4170'
-  const b = t[1] ? TYPE_COLORS[t[1]].fill : '#1b2140'
+  const a = t[0] ? TYPE_COLORS[t[0]].fill : '#cfd9d2'
+  const b = t[1] ? TYPE_COLORS[t[1]].fill : '#a9bab1'
   return { background: `linear-gradient(135deg, ${a}, ${b})` }
 }
 

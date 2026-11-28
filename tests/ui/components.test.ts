@@ -8,7 +8,7 @@ import ScoreBars from '../../src/ui/components/ScoreBars.vue'
 import Contribution from '../../src/ui/components/Contribution.vue'
 import StatSheet from '../../src/ui/components/StatSheet.vue'
 import { fixtureData } from '../fixtures/game-data.fixture'
-import { INK, PANEL, PILL, TYPE_COLORS, contrast } from '../../src/ui/palette'
+import { BAD, GOOD, INK, PAPER, PILL, SCREEN, SCREEN_INK, SURFACE, TYPE_COLORS, contrast } from '../../src/ui/palette'
 import { TYPE_NAMES_IT } from '../../src/ui/typeNames'
 import type { PkType } from '../../src/engine/types'
 
@@ -31,7 +31,14 @@ describe('PillButton', () => {
     const w = mount(PillButton, { props: { color: 'green', icon: '★', sub: 'extra' }, slots: { default: 'Ok' } })
     expect(w.text()).toContain('★')
     expect(w.text()).toContain('extra')
-    expect(w.classes()).toContain('pill-btn--green')
+    expect(w.classes()).toContain('pill-btn--primary')
+  })
+  it('i vecchi colori diventano i tre ruoli', () => {
+    const role = (color: 'green' | 'purple' | 'yellow' | 'red') => mount(PillButton, { props: { color } }).classes()
+    expect(role('green')).toContain('pill-btn--primary')
+    expect(role('red')).toContain('pill-btn--primary')
+    expect(role('purple')).toContain('pill-btn--secondary')
+    expect(role('yellow')).toContain('pill-btn--quiet')
   })
   it('è alto almeno 48px (regola CSS)', () => {
     expect(rule('.pill-btn')).toMatch(/min-height:\s*48px/)
@@ -41,20 +48,27 @@ describe('PillButton', () => {
       const r = rule(`.pill-btn--${name}`)
       const bg = r.match(/background:\s*([^;]+);/)![1].trim()
       expect(resolve(bg)).toBe(fill)
-      const textVar = text === INK ? 'var(--ink)' : 'var(--ink-dark)'
-      expect(r).toContain(`color: ${textVar}`)
+      const fg = r.match(/(?:^|[;\s])color:\s*([^;]+);/)![1].trim()
+      expect(resolve(fg)).toBe(text)
       expect(contrast(fill, text), name).toBeGreaterThanOrEqual(4.5)
     }
   })
 })
 
 describe('contrasto', () => {
-  it('testo --ink su --panel >= 4.5', () => {
-    expect(contrast(INK, PANEL)).toBeGreaterThanOrEqual(4.5)
+  it('testo --ink su pannelli e carta >= 4.5', () => {
+    expect(contrast(INK, SURFACE)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(INK, PAPER)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(SCREEN_INK, SCREEN)).toBeGreaterThanOrEqual(4.5)
   })
-  it('delta verde/rosso leggibili su --panel', () => {
-    expect(contrast('#3ecf8e', PANEL)).toBeGreaterThanOrEqual(4.5)
-    expect(contrast('#ff5a5f', PANEL)).toBeGreaterThanOrEqual(4.5)
+  it('delta verde/rosso leggibili sui pannelli', () => {
+    expect(contrast(GOOD, SURFACE)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(BAD, SURFACE)).toBeGreaterThanOrEqual(4.5)
+  })
+  it('i colori della palette sono gli stessi di theme.css', () => {
+    for (const [v, hex] of [['--ink', INK], ['--paper', PAPER], ['--good', GOOD], ['--bad', BAD], ['--screen', SCREEN], ['--screen-ink', SCREEN_INK]]) {
+      expect(resolve(`var(${v})`), v).toBe(hex)
+    }
   })
 })
 
@@ -81,13 +95,13 @@ describe('ScoreBars', () => {
   })
   const axes = { dps: 120, ehp: 900, clear: 3 }
   const cases: ['survival' | 'speed' | 'damage', string][] = [
-    // Speedrun: ondate (Pulizia; i capi si adattano al DPS); KO: Pulizia; Sopravvivenza: PS effettivi.
-    ['survival', 'Resistenza'], ['speed', 'DPS sui boss'], ['damage', 'Pulizia'],
+    // Speedrun: ondate (Danno alle ondate; i capi si adattano al DPS); KO: Pulizia; Sopravvivenza: PS effettivi.
+    ['survival', 'Resistenza'], ['speed', 'DPS sui boss'], ['damage', 'Danno alle ondate'],
   ]
   it.each(cases)('obiettivo %s evidenzia %s', (objective, label) => {
     const w = mount(ScoreBars, { props: { axes, objective } })
     const bars = w.findAll('.score-bar')
-    expect(bars.map(b => b.find('.score-bar__name').text())).toEqual(['DPS sui boss', 'Resistenza', 'Pulizia'])
+    expect(bars.map(b => b.find('.score-bar__name').text())).toEqual(['DPS sui boss', 'Resistenza', 'Danno alle ondate'])
     const main = w.findAll('.score-bar--main')
     expect(main).toHaveLength(1)
     expect(main[0].text()).toContain(label)
@@ -128,8 +142,8 @@ describe('Contribution', () => {
   it('zero neutro', () => {
     const w = mount(Contribution, { props: { label: 'x', delta: 0 } })
     expect(w.classes()).toContain('contribution--zero')
-    expect(rule('.contribution--pos .contribution__delta')).toContain('var(--green)')
-    expect(rule('.contribution--neg .contribution__delta')).toContain('var(--red)')
+    expect(rule('.contribution--pos .contribution__delta')).toContain('var(--good)')
+    expect(rule('.contribution--neg .contribution__delta')).toContain('var(--bad)')
   })
 })
 

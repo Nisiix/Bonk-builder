@@ -15,24 +15,24 @@ const stale = computed(() => isStale(props.data.extractedAt, props.now))
       <p class="about__version">Dati del gioco {{ data.version }} del {{ formatDayMonth(data.extractedAt) }}</p>
       <p v-if="isFixture" class="about__warn">Questi sono dati di test scritti a mano, non dati del gioco.</p>
       <p v-if="stale" class="about__warn">
-        Dati forse superati: rilancia <code>npm run extract</code>
-        (sono passati più di {{ STALE_DAYS }} giorni dall'estrazione e il gioco potrebbe essere cambiato).
+        Dati forse superati: sono passati più di {{ STALE_DAYS }} giorni dall'estrazione.
+        Rilancia <code>npm run extract</code>.
       </p>
-      <p class="hint">Tutti i dati sono dentro questa pagina: l'app non fa richieste di rete.</p>
+      <p class="hint">Funziona offline: tutti i dati sono dentro questa pagina.</p>
     </Panel>
     <Panel title="Crediti">
-      <p>PokéBonk è un gioco di Charcher: statistiche, mosse, strumenti e testi sono suoi (Dati di gioco © Charcher). Anche le anteprime delle mappe sono immagini del gioco: stanno solo in questa versione personale, non nel codice pubblicato.</p>
+      <p>PokéBonk è un gioco di Charcher: statistiche, mosse, strumenti e testi sono suoi (Dati di gioco © Charcher). Anche le anteprime delle mappe vengono dal gioco e restano solo in questa versione personale.</p>
       <p>Pokémon © Nintendo / The Pokémon Company / Game Freak.</p>
-      <p>Carattere Fredoka (SIL Open Font License).</p>
+      <p>Caratteri Unbounded e Atkinson Hyperlegible Next (SIL Open Font License).</p>
     </Panel>
     <Panel title="Avvertenza">
       <p>{{ FOOTER_TEXT }}</p>
       <p>
-        I punteggi sono stime del motore di Bonk builder, non valori del gioco. Gli effetti che il motore
-        non sa calcolare sono indicati come «non valutato» e non vengono contati.
+        I punteggi sono stime del Bonk builder, non valori del gioco. Gli effetti che il calcolo
+        non conosce sono segnati come «non valutato» e restano fuori dal punteggio.
       </p>
       <p>
-        Bonk builder è per uso personale: pubblicarlo o condividerlo con altre persone richiede il consenso
+        Il Bonk builder è per uso personale: per pubblicarlo o condividerlo serve il consenso
         dello sviluppatore di PokéBonk (Charcher).
       </p>
     </Panel>

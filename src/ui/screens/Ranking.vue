@@ -40,30 +40,34 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
 <template>
   <div class="screen-stack ranking">
     <Panel v-if="!rankings" title="Classifica non disponibile">
-      <p>La classifica va ricalcolata per questa versione dei dati di gioco con <code>scripts/analysis/rankings.ts</code>.</p>
+      <p>Ricalcola la classifica per questi dati con <code>scripts/analysis/rankings.ts</code>.</p>
     </Panel>
     <template v-else>
       <Panel title="I Pokémon migliori">
         <p class="hint">
-          Forme finali e leggendari ({{ rankings.candidates }} Pokémon), ognuno con la sua build migliore di fine partita e il Laboratorio al massimo.
-          Calcolata il {{ formatDayMonth(rankings.generatedAt) }}.
+          {{ rankings.candidates }} Pokémon (forme finali e leggendari), ognuno con la sua build migliore.
+          Aggiornata al {{ formatDayMonth(rankings.generatedAt) }}.
         </p>
-        <div class="filter-row__label">Modalità</div>
-        <div class="segmented" role="group" aria-label="Modalità">
-          <button
-            v-for="o in OBJECTIVES" :key="o" type="button" class="segmented__btn" :class="{ 'segmented__btn--on': objective === o }"
-            :aria-pressed="objective === o" @click="objective = o"
-          >{{ objective === o ? '✓ ' : '' }}{{ OBJECTIVE_LABEL[o] }}</button>
+        <div class="filter-row">
+          <span class="filter-row__label">Modalità</span>
+          <div class="segmented" role="group" aria-label="Modalità">
+            <button
+              v-for="o in OBJECTIVES" :key="o" type="button" class="segmented__btn" :class="{ 'segmented__btn--on': objective === o }"
+              :aria-pressed="objective === o" @click="objective = o"
+            >{{ objective === o ? '✓ ' : '' }}{{ OBJECTIVE_LABEL[o] }}</button>
+          </div>
         </div>
         <div class="filter-row">
           <span class="filter-row__label">Mappa</span>
           <MapSelect v-model="map" :maps="maps" :names="names" label="Mappa della classifica" />
         </div>
-        <div class="filter-row__label">Difficoltà</div>
-        <DifficultySelect
-          v-model="difficulty" :names="names" label="Difficoltà della classifica"
-          :fixed="objective === 'survival' ? DEFAULT_TIER : undefined"
-        />
+        <div class="filter-row">
+          <span class="filter-row__label">Difficoltà</span>
+          <DifficultySelect
+            v-model="difficulty" :names="names" label="Difficoltà della classifica"
+            :fixed="objective === 'survival' ? DEFAULT_TIER : undefined"
+          />
+        </div>
         <p v-if="objective === 'survival'" class="hint">{{ ENDLESS_TIER_NOTE }}</p>
       </Panel>
 
@@ -74,9 +78,9 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
           <div class="rank-card__meta">
             <span v-if="e.pos === 1"><strong>Il migliore</strong></span>
             <span v-else><strong>{{ formatIt(e.gap * 100, 0) }}%</strong> rispetto al primo</span>
-            <span>DPS {{ n0(e.axes.dps) }}</span>
+            <span>DPS sui boss {{ n0(e.axes.dps) }}</span>
             <span>Resistenza {{ n0(e.axes.ehp) }}</span>
-            <span>Pulizia {{ n0(e.axes.clear) }}</span>
+            <span>Danno alle ondate {{ n0(e.axes.clear) }}</span>
             <span v-if="objective === 'damage' && e.kos !== undefined">KO {{ n0(e.kos) }}</span>
             <span v-else-if="objective === 'survival' && e.survivedSec !== undefined">{{ e.completed ? 'Oltre' : 'Sopravvive' }} {{ formatIt(e.survivedSec / 60, 1) }} min</span>
             <span v-else-if="objective === 'speed' && e.completed && e.runSec !== undefined">Vittoria in {{ formatIt(e.runSec / 60, 1) }} min</span>
@@ -84,7 +88,7 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
             <span v-if="e.unmodeled">{{ e.unmodeled }} effetti non valutati</span>
           </div>
           <PillButton
-            color="purple" class="rank-card__go" :disabled="store.state.computing"
+            color="quiet" class="rank-card__go" :disabled="store.state.computing"
             @click="store.showBuild(e.mon.key, objective, map, tier)"
           >Vedi la build</PillButton>
         </li>

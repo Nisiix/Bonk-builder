@@ -152,7 +152,7 @@ describe('flusso principale', () => {
     const fixed = w.find('[aria-label="Difficoltà"]')
     expect(fixed.findAll('button').every(b => b.attributes('disabled') !== undefined)).toBe(true)
     expect(fixed.find('[aria-pressed="true"]').text()).toBe('✓ Normale')
-    expect(w.text()).toContain('La modalità senza fine del gioco è sempre a difficoltà Normale.')
+    expect(w.text()).toContain('La Sopravvivenza si gioca sempre a difficoltà Normale.')
     await byText(w, 'button', 'Calcola').trigger('click')
     await flushPromises()
     expect(seen.at(-1)).toEqual(expect.objectContaining({ objective: 'survival' }))
@@ -258,7 +258,7 @@ describe('risultato', () => {
       ],
     })
     const t = w.find('.excluded').text()
-    expect(t).toContain('Non considerati nel piano perché non valutabili (2)')
+    expect(t).toContain('Esclusi perché non valutabili (2)')
     expect(t).toContain('Caramelo Furia ·ES (dipende dai PS bassi)')
     expect(t).toContain('Moneda Suerte ·ES (passiva della reliquia non modellata; altro motivo)')
     expect((await showPlan({ ...base, excluded: [] })).wrapper.find('.excluded').exists()).toBe(false)
@@ -273,7 +273,7 @@ describe('risultato', () => {
     expect(w.find('.top-contributions').text()).toContain('+10% punteggio KO (stima)')
   })
 
-  it('ogni effetto non valutato è elencato come "Non valutato: <nome> (<motivo>)"', async () => {
+  it('ogni effetto non valutato è elencato come "<nome> (<motivo>)"', async () => {
     const { wrapper: w } = await showPlan(withScore({
       unmodeled: [
         { source: 'rage-candy-bar', reason: 'effetto condizionale' },
@@ -283,18 +283,18 @@ describe('risultato', () => {
     }))
     const t = w.find('.unmodeled').text()
     expect(t).toContain('⚠')
-    expect(t).toContain('Non valutato: Caramelo Furia ·ES (effetto condizionale)')
-    expect(t).toContain('Non valutato: Guscio Torrente ·ES (effetto periodico)')
-    expect(t).toContain('Non valutato: Foglielama + Rayo Solar ·ES (bonus dell\'Unione non valutato)')
+    expect(t).toContain('Caramelo Furia ·ES (effetto condizionale)')
+    expect(t).toContain('Guscio Torrente ·ES (effetto periodico)')
+    expect(t).toContain('Foglielama + Rayo Solar ·ES (bonus dell\'Unione non valutato)')
   })
 
-  it('le alternative sono chiuse e "Usa come build attuale" copia la build', async () => {
+  it('le alternative sono chiuse e "Usa nel Consigliere" copia la build', async () => {
     const { wrapper: w, store } = await showPlan(base)
     expect(base.alternatives.length).toBeGreaterThan(0)
     const details = w.find('details.alternatives')
     expect(details.exists()).toBe(true)
     expect(details.attributes('open')).toBeUndefined()
-    await byText(w, 'button', 'Usa come build attuale').trigger('click')
+    await byText(w, 'button', 'Usa nel Consigliere').trigger('click')
     expect(store.state.currentBuild).toEqual(base.build)
     expect(store.state.currentBuild).not.toBe(base.build)
     expect(store.state.screen).toBe('advisor')
@@ -338,7 +338,7 @@ describe('risultato', () => {
 
   it('il totale è presentato come indice in scala logaritmica', async () => {
     const t = (await showPlan(base)).wrapper.find('.score-total').text()
-    expect(t).toContain('scala logaritmica')
+    expect(t).toContain('Scala logaritmica')
   })
 
   it('le alternative mostrano lo scarto dal piano, gli effetti non valutati e la stima', async () => {
@@ -517,11 +517,11 @@ describe('dati e info', () => {
 
   it('la navigazione in alto porta a Consigliere e Info', async () => {
     const { wrapper: w, store } = setup()
-    await byText(w, '.top-bar button', 'Consigliere').trigger('click')
+    await byText(w, '.top-nav button', 'Consigliere').trigger('click')
     expect(store.state.screen).toBe('advisor')
-    await byText(w, '.top-bar button', 'Info').trigger('click')
+    await byText(w, '.top-nav button', 'Info').trigger('click')
     expect(store.state.screen).toBe('about')
-    await byText(w, '.top-bar button', 'Piano').trigger('click')
+    await byText(w, '.top-nav button', 'Piano').trigger('click')
     expect(store.state.screen).toBe('pickMon')
   })
 
@@ -532,8 +532,8 @@ describe('dati e info', () => {
     expect(w.findAll('img')).toHaveLength(0)
   })
 
-  it('banner "DATI DI TEST" solo con i dati di prova', () => {
-    expect(setup({ isFixture: true }).wrapper.find('.fixture-banner').text()).toBe('DATI DI TEST: non sono dati del gioco')
+  it('banner "Dati di test" solo con i dati di prova', () => {
+    expect(setup({ isFixture: true }).wrapper.find('.fixture-banner').text()).toBe('Dati di test: non sono dati del gioco')
     expect(setup({ isFixture: false }).wrapper.find('.fixture-banner').exists()).toBe(false)
   })
 
@@ -744,7 +744,7 @@ describe('classifica', () => {
     const group = w.find('[aria-label="Difficoltà della classifica"]')
     expect(group.findAll('button').every(b => b.attributes('disabled') !== undefined)).toBe(true)
     expect(group.find('[aria-pressed="true"]').text()).toBe('✓ Normale')
-    expect(w.text()).toContain('La modalità senza fine del gioco è sempre a difficoltà Normale.')
+    expect(w.text()).toContain('La Sopravvivenza si gioca sempre a difficoltà Normale.')
     // la classifica del livello 0, anche con Incubo scelto per le altre modalità
     expect(w.findAll('.rank-card').map(c => c.text())).toEqual([expect.stringContaining('Squirtle')])
     await byText(w, '.rank-card button', 'Vedi la build').trigger('click')

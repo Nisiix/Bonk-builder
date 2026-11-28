@@ -68,7 +68,7 @@ const unmodeled = computed(() => {
   const seen = new Set<string>()
   const out: string[] = []
   for (const u of result.value?.score.unmodeled ?? []) {
-    const line = `Non valutato: ${props.names.source(u.source)} (${u.reason})`
+    const line = `${props.names.source(u.source)} (${u.reason})`
     if (!seen.has(line)) { seen.add(line); out.push(line) }
   }
   return out
@@ -96,9 +96,9 @@ const estimateNotes = computed(() => {
   const r = result.value
   if (!r?.score.estimated) return []
   const notes: string[] = []
-  if (ARMOR_IS_ESTIMATED) notes.push('Resistenza stimata: la formula dell\'armatura non è ancora verificata con il gioco.')
-  if (FUSION_IS_ESTIMATED && r.build.unions.length > 0) notes.push('Danno delle Unioni stimato: la formula delle fusioni non è ancora verificata con il gioco.')
-  if (!notes.length) notes.push('Punteggio stimato: alcune formule non sono ancora verificate con il gioco.')
+  if (ARMOR_IS_ESTIMATED) notes.push('Resistenza stimata: la formula dell\'armatura non è ancora verificata nel gioco.')
+  if (FUSION_IS_ESTIMATED && r.build.unions.length > 0) notes.push('Danno delle Unioni stimato: la formula delle fusioni non è ancora verificata nel gioco.')
+  if (!notes.length) notes.push('Punteggio stimato: alcune formule non sono ancora verificate nel gioco.')
   return notes
 })
 
@@ -123,65 +123,71 @@ const summary = (b: Build) => {
 <template>
   <div class="screen-stack plan">
     <Panel v-if="!result" title="Nessun piano">
-      <p>Scegli un Pokémon e un obiettivo, poi premi «Calcola».</p>
-      <PillButton color="purple" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
+      <p>Scegli un Pokémon e una modalità, poi premi «Calcola la build migliore».</p>
+      <PillButton color="primary" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
     </Panel>
     <template v-else>
-      <Panel :title="`${names.mon(result.build.monKey)} · ${OBJECTIVE_LABEL[objective]}`">
-        <p class="plan-context">
-          {{ result.build.map ? `Mappa: ${names.map(result.build.map)}` : 'Nessuna mappa (nemico neutro)' }}
-          · Difficoltà: {{ names.difficulty(result.build.difficulty ?? 0) }}
-          · Build di fine partita, Laboratorio al massimo
-        </p>
+      <section class="panel readout" aria-label="Riepilogo del piano">
+        <h2 class="panel__title">{{ names.mon(result.build.monKey) }} <span class="readout__mode">{{ OBJECTIVE_LABEL[objective] }}</span></h2>
+        <ul class="plan-context tag-list">
+          <li class="tag">{{ result.build.map ? `Mappa: ${names.map(result.build.map)}` : 'Nessuna mappa (nemico neutro)' }}</li>
+          <li class="tag">Difficoltà: {{ names.difficulty(result.build.difficulty ?? 0) }}</li>
+          <li class="tag">Fine partita, Laboratorio al massimo</li>
+        </ul>
         <ScoreBars :axes="result.score.axes" :objective="objective" />
         <p class="score-total">
-          Indice complessivo <strong>{{ formatIt(result.score.total, 2) }}</strong>
-          <span class="hint">(scala logaritmica: +0,1 ≈ +10%; serve solo a confrontare build con lo stesso obiettivo)</span>
+          <span class="score-total__label">Punteggio</span>
+          <strong class="score-total__value">{{ formatIt(result.score.total, 2) }}</strong>
+          <span class="hint">Scala logaritmica: +0,1 ≈ +10%. Confronta solo build della stessa modalità.</span>
         </p>
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
-      </Panel>
+        <div class="actions">
+          <PillButton color="primary" @click="store.useAsCurrent()">Usa nel Consigliere</PillButton>
+          <PillButton color="quiet" @click="store.go('pickMode')">Cambia modalità o mappa</PillButton>
+        </div>
+      </section>
 
-      <Panel title="Scheda">
-        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" :run="result.score" />
-      </Panel>
-
-      <Panel title="Build">
+      <Panel title="La build">
         <BuildCards :build="result.build" :data="store.data" :names="names" />
       </Panel>
 
-      <Panel :title="`Cosa fare in mappa · ${OBJECTIVE_LABEL[objective]}`" class="guide-panel">
-        <MapGuide :build="result.build" :data="store.data" :objective="objective" :names="names" />
-      </Panel>
-
       <details class="panel plan-order">
-        <summary>Ordine consigliato per completarla ({{ result.steps.length }} passi)</summary>
+        <summary>In che ordine prenderla <span class="summary__count">({{ result.steps.length }} passi)</span></summary>
         <ol class="plan-steps">
           <li v-for="st in result.steps" :key="`${st.kind}:${st.key}`" class="plan-step">
             <span class="plan-step__label">{{ st.order }}. {{ names.step(st) }}</span>
-            <span class="plan-step__why"><span aria-hidden="true">— </span>{{ st.why }}</span>
+            <span class="plan-step__why">{{ st.why }}</span>
           </li>
         </ol>
       </details>
 
-      <Panel title="Contributi principali">
+      <Panel title="Statistiche">
+        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" :run="result.score" />
+      </Panel>
+
+      <Panel title="Cosa fare in mappa" class="guide-panel">
+        <MapGuide :build="result.build" :data="store.data" :objective="objective" :names="names" />
+      </Panel>
+
+      <Panel title="Cosa pesa nel punteggio">
         <div class="top-contributions">
           <Contribution v-for="c in top" :key="c.source" :label="c.label" :delta="c.delta" :text="c.text" :tone="c.tone" />
         </div>
         <details v-if="rest.length" class="more">
-          <summary>Tutti i contributi ({{ contributions.length }})</summary>
+          <summary>Tutti i contributi <span class="summary__count">({{ contributions.length }})</span></summary>
           <div class="contrib-list">
             <Contribution v-for="c in rest" :key="c.source" :label="c.label" :delta="c.delta" :text="c.text" :tone="c.tone" />
           </div>
         </details>
       </Panel>
 
-      <Panel v-if="unmodeled.length" class="unmodeled">
-        <h2 class="panel__title"><span aria-hidden="true">⚠ </span>Effetti non valutati</h2>
+      <details v-if="unmodeled.length" class="panel unmodeled">
+        <summary><span class="warn-icon" aria-hidden="true">⚠</span>Effetti non valutati <span class="summary__count">({{ unmodeled.length }})</span></summary>
+        <p class="hint">Il calcolo non li conosce: sono fuori dal punteggio, ma non valgono zero.</p>
         <ul class="warn-list">
-          <li v-for="line in unmodeled" :key="line"><span aria-hidden="true">⚠ </span>{{ line }}</li>
+          <li v-for="line in unmodeled" :key="line">{{ line }}</li>
         </ul>
-        <p class="hint">Questi effetti non sono nel punteggio: non contano come zero, semplicemente il calcolo non li conosce.</p>
-      </Panel>
+      </details>
 
       <Panel v-if="economyWarn.length" class="unmodeled">
         <h2 class="panel__title"><span aria-hidden="true">⚠ </span>Economia della partita (stima)</h2>
@@ -204,15 +210,15 @@ const summary = (b: Build) => {
       </Panel>
 
       <details v-if="excluded.length" class="panel excluded">
-        <summary><span aria-hidden="true">⚠&nbsp;</span>Non considerati nel piano perché non valutabili ({{ excluded.length }})</summary>
+        <summary><span class="warn-icon" aria-hidden="true">⚠</span>Esclusi perché non valutabili <span class="summary__count">({{ excluded.length }})</span></summary>
+        <p class="hint">Il calcolo non sa quanto valgono e li ha lasciati fuori: potrebbero servire, valutali tu.</p>
         <ul class="warn-list">
-          <li v-for="line in excluded" :key="line"><span aria-hidden="true">⚠ </span>{{ line }}</li>
+          <li v-for="line in excluded" :key="line">{{ line }}</li>
         </ul>
-        <p class="hint">Il calcolo non sa quanto valgono, quindi non li ha messi nel piano: potrebbero comunque essere utili, valutali tu.</p>
       </details>
 
       <details v-if="result.alternatives.length" class="alternatives panel">
-        <summary>Alternative ({{ result.alternatives.length }})</summary>
+        <summary>Alternative <span class="summary__count">({{ result.alternatives.length }})</span></summary>
         <ul class="alt-list">
           <li v-for="(a, i) in result.alternatives" :key="i">
             <span>{{ summary(a.build) }}</span>
@@ -220,11 +226,6 @@ const summary = (b: Build) => {
           </li>
         </ul>
       </details>
-
-      <div class="actions">
-        <PillButton color="purple" @click="store.useAsCurrent()">Usa come build attuale</PillButton>
-        <PillButton color="yellow" @click="store.go('pickMode')">Cambia modalità o mappa</PillButton>
-      </div>
     </template>
   </div>
 </template>

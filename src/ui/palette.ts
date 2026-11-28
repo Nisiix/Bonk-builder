@@ -1,41 +1,46 @@
 import type { PkType } from '../engine/types'
 
-export const INK = '#ffffff'
-export const DARK_INK = '#1b2140'
-export const TOKEN_PURPLE = '#7a5cff'
-export const PANEL = '#1b2140'
+/**
+ * Colori di base dello stile "Laboratorio da campo": carta millimetrata chiara, inchiostro verde scuro,
+ * guscio corallo per le azioni principali e cobalto per le selezioni. I valori sono gli stessi di theme.css.
+ */
+export const INK = '#142824'
+export const WHITE = '#ffffff'
+export const SURFACE = '#ffffff'
+export const PAPER = '#e9efe9'
+export const GOOD = '#13805a'
+export const BAD = '#c3361f'
+export const SCREEN = '#0f2c27'
+export const SCREEN_INK = '#d6f5e3'
 
-export type PillColor = 'red' | 'green' | 'purple' | 'yellow'
+export type PillColor = 'primary' | 'secondary' | 'quiet'
 
-/** Fondo e testo di ogni pillola: il testo è scelto per un contrasto >= 4.5:1. */
+/** Fondo e testo di ogni pulsante: il testo è scelto per un contrasto >= 4.5:1. */
 export const PILL: Record<PillColor, { fill: string; text: string }> = {
-  red: { fill: '#ff5a5f', text: DARK_INK },
-  green: { fill: '#3ecf8e', text: DARK_INK },
-  // --purple (#7a5cff) non raggiunge 4.5:1 né con testo bianco (4.37) né scuro (3.59):
-  // la pillola usa una variante appena più scura con testo bianco.
-  purple: { fill: '#7054ff', text: INK },
-  yellow: { fill: '#ffd23f', text: DARK_INK },
+  primary: { fill: '#d93a26', text: WHITE },
+  secondary: { fill: '#2a4dd8', text: WHITE },
+  quiet: { fill: SURFACE, text: INK },
 }
 
 export const TYPE_COLORS: Record<PkType, { fill: string; text: string }> = {
-  normal: { fill: '#b8b8a8', text: DARK_INK },
-  fire: { fill: '#ff8a3a', text: DARK_INK },
-  water: { fill: '#5ba7ff', text: DARK_INK },
-  grass: { fill: '#5fd068', text: DARK_INK },
-  electric: { fill: '#ffd23f', text: DARK_INK },
-  ice: { fill: '#8be6ee', text: DARK_INK },
-  fighting: { fill: '#f26a5f', text: DARK_INK },
-  poison: { fill: '#c77be0', text: DARK_INK },
-  ground: { fill: '#d9b062', text: DARK_INK },
-  flying: { fill: '#a3b4ff', text: DARK_INK },
-  psychic: { fill: '#ff6fa8', text: DARK_INK },
-  bug: { fill: '#a8c937', text: DARK_INK },
-  rock: { fill: '#c2b06a', text: DARK_INK },
-  ghost: { fill: '#7a68c4', text: INK },
-  dragon: { fill: '#5b4fe0', text: INK },
-  dark: { fill: '#5a4a44', text: INK },
-  steel: { fill: '#9fb2c4', text: DARK_INK },
-  fairy: { fill: '#ffa6d9', text: DARK_INK },
+  normal: { fill: '#c4c1b0', text: INK },
+  fire: { fill: '#ff8a3a', text: INK },
+  water: { fill: '#5ba7ff', text: INK },
+  grass: { fill: '#5fd068', text: INK },
+  electric: { fill: '#ffd23f', text: INK },
+  ice: { fill: '#8be6ee', text: INK },
+  fighting: { fill: '#f26a5f', text: INK },
+  poison: { fill: '#c77be0', text: INK },
+  ground: { fill: '#d9b062', text: INK },
+  flying: { fill: '#a3b4ff', text: INK },
+  psychic: { fill: '#ff6fa8', text: INK },
+  bug: { fill: '#a8c937', text: INK },
+  rock: { fill: '#c2b06a', text: INK },
+  ghost: { fill: '#6a58b4', text: WHITE },
+  dragon: { fill: '#4b3fd0', text: WHITE },
+  dark: { fill: '#5a4a44', text: WHITE },
+  steel: { fill: '#9fb2c4', text: INK },
+  fairy: { fill: '#ffa6d9', text: INK },
 }
 
 function lin(c: number): number {
