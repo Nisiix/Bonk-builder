@@ -8,7 +8,7 @@ import {
 import type { DpsCtx, EnemyMix } from './combat'
 import { translate } from './i18n'
 import {
-  BOSS_DAMAGE_UNMODELED, BOSS_HITS_UNMODELED, CLASSIC_UNMODELED, DEFAULT_TIER, ENDLESS_UNMODELED, KO_UNMODELED, PRESSURE_UNMODELED, SPEED_UNMODELED,
+  BOSS_DAMAGE_UNMODELED, BOSS_HITS_UNMODELED, CLASSIC_UNMODELED, CLASSIC_ZONES, DEFAULT_TIER, ENDLESS_UNMODELED, KO_UNMODELED, PRESSURE_UNMODELED, SPEED_UNMODELED,
   difficultyOf, endlessTable, pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
 } from './pressure'
 import type { PressureInput, PressureResult } from './pressure'
@@ -198,7 +198,7 @@ function effectsAndStats(build: Build, data: GameData, objective: Objective, mon
   return out
 }
 
-function compute(build: Build, data: GameData, objective: Objective): Computed {
+function compute(build: Build, data: GameData, objective: Objective, guide: DeathGuide = KO_DEATH): Computed {
   const ix = indexOf(data)
   const unmodeled: Unmodeled[] = []
   const mon = ix.mons.get(build.monKey)
@@ -271,7 +271,7 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   }
   const run = simulateRun(build, data, objective, input, unmodeled)
   if (!run) return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
-  return { total: runScore(run, objective), axes, unmodeled, estimatedSources, run }
+  return { total: runScore(run, objective, CLASSIC_ZONES * (data.director?.stageSeconds ?? 1), guide), axes, unmodeled, estimatedSources, run }
 }
 
 /**
@@ -313,23 +313,35 @@ export const PRESSURE_SOURCE = 'pressione dei nemici'
  */
 export const RUN_TIEBREAK = 0.01
 /**
- * Speedrun: una corsa in cui si muore prima della vittoria vale questo in meno (sempre sotto qualsiasi corsa
- * completata): il tempo della classifica esiste solo con la vittoria.
+ * Speedrun e KO: una corsa in cui si muore prima della vittoria (o, per i KO, prima della fine della partita
+ * classica) vale questo in meno, sempre sotto qualsiasi corsa completata: il personaggio deve sopravvivere.
  */
 export const DEATH_PENALTY = 20
 
+/** KO: penalità e peso della frazione sopravvissuta per una corsa in cui si muore nella partita classica. */
+export interface DeathGuide { penalty: number; weight: number }
+/** Il punteggio vero dei KO (lo stesso dello Speedrun). */
+export const KO_DEATH: DeathGuide = { penalty: DEATH_PENALTY, weight: 1 }
+
 /**
  * Punteggio dalla simulazione:
- * - KO (classifica «más bajas»): ln(KO); i KO contano anche se si muore (come nel gioco), quindi nessuna penalità.
+ * - KO (classifica «más bajas»): ln(KO). Il gioco conta i KO anche se si muore, ma il personaggio deve
+ *   sopravvivere (regola del motore): morire nella partita classica vale DEATH_PENALTY in meno più ln(frazione
+ *   della partita classica, `classicSec`, sopravvissuta). Morire nella Prórroga, dopo la vittoria, non è morire:
+ *   si perde solo il premio (simulateKos la dà per completata).
  * - Sopravvivenza (classifica della modalità senza fine): ln(secondi sopravvissuti).
  * - Speedrun: −ln(secondi della corsa); se si muore, DEATH_PENALTY in meno più ln(frazione di corsa sopravvissuta).
- * Sempre + RUN_TIEBREAK × margine.
+ * Sempre + RUN_TIEBREAK × margine. `guide` (solo KO) cambia penalità e peso della frazione sopravvissuta delle
+ * corse in cui si muore: serve solo a guidare la ricerca dell'ottimizzatore, il punteggio mostrato usa KO_DEATH.
  */
-function runScore(r: PressureResult, objective: Objective): number {
+export function runScore(r: PressureResult, objective: Objective, classicSec: number, guide: DeathGuide = KO_DEATH): number {
   const ln = (x: number) => Math.log(Math.max(x, 1e-6))
   const tie = RUN_TIEBREAK * r.margin
   if (objective === 'survival') return ln(Math.max(1, r.survivedSec)) + tie
-  if (objective === 'damage') return ln(Math.max(1, r.kos)) + tie
+  if (objective === 'damage') {
+    const kos = ln(Math.max(1, r.kos))
+    return (r.completed ? kos : kos - guide.penalty + guide.weight * ln(Math.min(1, r.survivedSec / classicSec))) + tie
+  }
   const run = Number.isFinite(r.runSec) ? r.runSec! : 1e9
   return (r.completed ? -ln(run) : -ln(run) - DEATH_PENALTY + ln(r.survivedSec / run)) + tie
 }
@@ -366,8 +378,8 @@ function sumLog(axes: { dps: number; ehp: number; clear: number }, objective: Ob
 }
 
 /** Punteggio totale senza contributi: veloce, per le ricerche (Task 7). */
-export function scoreTotal(build: Build, data: GameData, objective: Objective): number {
-  return compute(build, data, objective).total
+export function scoreTotal(build: Build, data: GameData, objective: Objective, guide: DeathGuide = KO_DEATH): number {
+  return compute(build, data, objective, guide).total
 }
 
 /** Punteggio totale ed effetti non valutati, senza contributi (per l'ottimizzatore). */

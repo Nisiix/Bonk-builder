@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { PRESSURE_SOURCE, DEATH_PENALTY, evaluate } from '../../src/engine/objectives'
+import { PRESSURE_SOURCE, DEATH_PENALTY, evaluate, runScore } from '../../src/engine/objectives'
 import {
   BOSS_DAMAGE_UNMODELED, BOSS_HITS_TO_SURVIVE, BOSS_HITS_UNMODELED, CLASSIC_ZONES, DEFAULT_TIER, PRESSURE_STEP,
   SWARM_SECONDS, bossBiggestHit, bossFightSeconds, difficultyOf, endlessTable, overtimeMult, overtimeSteps,
@@ -60,7 +60,7 @@ describe('KO della classifica', () => {
     const r = simulateKos(data, tab, input({ taken: 0 }))
     expect(r.kos).toBe(0)
   })
-  test('i KO contano anche se si muore: morire prima dà meno KO, senza penalità', () => {
+  test('nella simulazione i KO contano anche se si muore: morire prima dà meno KO (la penalità è nel punteggio)', () => {
     const late = simulateKos(data, tab, input({ clearDps: 400, taken: 0.02 }))
     const early = simulateKos(data, tab, input({ clearDps: 400, taken: 1 }))
     expect(early.completed).toBe(false)
@@ -86,12 +86,31 @@ describe('KO della classifica', () => {
     // la vita dei nemici cresce di round in round
     expect(steps.at(-1)!.hp).toBeGreaterThan(steps[0]!.hp * o.hpPerMin ** ((o.roundSecs * o.maxRounds - PRESSURE_STEP) / 60) * 0.99)
   })
-  test('KO dalla valutazione: nessuna penalità per la morte, KO della Prórroga inclusi', () => {
-    const g = evaluate(glass, data, 'damage'), s = evaluate(sturdy, data, 'damage')
+  test('KO dalla valutazione: morire nella partita classica costa DEATH_PENALTY; KO della Prórroga inclusi', () => {
+    // colpi dei boss enormi (tetto 0.4, numeri inventati): nessuna build regge il primo guardiano
+    const brutal: GameData = { ...data, bossStrikes: { ...data.bossStrikes!, bossDmg: 1e6, hits: [[1, 0.1, 0.4]] } }
+    const g = evaluate(sturdy, brutal, 'damage'), s = evaluate(sturdy, data, 'damage')
     expect(g.completed).toBe(false)
+    expect(s.completed).toBe(true)
     expect(s.kos!).toBeGreaterThan(g.kos!)
-    expect(g.total).toBeCloseTo(Math.log(g.kos!), 9)
+    const classic = CLASSIC_ZONES * data.director!.stageSeconds
+    expect(g.total).toBeCloseTo(Math.log(Math.max(1, g.kos!)) - DEATH_PENALTY + Math.log(Math.max(1e-6, g.survivedSec! / classic)), 9)
+    expect(s.total).toBeCloseTo(Math.log(s.kos!) + 0.01 * s.margin!, 9)
+    expect(s.total - g.total).toBeGreaterThan(DEATH_PENALTY)
     expect(s.unmodeled.some(u => u.source === PRESSURE_SOURCE && u.reason.includes('Prórroga'))).toBe(true)
+  })
+  test('KO: chi muore con più KO perde contro chi sopravvive con meno', () => {
+    const classic = CLASSIC_ZONES * data.director!.stageSeconds
+    // muore a un secondo dalla fine della partita classica con 100 volte i KO di chi la completa
+    const dies = { kos: 1e6, completed: false, survivedSec: classic - 1, margin: 1 }
+    const few = { kos: 1e4, completed: true, survivedSec: classic, margin: 0 }
+    expect(runScore(few, 'damage', classic)).toBeGreaterThan(runScore(dies, 'damage', classic))
+    // tra due morti vale ancora di più chi fa più KO e chi resiste di più
+    expect(runScore(dies, 'damage', classic)).toBeGreaterThan(runScore({ ...dies, kos: 1e5 }, 'damage', classic))
+    expect(runScore(dies, 'damage', classic)).toBeGreaterThan(runScore({ ...dies, survivedSec: classic / 2 }, 'damage', classic))
+    // morire nella Prórroga dopo la vittoria non è morire: simulateKos la dà per completata
+    const strong = input({ clearDps: 1e15, taken: 0, meterDps: 1e15, bossDps: 1e15 })
+    expect(simulateKos(data, tab, strong).completed).toBe(true)
   })
   test('senza mappa: nessuna simulazione, segnalata', () => {
     const e = evaluate({ ...sturdy, map: undefined }, data, 'damage')
@@ -210,14 +229,23 @@ describe('lotte con i boss: reggere i colpi più forti', () => {
     // senza controllo (nessuna mitigazione passata) la stessa build finisce
     expect(simulateSpeedrun(harsh, hTab, { ...strong(), mitigate: undefined })!.completed).toBe(true)
   })
-  test('KO: chi non regge il primo guardiano muore a fine zona 1 e tiene i KO fatti fin lì', () => {
+  test('KO: chi non regge il primo guardiano nemmeno andandoci subito resta a fare KO e muore in zona 1; scudo lo salva', () => {
     const fails = simulateKos(harsh, hTab, strong())
     const ok = simulateKos(harsh, hTab, strong({ shieldMax: 0.3 }))
     expect(fails.completed).toBe(false)
-    expect(fails.survivedSec).toBeCloseTo(data.director!.stageSeconds, 9)
+    expect(fails.survivedSec).toBeLessThanOrEqual(data.director!.stageSeconds)
     expect(fails.kos).toBeGreaterThan(0)
-    expect(fails.kos).toBeLessThan(ok.kos)
     expect(ok.completed).toBe(true)
+    expect(ok.kos).toBeGreaterThan(0)
+  })
+  test('KO: il guardiano si sveglia quando vuoi, quindi si va da lui prima che le ondate tolgano i PS per reggerlo', () => {
+    const base = input({ clearDps: 400, taken: 0.01, meterDps: 2000, bossDps: 2000, stats: { maxHp: 100, shieldMax: 30 } })
+    // senza controllo dei colpi si resta tutta la zona e le ondate uccidono; col controllo si parte prima e si completa
+    const stays = simulateKos(harsh, hTab, base), leaves = simulateKos(harsh, hTab, { ...base, mitigate: same })
+    expect(stays.completed).toBe(false)
+    expect(leaves.completed).toBe(true)
+    // i PS servono per i colpi: a fine partita classica restano almeno quelli per tre colpi del guardiano 3
+    expect(leaves.margin).toBeGreaterThan(0)
   })
   test('dalla valutazione: colpi nei dati → controllo segnalato con quel che resta fuori; senza → danno dei boss non valutato', () => {
     const brutal: GameData = { ...data, bossStrikes: { ...k, bossDmg: 1e6, hits: [[1, 0.1, 0.4]] } }
@@ -309,6 +337,10 @@ describe('difficoltà', () => {
     const runs = [0, 2].map(t => evaluate({ ...sturdy, difficulty: t }, data, 'speed'))
     expect(runs[1]!.runSec!).toBeGreaterThan(runs[0]!.runSec!)
     expect(runs[1]!.total).toBeLessThan(runs[0]!.total)
+  })
+  test("KO: l'ottimizzatore trova una build che completa la partita classica", () => {
+    const r = optimize(data, { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false, map: 'prato', beamWidth: 10 })
+    expect(r.score.completed).toBe(true)
   })
   test("la richiesta all'ottimizzatore porta la difficoltà nella build", () => {
     const req = { monKey: 'bulbasaur', objective: 'damage' as const, level: 40, fourthSlot: false, map: 'prato', beamWidth: 10 }

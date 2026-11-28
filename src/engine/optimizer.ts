@@ -1,7 +1,7 @@
 import { FUSION_IS_ESTIMATED, FUSION_MAX_STARS } from './combat'
 import type { Unmodeled } from './effects'
-import { MAX_UNIONS, evaluate, moveLevelOf, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
-import type { ScoreBreakdown } from './objectives'
+import { KO_DEATH, MAX_UNIONS, evaluate, moveLevelOf, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
+import type { DeathGuide, ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
 import { MOVE_LEVEL } from './stats'
 import type { Build, GameData, ItemDef, Objective, RelicDef, VitaminDef } from './types'
@@ -148,6 +148,8 @@ interface Ctx {
   slots: number
   /** Mosse apprendibili (ordinate). */
   learnable: string[]
+  /** Punteggio delle corse KO in cui si muore usato dalla ricerca (vedi optimize). */
+  guide: DeathGuide
   /** Candidati esclusi perché non valutabili (vedi OptimizeResult.excluded), per chiave sorgente+motivo. */
   excluded: Map<string, Unmodeled>
 }
@@ -185,7 +187,7 @@ function keyOf(d: Draft): string {
 }
 
 function finish(ctx: Ctx, d: Draft, key: string): State {
-  const raw = scoreTotal(toBuild(ctx, d), ctx.data, ctx.objective)
+  const raw = scoreTotal(toBuild(ctx, d), ctx.data, ctx.objective, ctx.guide)
   const size = d.moves.length + d.levels.reduce((a, n) => a + n - 1, 0) + d.unions.length + d.copies + d.relics.length + d.doses.reduce((a, n) => a + n, 0) + d.stars.reduce((a, n) => a + n - 1, 0)
   return { ...d, key, size, score: Number.isNaN(raw) ? -Infinity : raw }
 }
@@ -595,6 +597,21 @@ function planSteps(data: GameData, build: Build, score: ScoreBreakdown, objectiv
  * stati secondo scoreTotal; pareggi risolti con meno elementi, poi chiave canonica (deterministico).
  */
 export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
+  const first = search(data, req, KO_DEATH)
+  if (req.objective !== 'damage' || first.score.completed === undefined) return first
+  // KO: il personaggio deve sopravvivere, ma le fasi golose vedono soprattutto build incomplete che muoiono (lo
+  // scudo di una Reliquia arriva per ultimo), e col punteggio vero la ricerca le ordina male. Si cerca anche coi
+  // soli KO (senza penalità) e, se si muore ancora, pesando di più quanto si resiste; vince il punteggio vero.
+  const runs = [first, search(data, req, KO_SEARCH_KILLS)]
+  if (runs.every(r => r.score.completed === false)) runs.push(search(data, req, KO_SEARCH_SURVIVE))
+  return runs.reduce((a, b) => (b.score.total > a.score.total ? b : a))
+}
+
+/** Ricerche KO in più (scelte del motore, solo per la ricerca): soli KO, oppure molto peso a quanto si resiste. */
+export const KO_SEARCH_KILLS: DeathGuide = { penalty: 0, weight: 0 }
+export const KO_SEARCH_SURVIVE: DeathGuide = { penalty: KO_DEATH.penalty, weight: 5 }
+
+function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): OptimizeResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
   const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : DEFAULT_BEAM_WIDTH
@@ -605,7 +622,7 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
     data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map(),
     // la modalità senza fine del gioco è sempre a difficoltà Normale: la Sopravvivenza non porta un livello
     difficulty: req.objective === 'survival' ? undefined : req.difficulty,
-    vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable,
+    vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable, guide,
   }
 
   const itemKeys = new Set(data.items.map(i => i.key))

@@ -24,7 +24,7 @@
  * Non valutati: vedi PRESSURE_UNMODELED e le liste per modalità. Il gioco può rappresentare più nemici con uno
  * solo (peso) quando i vivi superano il tetto di quelli disegnati: qui ogni nemico conta uno (Prórroga a parte).
  */
-import type { DifficultyDef, DirectorDef, GameData, PkType, StatBlock } from './types'
+import type { BossStrikeDef, DifficultyDef, DirectorDef, GameData, PkType, StatBlock } from './types'
 
 export const PRESSURE_STEP = 10
 export const CLASSIC_ZONES = 3
@@ -54,7 +54,7 @@ export const CLASSIC_UNMODELED: readonly string[] = [
 ]
 /** KO: cosa del conteggio del gioco resta fuori. */
 export const KO_UNMODELED: readonly string[] = [
-  'KO: si resta in ogni zona fino all\'inizio dello sciame finale; restare a fare KO nello sciame non valutato',
+  'KO: si resta in ogni zona fino all\'inizio dello sciame finale, o si va prima dal guardiano se serve per reggerne i colpi; restare a fare KO nello sciame e ondate durante le lotte coi guardiani non valutati',
   'Prórroga: marea (PS persi al secondo), sigilli e offerte non valutati; si incassa alla fine dell\'ultimo round superato',
 ]
 /** Speedrun: cosa della durata della corsa resta fuori. */
@@ -100,6 +100,8 @@ export interface PressureTable {
   mix: { hp: number; dmg: number; cost: number }
   /** Passi della Prórroga per secondo d'inizio (in cache). */
   overtime: Map<number, Step[]>
+  /** Danno del direttore per i colpi dei boss, per zona e secondo (in cache). */
+  bossDmg: Map<number, number>
 }
 
 /** Media pesata dei nemici della mappa: vita base, danno base e costo in crediti. null senza nemici noti. */
@@ -211,7 +213,7 @@ export function pressureTable(data: GameData, mapKey: string, tier = DEFAULT_TIE
       zoneEnd.push(steps.length)
       for (let t = d.stageSeconds + PRESSURE_STEP / 2; t < d.stageSeconds + SWARM_SECONDS; t += PRESSURE_STEP) steps.push(classicStep(d, mix, diff, tier, z, t))
     }
-    out = { steps, zoneStart, zoneEnd, d, tier, diff, mix, overtime: new Map(), ...fightsOf(data, mapKey, d, diff) }
+    out = { steps, zoneStart, zoneEnd, d, tier, diff, mix, overtime: new Map(), bossDmg: new Map(), ...fightsOf(data, mapKey, d, diff) }
   }
   byMap.set(key, out)
   return out
@@ -316,6 +318,7 @@ export interface PressureInput {
   meterDps?: number
   bossDps?: number
   /** Colpo di un boss dopo tipi (primo tipo del boss), armatura e modificatori del danno subito; senza: nessun controllo. */
+  /** Danno di un colpo dei boss dopo tipi, armatura e modificatori: un prodotto di moltiplicatori (lineare in `raw`). */
   mitigate?: (raw: number, type: PkType | undefined) => number
 }
 
@@ -421,33 +424,84 @@ function exhausted(f: NonNullable<GameData['bossFights']>, secs: number, t: numb
  * tipi, armatura e modificatori; almeno minimo × PS, al più tetto × PS). null senza colpi nei dati o senza `mitigate`.
  */
 export function bossBiggestHit(data: GameData, tab: PressureTable, fight: Fight, t: number, input: PressureInput): number | null {
-  const k = data.bossStrikes
-  if (!k || !input.mitigate || !fight.dmg?.length) return null
-  // danno del direttore della zona a quel momento (stessa formula dei nemici, senza la statistica della mappa)
-  const zoneDmg = classicStep(tab.d, { hp: 1, dmg: 1, cost: 1 }, tab.diff, tab.tier, fight.zone, t).dmg
-  const maxHp = input.stats.maxHp
+  const sh = data.bossStrikes && input.mitigate && fight.dmg?.length ? shapeOf(data.bossStrikes, tab, input, fight) : null
+  if (!sh) return null
+  const zd = zoneDmgOf(tab, fight.zone, t)
   let worst = 0
-  fight.dmg.forEach((base, i) => {
-    for (const [mult, floor, cap] of k.hits) {
-      const raw = base * zoneDmg * k.bossDmg * mult!
-      const d = Math.max(0, input.mitigate!(raw, fight.types?.[i]))
-      const tierFloor = floor! >= k.bigFloor ? floor! : floor! * at(tab.tier, k.strikeTier)
-      const least = maxHp * tierFloor * (1 - k.floorMitigation * (raw > 0 ? 1 - Math.min(1, d / raw) : 0))
-      worst = Math.max(worst, Math.min(Math.max(d, least), cap! * maxHp))
-    }
-  })
+  for (let j = 0; j < sh.a.length; j++) worst = Math.max(worst, Math.min(Math.max(sh.a[j]! * zd, sh.least[j]!), sh.cap[j]!))
   return worst
 }
 
-/** La build regge BOSS_HITS_TO_SURVIVE colpi più forti di fila (PS massimi + scudo)? null senza controllo. */
-function survivesBoss(data: GameData, tab: PressureTable, fight: Fight, t: number, input: PressureInput): boolean | null {
-  const hit = bossBiggestHit(data, tab, fight, t, input)
-  return hit === null ? null : BOSS_HITS_TO_SURVIVE * hit < input.stats.maxHp + input.stats.shieldMax
+/** Danno del direttore della zona a `t` s (stessa formula dei nemici, senza la statistica della mappa); in cache. */
+function zoneDmgOf(tab: PressureTable, zone: number, t: number): number {
+  const key = zone * 1e6 + t
+  let v = tab.bossDmg.get(key)
+  if (v === undefined) { v = classicStep(tab.d, { hp: 1, dmg: 1, cost: 1 }, tab.diff, tab.tier, zone, t).dmg; tab.bossDmg.set(key, v) }
+  return v
+}
+
+interface Shape { a: number[]; least: number[]; cap: number[] }
+const shapes = new WeakMap<PressureInput, Map<Fight, Shape>>()
+/**
+ * Colpi di un guardiano per una build, per candidato e colpo: il danno che arriva è a × danno del direttore (a =
+ * statistica × bossDmg × moltiplicatore × frazione che arriva; `mitigate` è un prodotto di moltiplicatori, quindi
+ * basta valutarla su 1), il minimo e il tetto in PS non dipendono dal tempo. In cache per simulazione.
+ */
+function shapeOf(k: BossStrikeDef, tab: PressureTable, input: PressureInput, fight: Fight): Shape {
+  let byFight = shapes.get(input)
+  if (!byFight) { byFight = new Map(); shapes.set(input, byFight) }
+  let sh = byFight.get(fight)
+  if (sh) return sh
+  sh = { a: [], least: [], cap: [] }
+  const maxHp = input.stats.maxHp, tierK = at(tab.tier, k.strikeTier)
+  fight.dmg!.forEach((base, i) => {
+    const f = Math.max(0, input.mitigate!(1, fight.types?.[i]))
+    for (const [mult, floor, cap] of k.hits) {
+      const tierFloor = floor! >= k.bigFloor ? floor! : floor! * tierK
+      sh!.a.push(base * k.bossDmg * mult! * f)
+      sh!.least.push(maxHp * tierFloor * (1 - k.floorMitigation * (1 - Math.min(1, f))))
+      sh!.cap.push(cap! * maxHp)
+    }
+  })
+  byFight.set(fight, sh)
+  return sh
 }
 
 /**
- * KO (classifica «más bajas»): si resta in ogni zona stageSeconds s (il guardiano a fine zona); i KO contano
- * anche se si muore. Con santuario, leggendario e dati della Prórroga: lotta col leggendario, poi round della
+ * La build regge BOSS_HITS_TO_SURVIVE colpi più forti di fila con i PS (e lo scudo) che ha ora, `hp`? I PS
+ * passano da una zona all'altra senza cure (gioco). null senza controllo.
+ */
+function survivesBoss(data: GameData, tab: PressureTable, fight: Fight, t: number, input: PressureInput, hp: number): boolean | null {
+  const hit = bossBiggestHit(data, tab, fight, t, input)
+  return hit === null ? null : BOSS_HITS_TO_SURVIVE * hit < hp
+}
+
+/**
+ * Zona dei KO: si resta fino a stageSeconds, ma il guardiano si sveglia quando vuoi (gioco), quindi si va da lui
+ * prima che i PS scendano sotto quel che serve per reggere i suoi colpi (passo per passo: il passo che li
+ * porterebbe sotto non si gioca). Se già adesso non si reggerebbero, andarci prima non salva: si resta a fare KO.
+ * Senza controllo dei colpi si resta tutta la zona. Restituisce i KO e i secondi giocati.
+ */
+function runKoZone(data: GameData, r: Run, tab: PressureTable, zone: number, input: PressureInput, g: Fight | undefined): { kos: number; secs: number } {
+  const secs = tab.d.stageSeconds
+  const check = (t: number) => (g ? survivesBoss(data, tab, g, t, input, r.hp) : null)
+  let kos = 0, done = 0, canLeave = check(0) === true
+  for (let i = tab.zoneStart[zone]!; done < secs - 1e-9 && !r.dead; i++) {
+    const dt = Math.min(PRESSURE_STEP, secs - done)
+    const before = { ...r }
+    const k = advance(r, tab.steps[i]!, dt, input, tab.d, tab.diff.enemyAmount)
+    const ok = !r.dead && check(done + dt) === true
+    if (canLeave && !ok) { Object.assign(r, before); break }
+    canLeave = ok
+    kos += k
+    done += dt
+  }
+  return { kos, secs: done }
+}
+
+/**
+ * KO (classifica «más bajas»): si resta in ogni zona stageSeconds s, o meno se serve per reggere il guardiano (vedi
+ * runKoZone); i KO contano anche se si muore (il punteggio però penalizza la morte, vedi runScore). Con santuario, leggendario e dati della Prórroga: lotta col leggendario, poi round della
  * Prórroga; si incassa alla fine dell'ultimo round superato vivi (KO del round × moltiplicatore), oppure, se
  * conviene, si muore nel round e i suoi KO contano senza moltiplicatore.
  */
@@ -455,10 +509,11 @@ export function simulateKos(data: GameData, tab: PressureTable, input: PressureI
   const r = newRun(input)
   let kos = 0
   for (let z = 0; z < CLASSIC_ZONES && !r.dead; z++) {
-    kos += runZone(r, tab, z, input)
-    // guardiano a fine zona: se non regge i suoi colpi, la partita finisce lì (i KO fatti contano)
     const g = tab.guardians?.[z]
-    if (!r.dead && g && survivesBoss(data, tab, g, tab.d.stageSeconds, input) === false) { r.dead = true; r.min = 0 }
+    const zone = runKoZone(data, r, tab, z, input, g)
+    kos += zone.kos
+    // lotta col guardiano: se non regge i suoi colpi nemmeno andandoci prima, la partita finisce lì (i KO fatti contano)
+    if (!r.dead && g && survivesBoss(data, tab, g, zone.secs, input, r.hp) === false) { r.dead = true; r.min = 0 }
     // la zona dopo (e il santuario) si apre con nuovi nemici; i PS restano (gioco)
     r.alive = 0
   }
@@ -498,7 +553,7 @@ export function simulateSpeedrun(data: GameData, tab: PressureTable, input: Pres
   for (let z = 0; z < CLASSIC_ZONES && !r.dead; z++) {
     if (!Number.isFinite(times[z]!)) { r.dead = true; r.min = 0; break }
     // il guardiano si sveglia a inizio zona: se non regge i suoi colpi, la corsa finisce lì
-    if (survivesBoss(data, tab, tab.guardians[z]!, 0, input) === false) { r.dead = true; r.min = 0; break }
+    if (survivesBoss(data, tab, tab.guardians[z]!, 0, input, r.hp) === false) { r.dead = true; r.min = 0; break }
     kos += runZone(r, tab, z, input, times[z]!)
     // la zona dopo si apre con nuovi nemici
     r.alive = 0
