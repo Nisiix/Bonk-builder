@@ -227,10 +227,14 @@ describe('regole della Macchina di Bill e del round 2', () => {
     const sig: GameData = { ...data, fusions: [...data.fusions, { key: 'fu-9', kind: 'signature', moves: ['growth', 'tackle'], type: 'grass', cls: 'special', cd: 3, power: 1, hits: 2, name: 'Prueba', desc: 'Fusión de prueba.' }] }
     expect(validUnions(b, sig).map(u => u.fusion.key)).toEqual(['fu-9'])
   })
-  test('stati con danno nel tempo (bruciatura, veleno, maledizione): non valutati, mai 0 silenzioso', () => {
+  test('stati con danno nel tempo (bruciatura, veleno, maledizione): valutati come stima, non più «non valutati»', () => {
     const r = evaluate({ ...base, moves: ['ember'] }, data, 'damage')
-    expect(r.unmodeled).toContainEqual({ source: 'ember', reason: 'danno nel tempo dello stato (burn) non valutato' })
-    expect(evaluate({ ...base, moves: ['tackle'] }, data, 'damage').unmodeled.some(u => u.reason.includes('danno nel tempo'))).toBe(false)
+    expect(r.unmodeled.some(u => u.source === 'ember')).toBe(false)
+    expect(r.estimatedSources).toContain('ember')
+    // senza archetipi (nessun miglioramento atteso) resta stima solo la mossa con lo stato
+    const noArch = { ...data, archetypes: undefined }
+    expect(evaluate({ ...base, moves: ['tackle'] }, noArch, 'damage').estimatedSources).not.toContain('tackle')
+    expect(evaluate({ ...base, moves: ['ember'] }, noArch, 'damage').estimatedSources).toContain('ember')
   })
   test('Speedrun: con la mappa il tempo della corsa viene dalle lotte con i boss; senza mappa i pesi', async () => {
     const { SPEED_UNMODELED } = await import('../../src/engine/pressure')

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { economyRows } from '../../engine/economy'
 import { buildStats } from '../../engine/objectives'
 import type { ScoreBreakdown } from '../../engine/objectives'
 import type { Build, GameData, Objective } from '../../engine/types'
@@ -8,7 +9,7 @@ import { formatIt } from '../format'
 const props = defineProps<{
   build: Build; data: GameData; objective: Objective; axes: ScoreBreakdown['axes']
   /** Simulazione delle ondate (assente senza mappa). */
-  run?: Pick<ScoreBreakdown, 'kos' | 'survivedSec' | 'completed' | 'runSec'>
+  run?: Pick<ScoreBreakdown, 'kos' | 'survivedSec' | 'completed' | 'runSec' | 'econ'>
 }>()
 
 const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
@@ -40,6 +41,8 @@ const rows = computed(() => {
       )
     }
   }
+  // economia della partita classica (stima): Poké Ball aperte e livello raggiunto
+  if (run?.econ) out[0]!.items.push(...economyRows(run.econ))
   if (s) {
     out.push({ group: 'Attacco', items: [
       { label: 'Danno', value: times(s.damage) },

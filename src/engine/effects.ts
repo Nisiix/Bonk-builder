@@ -1,5 +1,6 @@
+import { RUNTIME_EFFECTS } from '../../data/runtime-effects'
 import { specialEffects } from '../../data/special-effects'
-import { computeBaseStats, growthStage, lineStatsMon } from './stats'
+import { ENDGAME_LEVEL, computeBaseStats, growthStage, lineStatsMon } from './stats'
 import type { Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, PkType, RelicDef, SpeciesExtra, StatBlock, StatKey, VitaminDef } from './types'
 
 export interface EffectCtx {
@@ -113,29 +114,94 @@ export function baseStatsFor(build: Build, data: GameData, mon: Mon): StatBlock 
 
 /**
  * Ogni livello di vitamina somma la rarità dell'offerta all'accumulo (comune 1; poi 1,2 / 1,45 / 1,75 / 2,1).
- * La rarità è tirata a caso: il motore conta ogni livello a rarità comune (valore minimo garantito).
+ * La rarità è tirata a caso: il motore conta ogni livello a rarità comune (valore minimo garantito), più il
+ * guadagno ATTESO della fortuna (luckRarityBonus).
  */
 export const VITAMIN_LEVEL_ACC = 1
 
+/** Valori delle rarità delle offerte (gioco): comune, non comune, rara, epica, leggendaria. */
+export const RARITY_VALUES = [1, 1.2, 1.45, 1.75, 2.1] as const
+/**
+ * Valore atteso della rarità di un'offerta (gioco): pesi 70/(1+s), 24(1+0,5s), 5(1+s)² × l(3,10),
+ * 0,9(1+s)³ × l(8,18), 0,12(1+s)⁴ × l(14,26), con s = fortuna/100, c = livello + fortuna/8 + (zona − 1) × 12 e
+ * l(a,b) = limitato tra 0 e 1 di (c − a)/(b − a).
+ */
+export function expectedRarity(luck: number, level: number, stage: number): number {
+  const sl = Math.max(0, luck) / 100
+  const c = level + Math.max(0, luck) / 8 + (stage - 1) * 12
+  const l = (a: number, b: number) => Math.min(1, Math.max(0, (c - a) / (b - a)))
+  const w = [70 / (1 + sl), 24 * (1 + 0.5 * sl), 5 * (1 + sl) ** 2 * l(3, 10), 0.9 * (1 + sl) ** 3 * l(8, 18), 0.12 * (1 + sl) ** 4 * l(14, 26)]
+  const tot = w.reduce((a, x) => a + x, 0)
+  return w.reduce((a, x, i) => a + x * RARITY_VALUES[i]!, 0) / tot
+}
+/**
+ * Guadagno atteso della fortuna su un livello di vitamina: media sui livelli 1..ENDGAME_LEVEL di
+ * E[rarità | fortuna] − E[rarità | 0], con la zona che sale con il livello (ipotesi del motore: le tre zone
+ * divise in parti uguali sui livelli). 0 senza fortuna.
+ */
+const luckCache = new Map<number, number>()
+export function luckRarityBonus(luck: number): number {
+  if (!(luck > 0)) return 0
+  const hit = luckCache.get(luck)
+  if (hit !== undefined) return hit
+  if (luckCache.size > 1000) luckCache.clear()
+  let sum = 0
+  for (let lv = 1; lv <= ENDGAME_LEVEL; lv++) {
+    const stage = 1 + Math.floor((lv - 1) * 3 / ENDGAME_LEVEL)
+    sum += expectedRarity(luck, lv, stage) - expectedRarity(0, lv, stage)
+  }
+  luckCache.set(luck, sum / ENDGAME_LEVEL)
+  return sum / ENDGAME_LEVEL
+}
+
 /** Mod di una vitamina con `levels` livelli, come il gioco: per × acc (add) o 1 + per × acc (mul), più gli extra. */
-export function vitaminModsOf(v: VitaminDef, levels: number): Mod[] {
-  const acc = levels * VITAMIN_LEVEL_ACC
+export function vitaminModsOf(v: VitaminDef, levels: number, accPerLevel = VITAMIN_LEVEL_ACC): Mod[] {
+  const acc = levels * accPerLevel
   const r = v.per * acc
   return [v.kind === 'add' ? { stat: v.stat, add: r } : { stat: v.stat, mul: 1 + r }, ...(v.extra ?? []).map(e => ({ stat: e.stat, mul: 1 + e.mul * acc }))]
 }
 
 /**
- * Statistiche che il punteggio usa. Un mod su un'altra statistica (oro, esperienza, fortuna, stati,
- * difficoltà, …) non cambia il punteggio: la sorgente lo dichiara come "non valutato" invece di contarlo 0.
+ * Statistiche che il punteggio usa (statistiche del combattimento, della simulazione delle ondate e degli effetti
+ * a runtime di runtime.ts). Le altre sono neutre (NEUTRAL_STATS), di economia (ECONOMY_STATS) o non valutate.
  */
 export const SCORED_STATS: ReadonlySet<StatKey> = new Set<StatKey>([
   'maxHp', 'regen', 'armor', 'evasion', 'shieldMax', 'moveSpeed', 'damage', 'physical', 'special', 'attackSpeed',
   'projectiles', 'area', 'duration', 'critChance', 'critDamage', 'lifesteal', 'eliteDamage', 'healing', 'superEffective', 'megaCrit',
+  // simulazione delle ondate: vita e quantità dei nemici, élite
+  'difficulty', 'enemyAmount', 'eliteSpawn',
+  // effetti a runtime: spine, stati e loro danno, retroceso, rimbalzi, fortuna (rarità attesa delle vitamine, Dado, Cáliz)
+  'thorns', 'statusChance', 'statusDamage', 'flinch', 'bounces', 'luck',
 ])
-/** Motivo per i mod di `mods` su statistiche che il punteggio non usa (null se non ce ne sono). */
-export function unscoredReason(mods: Mod[]): string | null {
+/** Statistiche senza effetto sul combattimento simulato: categoria neutra, non conta tra i «non valutati». */
+export const NEUTRAL_STATS: Readonly<Partial<Record<StatKey, string>>> = {
+  pickupRange: 'raggio di raccolta', extraJumps: 'salti extra', jumpHeight: 'altezza del salto', knockback: 'spinta',
+  // il motore assume che i colpi arrivino a segno: la velocità dei proiettili non cambia il danno calcolato
+  projSpeed: 'velocità dei proiettili',
+}
+/** Statistiche di economia: aiutano a completare la build prima (oro → Poké Ball, esperienza → livelli). */
+export const ECONOMY_STATS: Readonly<Partial<Record<StatKey, string>>> = { gold: 'Pokédólares', xpGain: 'esperienza' }
+/** La fortuna conta anche nell'economia (Poké Ball più economiche): voce di economia in più. */
+const LUCK_ECONOMY = 'fortuna: Poké Ball più economiche'
+export const NEUTRAL_PREFIX = 'nessun effetto in combattimento'
+export const ECONOMY_PREFIX = 'economia: aiuta a completare la build prima'
+
+/** Motivi per i mod di `mods` fuori dal punteggio: non valutati, neutri e di economia (null se non ce ne sono). */
+export function statReasons(mods: Mod[]): { unmodeled: string | null; neutral: string | null; economy: string | null } {
   const stats = [...new Set(mods.map(m => m.stat).filter(st => !SCORED_STATS.has(st)))]
-  return stats.length ? `statistica non valutata: ${stats.join(', ')}` : null
+  const un = stats.filter(st => !NEUTRAL_STATS[st] && !ECONOMY_STATS[st])
+  const neu = stats.flatMap(st => NEUTRAL_STATS[st] ?? [])
+  const eco = stats.flatMap(st => ECONOMY_STATS[st] ?? [])
+  if (mods.some(m => m.stat === 'luck')) eco.push(LUCK_ECONOMY)
+  return {
+    unmodeled: un.length ? `statistica non valutata: ${un.join(', ')}` : null,
+    neutral: neu.length ? `${NEUTRAL_PREFIX}: ${neu.join(', ')}` : null,
+    economy: eco.length ? `${ECONOMY_PREFIX} (${eco.join(', ')})` : null,
+  }
+}
+/** Motivo per i mod di `mods` su statistiche che il punteggio non usa e che potrebbero contare (null se non ce ne sono). */
+export function unscoredReason(mods: Mod[]): string | null {
+  return statReasons(mods).unmodeled
 }
 
 const REASON_CONDITIONAL = 'effetto condizionale non modellato'
@@ -202,7 +268,11 @@ function passiveReason(p: PassiveDef): string | null {
 export interface CollectedEffects {
   mods: Mod[]
   unmodeled: Unmodeled[]
-  /** Sorgenti valutate con un effetto speciale a costanti provvisorie (`SpecialEffect.estimated`). */
+  /** Effetti senza effetto sul combattimento simulato (categoria neutra: non contano tra i «non valutati»). */
+  neutral: Unmodeled[]
+  /** Effetti di economia (oro, Poké Ball, esperienza, Reliquie): non contano tra i «non valutati». */
+  economy: Unmodeled[]
+  /** Sorgenti valutate con un effetto speciale a costanti provvisorie (`SpecialEffect.estimated`) o con una stima del motore. */
   estimatedSources: string[]
   /** Somma dei bonus di tipo (additivi, da applicare con applyTypeBoost). */
   typeBoost: Partial<Record<PkType, number>>
@@ -222,23 +292,39 @@ export function applyTypeBoost(stats: StatBlock, boost: Partial<Record<PkType, n
 export function collectEffects(build: Build, data: GameData, objective?: Objective): CollectedEffects {
   const plain: Mod[] = []
   const unmodeled: Unmodeled[] = []
+  const neutral: Unmodeled[] = []
+  const economy: Unmodeled[] = []
   const estimatedSources: string[] = []
   const sources: Source[] = []
   const ix = lookupOf(data)
+  /** Effetto a runtime classificato (data/runtime-effects.ts): voce nella sua categoria; true se classificato. */
+  const runtime = (key: string): boolean => {
+    const rc = RUNTIME_EFFECTS[key]
+    if (!rc) return false
+    const what = rc.reason ?? rc.note
+    if (rc.kind === 'unmodeled') unmodeled.push({ source: key, reason: what })
+    else if (rc.kind === 'neutral') neutral.push({ source: key, reason: `${NEUTRAL_PREFIX}: ${what}` })
+    else if (rc.kind === 'economy') economy.push({ source: key, reason: `${ECONOMY_PREFIX}: ${rc.note}` })
+    else if (rc.kind === 'estimate' && !estimatedSources.includes(key)) estimatedSources.push(key)
+    if (rc.rest) unmodeled.push({ source: key, reason: rc.rest })
+    return true
+  }
 
   let itemDmgTaken = 1
   for (const [key, copies] of Object.entries(build.items)) {
     if (copies <= 0) continue
     const item = ix.items.get(key)
     if (!item) { unmodeled.push({ source: key, reason: REASON_UNKNOWN }); continue }
-    sources.push({ key, copies, mods: item.mods, unmodeledReason: item.mods.length === 0 ? REASON_CONDITIONAL : null, group: 0 })
+    const classified = runtime(key)
+    sources.push({ key, copies, mods: item.mods, unmodeledReason: !classified && item.mods.length === 0 ? REASON_CONDITIONAL : null, group: 0 })
     const taken = specialByKey.get(key)?.dmgTaken
     if (taken !== undefined) itemDmgTaken *= taken
   }
   for (const key of build.relics) {
     const relic = ix.relics.get(key)
     if (!relic) { unmodeled.push({ source: key, reason: REASON_UNKNOWN }); continue }
-    sources.push({ key, copies: 1, mods: relic.mods, unmodeledReason: relicReason(relic), group: 2 })
+    const classified = runtime(key)
+    sources.push({ key, copies: 1, mods: relic.mods, unmodeledReason: classified ? null : relicReason(relic), group: 2 })
   }
   const mon = ix.mons.get(build.monKey)
   if (!mon) unmodeled.push({ source: build.monKey, reason: REASON_UNKNOWN })
@@ -261,24 +347,31 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
     const extras = (ix.extras.get(mon.key) ?? []).filter(e => !e.passive)
     if (extras.length) sources.push({ key: mon.key, copies: 1, mods: extras.flatMap(e => e.mods), unmodeledReason: null, group: 1 })
   }
+  const groups: Mod[][] = Array.from({ length: GROUPS }, () => [])
+  const push = (s: Source) => { for (let i = 0; i < s.copies; i++) { plain.push(...s.mods); groups[s.group].push(...s.mods) } }
+  for (const s of sources) push(s)
+  // Fortuna (dai gruppi senza vitamine): guadagno atteso sulla rarità di ogni livello di vitamina (stima).
+  const luck = mon ? finalizeStats(applyModGroups(baseStatsFor(build, data, mon), groups)).luck : 0
+  const bonus = luckRarityBonus(luck)
   for (const [key, levels] of Object.entries(build.vitamins)) {
     if (!(levels > 0)) continue
     const src = `vitamin:${key}`
     const v = ix.vitamins.get(key)
     if (!v) { unmodeled.push({ source: src, reason: REASON_UNKNOWN }); continue }
     if (v.dice) { unmodeled.push({ source: src, reason: REASON_DICE }); continue }
-    sources.push({ key: src, copies: 1, mods: vitaminModsOf(v, levels), unmodeledReason: null, group: 3 })
+    const vs: Source = { key: src, copies: 1, mods: vitaminModsOf(v, levels, VITAMIN_LEVEL_ACC + bonus), unmodeledReason: null, group: 3 }
+    sources.push(vs); push(vs)
+    if (bonus > 0 && !estimatedSources.includes(src)) estimatedSources.push(src)
   }
-
-  const groups: Mod[][] = Array.from({ length: GROUPS }, () => [])
-  for (const s of sources) for (let i = 0; i < s.copies; i++) { plain.push(...s.mods); groups[s.group].push(...s.mods) }
 
   const stats = mon ? finalizeStats(applyModGroups(baseStatsFor(build, data, mon), groups)) : null
   const special: Mod[] = []
 
   for (const s of sources) {
-    const unscored = unscoredReason(s.mods)
-    if (unscored) unmodeled.push({ source: s.key, reason: unscored })
+    const why3 = statReasons(s.mods)
+    if (why3.unmodeled) unmodeled.push({ source: s.key, reason: why3.unmodeled })
+    if (why3.neutral) neutral.push({ source: s.key, reason: why3.neutral })
+    if (why3.economy) economy.push({ source: s.key, reason: why3.economy })
     const effect = specialByKey.get(s.key)
     if (!effect) {
       if (s.unmodeledReason) unmodeled.push({ source: s.key, reason: s.unmodeledReason })
@@ -290,7 +383,7 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
       for (const t of Object.keys(tb) as PkType[]) typeBoost[t] = (typeBoost[t] ?? 0) + (tb[t] ?? 0)
       if (!effect.evaluate) continue
     }
-    if (!effect.evaluate) { unmodeled.push({ source: s.key, reason: effect.reason ?? s.unmodeledReason ?? REASON_CONDITIONAL }); continue }
+    if (!effect.evaluate) { if (!RUNTIME_EFFECTS[s.key]) unmodeled.push({ source: s.key, reason: effect.reason ?? s.unmodeledReason ?? REASON_CONDITIONAL }); continue }
     if (!stats) { unmodeled.push({ source: s.key, reason: 'Pokémon sconosciuto: statistiche non calcolabili' }); continue }
     const ctx: EffectCtx = { stats, build, data, copies: s.copies, objective }
     const why = effect.inapplicable?.(ctx)
@@ -311,5 +404,5 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   }
 
   groups[0].push(...special)
-  return { mods: [...plain, ...special], unmodeled, estimatedSources, typeBoost, groups, dmgTaken }
+  return { mods: [...plain, ...special], unmodeled, neutral, economy, estimatedSources, typeBoost, groups, dmgTaken }
 }

@@ -1,9 +1,10 @@
 import { FUSION_IS_ESTIMATED } from './combat'
-import { evaluate, scoreTotal } from './objectives'
+import { economyOf, evaluate, scoreTotal } from './objectives'
 import {
   MAX_ITEM_COPIES, MAX_RELICS, MOVE_SLOTS, MOVE_SLOTS_WITH_LAB, OBJECTIVE_LABEL, VITAMIN_MAX_LEVEL, fmtPct,
   buildPicks, levelUps, vitaminSlots,
 } from './optimizer'
+import { ENDGAME_LEVEL } from './stats'
 import type { Build, GameData, Objective } from './types'
 
 /**
@@ -85,6 +86,7 @@ export { apply as applyOffer }
 export function adviseOffer(data: GameData, current: Build, offers: Offer[], objective: Objective, fourthSlot: boolean): AdviceResult[] {
   const base = scoreTotal(current, data, objective)
   const label = OBJECTIVE_LABEL[objective]
+  let econNow: ReturnType<typeof economyOf> | undefined
   const results = offers.map((offer): AdviceResult => {
     const a = apply(data, current, offer, fourthSlot)
     if ('reason' in a) return { offer, available: false, reason: a.reason, gain: 0, why: a.reason }
@@ -99,6 +101,15 @@ export function adviseOffer(data: GameData, current: Build, offers: Offer[], obj
         : offer.kind === 'vitamin' ? ' (rarità comune)' : score.estimatedSources.includes(a.source) ? ' (stima)' : ''
       why = `${fmtPct(gain)} punteggio ${label}${note}`
       if (reasons.length) why += ` · parte non valutata (${reasons.join('; ')})`
+    }
+    // Economia: non cambia il punteggio, ma può rendere la build raggiungibile (più Poké Ball o livelli nella partita stimata)
+    if (score.economy.some(u => u.source === a.source) && score.econ) {
+      econNow ??= economyOf(current, data, objective)
+      const balls = score.econ.bought - (econNow?.bought ?? score.econ.bought)
+      const levels = score.econ.level - (econNow?.level ?? score.econ.level)
+      const short = econNow && (econNow.itemsNeeded > econNow.bought + econNow.free || econNow.level < ENDGAME_LEVEL)
+      const parts = [balls > 0 ? `+${balls} Poké Ball` : '', levels > 0 ? `+${levels} livelli` : ''].filter(Boolean)
+      if (parts.length) why += ` · economia: ${parts.join(', ')} nella partita stimata${short ? ' (aiuta a completare la build)' : ''}`
     }
     return { offer, available: true, gain, why }
   })

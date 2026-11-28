@@ -122,7 +122,7 @@ describe('consigliere', () => {
   })
   test('Reliquia con sola passiva non modellata: "non valutato", guadagno nullo', () => {
     const r = one(b, { kind: 'relic', key: 'lucky-coin' })
-    expect(r.why).toBe('non valutato: statistica non valutata: gold; passiva della reliquia non modellata')
+    expect(r.why).toBe('non valutato: passiva della reliquia non modellata')
     expect(Math.abs(r.gain)).toBeLessThan(1e-9)
   })
   test('non modifica current', () => {

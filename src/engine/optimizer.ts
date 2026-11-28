@@ -37,6 +37,15 @@ export interface OptimizeResult {
   excluded: Unmodeled[]
 }
 
+/**
+ * Ricerca a fascio (beam), non esaustiva: le combinazioni possibili (mosse × Unioni × strumenti con le copie ×
+ * Reliquie × vitamine e livelli) sono troppe da provare tutte (molti miliardi già con poche decine di strumenti),
+ * e ogni build va simulata (ondate, boss) in frazioni di millisecondo. A ogni fase si tengono i migliori
+ * DEFAULT_BEAM_WIDTH stati (200 di default) e si estendono solo quelli; i candidati sono potati prima (vedi
+ * ITEM_CANDIDATES). Gli strumenti e le Reliquie con effetti a runtime (runtime.ts) entrano nella ricerca come
+ * gli altri: passano la potatura se il loro guadagno stimato è positivo. Con un fascio più largo (beamWidth) si
+ * esplorano più combinazioni a costo di più tempo.
+ */
 export const DEFAULT_BEAM_WIDTH = 200
 export const MOVE_SLOTS = 3
 export const MOVE_SLOTS_WITH_LAB = 4

@@ -426,3 +426,13 @@ export function damageTakenFraction(s: StatBlock, armorFn: (armor: number) => nu
 export function effectiveHp(s: StatBlock, armorFn: (armor: number) => number): number {
   return (s.maxHp + s.shieldMax) / damageTakenFraction(s, armorFn)
 }
+
+/**
+ * Danno atteso di un colpo extra NON fisso (effetti di strumenti e Reliquie che passano per il colpo del gioco):
+ * valore × danno × classe × STAB × bonus di tipo × efficacia × critico atteso × `dmgMul`. Senza i mods di una
+ * mossa (non ne ha). `value` è già il valore base dell'effetto (con la sua crescita col livello).
+ */
+export function extraHit(value: number, type: PkType, cls: MoveClass, s: StatBlock, ctx: DpsCtx): number {
+  const c = cls === 'physical' ? s.physical : s.special
+  return value * s.damage * c * stabOf(type, ctx) * (s.typeBoost[type] ?? 1) * effectiveness(type, s, ctx) * critFactor(s) * (ctx.dmgMul ?? 1)
+}

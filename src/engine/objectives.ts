@@ -2,16 +2,20 @@ import { applyModGroups, applyTypeBoost, baseStatsFor, collectEffects, finalizeS
 import type { Unmodeled } from './effects'
 import {
   ARCH_DPS_ESTIMATED, ARCH_UNMODELED, ARCH_UNMODELED_REASON, ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, FUSION_MAX_STARS,
-  armorReduction, damageTakenFraction, fusionDps, fusionHitsPerSec, fusionMods, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods,
+  armorReduction, damageTakenFraction, fusionCooldown, fusionDps, fusionHitsPerSec, fusionMods, fusionTypeCls, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods,
   resolveFusion,
 } from './combat'
 import type { DpsCtx, EnemyMix } from './combat'
+import { applyRuntime } from './runtime'
+import type { MovePart } from './runtime'
 import { translate } from './i18n'
 import {
   BOSS_DAMAGE_UNMODELED, BOSS_HITS_UNMODELED, CLASSIC_UNMODELED, CLASSIC_ZONES, DEFAULT_TIER, ENDLESS_UNMODELED, KO_UNMODELED, PRESSURE_UNMODELED, SPEED_UNMODELED,
   difficultyOf, endlessTable, pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
 } from './pressure'
 import type { PressureInput, PressureResult } from './pressure'
+import { economyEstimate } from './economy'
+import type { EconomyEstimate } from './economy'
 import { MOVE_LEVEL } from './stats'
 import type { Build, FusionDef, GameData, MoveDef, Objective, StatBlock } from './types'
 
@@ -24,6 +28,12 @@ export interface ScoreBreakdown {
   axes: { dps: number; ehp: number; clear: number }
   contributions: { source: string; label: string; delta: number }[]
   unmodeled: { source: string; reason: string }[]
+  /** Effetti senza effetto sul combattimento simulato (categoria neutra, non contano tra i «non valutati»). */
+  neutral: { source: string; reason: string }[]
+  /** Effetti di economia (aiutano a completare la build prima): non contano tra i «non valutati». */
+  economy: { source: string; reason: string }[]
+  /** Stima dell'economia della partita classica (Poké Ball e livello), assente senza mappa o dati. */
+  econ?: EconomyEstimate
   /** Formule globali stimate: fusioni (se la build ha Unioni) e armatura (se ARMOR_IS_ESTIMATED). */
   estimated: boolean
   /** Sorgenti il cui effetto (speciale o la mossa senza anteprima del gioco) è una stima. */
@@ -60,8 +70,10 @@ export const MAX_UNIONS = 3
 export const moveLevelOf = (build: Pick<Build, 'moveLevels'>, key: string): number =>
   Math.min(MOVE_LEVEL, Math.max(1, Math.floor(build.moveLevels?.[key] ?? MOVE_LEVEL)))
 
-/** Stati con danno nel tempo (bruciatura, veleno, maledizione) che il motore non valuta. */
+/** Stati con danno nel tempo o moltiplicatore (bruciatura, veleno, maledizione): valutati in runtime.ts (coperture attese). */
 export const DOT_STATUSES: ReadonlySet<string> = new Set(['burn', 'poison', 'curse'])
+/** Archetipi dei proiettili semplici che rimbalzano (gioco: Proyectil e Ráfaga). */
+export const BOUNCE_ARCHS: ReadonlySet<MoveDef['arch']> = new Set(['bolt', 'barrage'])
 
 /** Classifiche del gioco per obiettivo: "Supervivencia más larga", "Victoria más rápida" (anche in Pesadilla), "Más bajas". */
 export const LEADERBOARD_MODE: Record<Objective, string[]> = {
@@ -138,7 +150,7 @@ function cachedFusion(a: MoveDef, b: MoveDef, fusions: FusionDef[]): FusionDef {
   return f
 }
 
-interface Computed { total: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: Unmodeled[]; estimatedSources: string[]; run?: PressureResult }
+interface Computed { total: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: Unmodeled[]; estimatedSources: string[]; run?: PressureResult; input?: PressureInput }
 
 export interface ValidUnion { a: MoveDef; b: MoveDef; key: string; fusion: FusionDef }
 
@@ -226,6 +238,7 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
   const fused = new Set(unions.flatMap(u => [u.a.key, u.b.key]))
 
   let mob = 0, boss = 0, hits = 0, drain = 0, clear = 0
+  const parts: MovePart[] = []
   for (const k of build.moves) {
     const m = ix.moves.get(k)
     if (!m) { unmodeled.push({ source: k, reason: 'mossa sconosciuta nei dati di gioco: non valutata' }); continue }
@@ -233,14 +246,18 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
     if (ARCH_UNMODELED.has(m.arch)) { unmodeled.push({ source: k, reason: ARCH_UNMODELED_REASON[m.arch] ?? 'effetto della mossa non valutato' }); continue }
     if (ARCH_DPS_ESTIMATED.has(m.arch)) est(k)
     upgrades(m.arch, k)
-    if (m.status && DOT_STATUSES.has(m.status) && m.statusChance > 0) unmodeled.push({ source: k, reason: `danno nel tempo dello stato (${m.status}) non valutato` })
     // Ogni mossa al suo livello: danno e fattore di livello del gioco più i miglioramenti attesi di L − 1 livelli.
     const moveLevel = moveLevelOf(build, k)
     const d = moveDps(m, stats, { ...mobCtx, moveLevel })
-    mob += d
-    clear += d * stats.area * moveMods(m, moveLevel, base).area
-    boss += moveDps(m, stats, { ...bossCtx, moveLevel })
-    hits += hitsPerUse(m, stats, { ...base, moveLevel }) / moveCooldown(m, stats, { ...base, moveLevel })
+    // Rimbalzi (gioco): +1 bersaglio per rimbalzo per i proiettili semplici (Proyectil e Ráfaga); stima sulle ondate
+    const bounce = BOUNCE_ARCHS.has(m.arch) ? 1 + Math.max(0, stats.bounces) : 1
+    if (bounce > 1) est(k)
+    const c = d * stats.area * moveMods(m, moveLevel, base).area * bounce
+    const b = moveDps(m, stats, { ...bossCtx, moveLevel })
+    const cd = moveCooldown(m, stats, { ...base, moveLevel })
+    const h = hitsPerUse(m, stats, { ...base, moveLevel }) / cd
+    mob += d; clear += c; boss += b; hits += h
+    parts.push({ key: k, type: m.type, cls: m.cls, status: m.status, statusChance: m.statusChance, mob: d, boss: b, clear: c, hits: h, cd })
     if (m.drain > 0) drain += d * m.drain
   }
   for (const u of unions) {
@@ -248,30 +265,39 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
     if (data.archetypes) est(u.key)
     else unmodeled.push({ source: u.key, reason: 'miglioramenti dei livelli non valutati: archetipi assenti nei dati' })
     const d = fusionDps(u.fusion, u.a, u.b, stats, mobCtx, stars)
-    mob += d
-    clear += d * stats.area * fusionMods(u.a, u.b, stars, MOVE_LEVEL, base).area
-    boss += fusionDps(u.fusion, u.a, u.b, stats, bossCtx, stars)
-    hits += fusionHitsPerSec(u.fusion, u.a, u.b, stats, base, stars)
+    const c = d * stats.area * fusionMods(u.a, u.b, stars, MOVE_LEVEL, base).area
+    const b = fusionDps(u.fusion, u.a, u.b, stats, bossCtx, stars)
+    const h = fusionHitsPerSec(u.fusion, u.a, u.b, stats, base, stars)
+    mob += d; clear += c; boss += b; hits += h
+    // le fusioni non applicano stati nel motore (stato della fusione non nei dati)
+    parts.push({ key: u.key, ...fusionTypeCls(u.fusion, u.a, u.b), status: null, statusChance: 0, mob: d, boss: b, clear: c, hits: h, cd: fusionCooldown(u.fusion, stats) })
   }
+
+  // Effetti a runtime di strumenti e Reliquie (stati, colpi extra, per baja, salvataggi…): runtime.ts
+  const rt = applyRuntime(build, data, mon, stats, parts, mobCtx, bossCtx)
+  for (const k of rt.estimated) est(k)
+  mob = rt.mob; boss = rt.boss; clear = rt.clear
 
   axes.dps = boss
   const drainAll = drain + SHELL_BELL_DRAIN * (build.items['shell-bell'] ?? 0) * mob
-  axes.ehp = sustainedEhp(build, data, mon, stats, effects.dmgTaken, hits, drainAll)
+  const sp = sustainParts(build, data, mon, stats, hits, drainAll)
+  const heal = sp.heal + rt.heal + rt.sim.shieldHps
+  axes.ehp = (stats.maxHp + stats.shieldMax + WINDOW_SECONDS * heal) / (damageTakenFraction(stats) * sp.incoming * effects.dmgTaken)
   // Ondate: per ogni mossa il DPS per bersaglio × la sua area (statistica × mods della mossa): più area,
   // più nemici colpiti (stima del motore).
   axes.clear = clear
-  const sp = sustainParts(build, data, mon, stats, hits, drainAll)
   const input: PressureInput = {
-    clearDps: clear, stats, heal: sp.heal, taken: (1 - armorReduction(stats.armor)) * sp.incoming * effects.dmgTaken,
+    clearDps: clear, stats, heal: sp.heal + rt.heal, taken: (1 - armorReduction(stats.armor)) * sp.incoming * effects.dmgTaken,
     // contatore del gioco: danno al secondo sul bersaglio più colpito (le ondate); poi il DPS sui boss
-    meterDps: mob, bossDps: boss,
+    // (moltiplicatori dinamici contro i boss in uno stato prudente: vedi RuntimeOut.bossDyn)
+    meterDps: mob * rt.bossDyn, bossDps: boss * rt.bossDyn, rt: rt.sim,
     // colpi dei boss come nel gioco: tipo del boss (limitato), armatura, modificatori del danno subito; niente schivate
     mitigate: (raw, type) => raw * (type ? incomingTypeFactor(mon.types, [{ types: [type], w: 1 }], data.typeChart) : 1)
       * (1 - armorReduction(stats.armor)) * effects.dmgTaken,
   }
   const run = simulateRun(build, data, objective, input, unmodeled)
-  if (!run) return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
-  return { total: runScore(run, objective, CLASSIC_ZONES * (data.director?.stageSeconds ?? 1), guide), axes, unmodeled, estimatedSources, run }
+  if (!run) return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources, input }
+  return { total: runScore(run, objective, CLASSIC_ZONES * (data.director?.stageSeconds ?? 1), guide), axes, unmodeled, estimatedSources, run, input }
 }
 
 /**
@@ -438,12 +464,16 @@ export function evaluate(build: Build, data: GameData, objective: Objective): Sc
     contributions.push({ source: `vitamin:${key}`, label: `Vitamina: ${v ? name(v.name) : key}`, delta: without({ ...build, vitamins: rest }) })
   }
   contributions.sort((x, y) => y.delta - x.delta || (x.source < y.source ? -1 : x.source > y.source ? 1 : 0))
+  const econ = full.input && build.map ? economyEstimate(build, data, full.input, full.input.stats as StatBlock) : null
 
   return {
     total: full.total,
     axes: full.axes,
     contributions,
     unmodeled: full.unmodeled,
+    neutral: effectsOf(build, data, objective).neutral,
+    economy: effectsOf(build, data, objective).economy,
+    ...(econ ? { econ } : {}),
     estimated: ARMOR_IS_ESTIMATED || (build.unions.length > 0 && FUSION_IS_ESTIMATED),
     estimatedSources: full.estimatedSources,
     ...(full.run ? {
@@ -451,6 +481,17 @@ export function evaluate(build: Build, data: GameData, objective: Objective): Sc
       ...(full.run.runSec !== undefined && Number.isFinite(full.run.runSec) ? { runSec: full.run.runSec } : {}),
     } : {}),
   }
+}
+
+/** Stima dell'economia della build (senza contributi); null senza mappa o dati. */
+export function economyOf(build: Build, data: GameData, objective: Objective): EconomyEstimate | null {
+  const c = compute(build, data, objective)
+  return c.input && build.map ? economyEstimate(build, data, c.input, c.input.stats as StatBlock) : null
+}
+
+/** Effetti raccolti della build (in cache con le statistiche). */
+function effectsOf(build: Build, data: GameData, objective: Objective): ReturnType<typeof collectEffects> {
+  return effectsAndStats(build, data, objective, indexOf(data).mons.get(build.monKey)).effects
 }
 
 /** Statistiche finali della build (base + Laboratorio + vitamine, strumenti, passiva, Reliquie), per la scheda. */

@@ -78,6 +78,12 @@ const scoreSchema = z.object({
   axes: z.object({ dps: z.number(), ehp: z.number(), clear: z.number() }),
   contributions: z.array(z.object({ source: z.string(), label: z.string(), delta: z.number() })),
   unmodeled: z.array(z.object({ source: z.string(), reason: z.string() })),
+  // Categorie neutra e di economia (piani salvati prima del Round 7: vuote).
+  neutral: z.array(z.object({ source: z.string(), reason: z.string() })).default([]),
+  economy: z.array(z.object({ source: z.string(), reason: z.string() })).default([]),
+  econ: z.object({
+    gold: z.number(), bought: z.number(), free: z.number(), itemsNeeded: z.number(), level: z.number(), completed: z.boolean(),
+  }).optional(),
   estimated: z.boolean(),
   estimatedSources: z.array(z.string()),
   // Simulazione delle ondate: facoltativa (piani salvati prima, o build senza mappa).

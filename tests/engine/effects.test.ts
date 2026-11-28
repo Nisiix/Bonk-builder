@@ -238,11 +238,11 @@ describe('vitamine (tabella del gioco)', () => {
     const st = baseStatsFor(b, data, mon)
     expect(applyModGroups(st, r.groups).physical).toBeCloseTo((st.physical + 0.1) * 1.1 * 1.5) // Machop: mod per specie ×1,1
   })
-  test('sconosciuta, Dado Trucado e statistiche non usate dal punteggio: non valutate, mai 0 silenzioso', () => {
+  test('sconosciuta e Dado Trucado: non valutate, mai 0 silenzioso; eliteSpawn ora valutata dalla simulazione', () => {
     const r = collectEffects(buildWith({ vitamins: { nope: 2, 'loaded-dice': 3, 'super-lure': 1 } }), data)
     expect(r.unmodeled).toContainEqual({ source: 'vitamin:nope', reason: 'chiave sconosciuta nei dati di gioco' })
     expect(r.unmodeled).toContainEqual({ source: 'vitamin:loaded-dice', reason: expect.stringMatching(/Dado/) })
-    expect(r.unmodeled).toContainEqual({ source: 'vitamin:super-lure', reason: 'statistica non valutata: eliteSpawn' })
+    expect(r.unmodeled.some(u => u.source === 'vitamin:super-lure')).toBe(false)
   })
   test('livelli 0 ignorati', () => {
     expect(collectEffects(buildWith({ vitamins: { protein: 0 } }), data).groups[3]).toEqual([])
@@ -276,12 +276,13 @@ describe('passive e mod per specie', () => {
 })
 
 describe('danno subito dagli strumenti', () => {
-  test('rage-candy-bar e fast-ball: ×1,1 ciascuno se nella build (anche fuori da KO); la Frenesí è segnalata', () => {
+  test('rage-candy-bar e fast-ball: ×1,1 ciascuno se nella build (anche fuori da KO); la Frenesí è una stima', () => {
     const d: GameData = { ...data, items: [...data.items, { key: 'fast-ball', name: 'Rapid Ball', desc: '', rarity: 1, mods: [{ stat: 'moveSpeed', mul: 1.08 }], max: 1 }] }
     expect(collectEffects(buildWith(), d, 'survival').dmgTaken).toBe(1)
     expect(collectEffects(buildWith({ items: { 'rage-candy-bar': 1 } }), d, 'survival').dmgTaken).toBeCloseTo(1.1)
     const both = collectEffects(buildWith({ items: { 'rage-candy-bar': 1, 'fast-ball': 1 } }), d, 'damage')
     expect(both.dmgTaken).toBeCloseTo(1.21)
-    expect(both.unmodeled).toContainEqual({ source: 'fast-ball', reason: expect.stringContaining('Frenesí') })
+    expect(both.unmodeled.some(u => u.source === 'fast-ball')).toBe(false)
+    expect(both.estimatedSources).toContain('fast-ball')
   })
 })
