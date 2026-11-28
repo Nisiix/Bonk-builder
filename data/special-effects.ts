@@ -66,10 +66,21 @@ export const specialEffects: SpecialEffect[] = [
     evaluate: ({ copies }) => ({ damage: RAGE_CANDY_BAR_DAMAGE_PER_COPY * copies }),
   },
   {
-    // fast-ball: +8% velocità (nei mods); Frenesí (danno che sale con i KO e cala col tempo) non valutata; ×1,1 danno subito.
+    // fast-ball: +8% velocità (nei mods); Frenesí valutata nella simulazione (src/engine/runtime.ts); ×1,1 danno subito.
     key: 'fast-ball',
-    reason: 'Frenesí (danno che cresce con i KO) non valutata',
     dmgTaken: ITEM_DMG_TAKEN,
+  },
+  {
+    // Gioco (gruppo degli strumenti): se la specie può ancora evolvere armatura ×1,5 e PS ×1,25; in forma finale
+    // armatura +8 e PS ×1,15 (il codice usa 1,15, la descrizione dice 10%). Si controlla solo se c'è (non le copie).
+    // I mul sono resi come delta sulle statistiche finali (il gioco li somma agli altri mul ≥ 1 del gruppo).
+    key: 'eviolite',
+    evaluate: ({ stats, build, data }) => {
+      const mon = data.mons.find(m => m.key === build.monKey)
+      const l = mon?.lineBase, b = mon?.base
+      const evolves = !!(l && b && (l.hp !== b.hp || l.atk !== b.atk || l.def !== b.def || l.spa !== b.spa || l.spd !== b.spd || l.spe !== b.spe))
+      return evolves ? { armor: 0.5 * Math.max(0, stats.armor), maxHp: 0.25 * stats.maxHp } : { armor: 8, maxHp: 0.15 * stats.maxHp }
+    },
   },
   {
     // Passiva con tick: scudo pari all'8% dei PS massimi ogni 8 s.

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED } from '../../engine/combat'
+import { categoryLines, economyWarnings } from '../../engine/economy'
 import { OBJECTIVE_LABEL, fmtPct } from '../../engine/optimizer'
 import type { ScoreBreakdown } from '../../engine/objectives'
 import type { Build } from '../../engine/types'
@@ -48,9 +49,13 @@ const contributions = computed(() => {
   }
   const label = OBJECTIVE_LABEL[objective.value]
   const estimated = new Set(r.score.estimatedSources)
+  // economia e categoria neutra: un Δ nullo mostra la categoria, mai "+0%"
+  const other = new Map<string, string>()
+  for (const u of [...r.score.economy, ...r.score.neutral]) if (!other.has(u.source)) other.set(u.source, u.reason)
   return r.score.contributions.map(c => {
     const why = reasons.get(c.source)
     if (why && Math.abs(c.delta) < 1e-9) return { ...c, label: contribLabel(c), text: `non valutato: ${why.join('; ')}`, tone: 'na' as const }
+    if (!why && other.has(c.source) && Math.abs(c.delta) < 1e-9) return { ...c, label: contribLabel(c), text: other.get(c.source)!, tone: 'na' as const }
     const pct = fmtPct(c.delta)
     const text = `${pct} punteggio ${label}${estimated.has(c.source) ? ' (stima)' : ''}${why ? ' · parte non valutata' : ''}`
     return { ...c, label: contribLabel(c), text, tone: toneOf(pct) }
@@ -68,6 +73,12 @@ const unmodeled = computed(() => {
   }
   return out
 })
+
+/** Economia (aiuta a completare la build prima) e nessun effetto in combattimento: non contano tra i «non valutati». */
+const economyLines = computed(() => categoryLines(result.value?.score.economy ?? [], props.names.source))
+const neutralLines = computed(() => categoryLines(result.value?.score.neutral ?? [], props.names.source))
+/** Avvisi: la partita stimata non apre abbastanza Poké Ball o non arriva al livello della build. */
+const economyWarn = computed(() => (result.value?.score.econ ? economyWarnings(result.value.score.econ) : []))
 
 /** Candidati scartati dal piano perché non valutabili: un elemento per sorgente, motivi uniti. */
 const excluded = computed(() => {
@@ -170,6 +181,26 @@ const summary = (b: Build) => {
           <li v-for="line in unmodeled" :key="line"><span aria-hidden="true">⚠ </span>{{ line }}</li>
         </ul>
         <p class="hint">Questi effetti non sono nel punteggio: non contano come zero, semplicemente il calcolo non li conosce.</p>
+      </Panel>
+
+      <Panel v-if="economyWarn.length" class="unmodeled">
+        <h2 class="panel__title"><span aria-hidden="true">⚠ </span>Economia della partita (stima)</h2>
+        <ul class="warn-list">
+          <li v-for="line in economyWarn" :key="line"><span aria-hidden="true">⚠ </span>{{ line }}</li>
+        </ul>
+      </Panel>
+
+      <Panel v-if="economyLines.length || neutralLines.length">
+        <h2 class="panel__title">Altri effetti</h2>
+        <section v-if="economyLines.length" class="build-section">
+          <h3 class="build-section__title">Economia: aiuta a completare la build prima</h3>
+          <ul class="tag-list"><li v-for="line in economyLines" :key="line" class="tag">{{ line }}</li></ul>
+        </section>
+        <section v-if="neutralLines.length" class="build-section">
+          <h3 class="build-section__title">Nessun effetto in combattimento</h3>
+          <ul class="tag-list"><li v-for="line in neutralLines" :key="line" class="tag">{{ line }}</li></ul>
+        </section>
+        <p class="hint">Non sono nel punteggio e non contano tra gli effetti non valutati: l'economia è nella stima di Poké Ball e livello della scheda.</p>
       </Panel>
 
       <details v-if="excluded.length" class="panel excluded">

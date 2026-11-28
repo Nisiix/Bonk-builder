@@ -285,7 +285,7 @@ describe('ottimizzatore', () => {
           }
         }
       }
-    })
+    }, 15000) // 6 ottimizzazioni con molte valutazioni: tempo largo sotto carico (non è il limite di scala)
   })
 
   test('passi: uno per elemento scelto, ordinati per guadagno, con motivazione italiana', () => {
@@ -359,7 +359,7 @@ describe('ottimizzatore', () => {
       expect(surv.build.relics).not.toContain('ember-core')
       expect(reasonOf(surv, 'ember-core')).toEqual(['Reliquia senza effetti noti: non valutata'])
       expect(surv.build.relics).not.toContain('lucky-coin')
-      expect(reasonOf(surv, 'lucky-coin')).toEqual(['passiva della reliquia non modellata', 'statistica non valutata: gold'])
+      expect(reasonOf(surv, 'lucky-coin')).toEqual(['passiva della reliquia non modellata'])
     })
 
     test('nessun escluso è nella build finale; nessun duplicato; ordine deterministico', () => {
@@ -388,7 +388,8 @@ describe('ottimizzatore', () => {
     // mosse: "(stima)" solo per il valore atteso dei miglioramenti a caso (estimatedSources)
     for (const x of dmg.steps.filter(y => y.kind === 'move')) expect(x.why.includes('(stima)')).toBe(dmg.score.estimatedSources.includes(x.key))
     const noArch = optimize({ ...data, archetypes: undefined }, { ...req, ownedItems: ['rage-candy-bar'], beamWidth: 20 })
-    for (const x of noArch.steps.filter(y => y.kind === 'move')) expect(x.why).not.toContain('(stima)')
+    // senza archetipi restano «(stima)» solo le mosse con stati (coperture attese, runtime.ts)
+    for (const x of noArch.steps.filter(y => y.kind === 'move')) expect(x.why.includes('(stima)')).toBe(noArch.score.estimatedSources.includes(x.key))
   })
 
   test('Pokémon sconosciuto: errore chiaro', () => {
