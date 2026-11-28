@@ -203,7 +203,7 @@ function complete(ctx: Ctx, seeds: State[], width: number): State[] {
   return beam
 }
 
-function fmtPct(delta: number): string {
+export function fmtPct(delta: number): string {
   const p = (Math.exp(delta) - 1) * 100
   if (p > 999) return 'oltre +999%'
   const abs = Math.abs(p)
