@@ -1,0 +1,99 @@
+import { describe, test, expect } from 'vitest'
+import { applyMods, collectEffects } from '../../src/engine/effects'
+import { computeBaseStats } from '../../src/engine/stats'
+import type { Build, Mon } from '../../src/engine/types'
+import { fixtureData as data } from '../fixtures/game-data.fixture'
+
+const flat: Mon = { key: 't', name: 'T', types: ['normal'], base: { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 }, learnable: [] }
+const base = computeBaseStats(flat, 0)
+const buildWith = (p: Partial<Build> = {}): Build => ({
+  monKey: 'eevee', level: 0, moves: [], unions: [], items: {}, relics: [], vitamins: {}, ...p,
+})
+const sources = (r: ReturnType<typeof collectEffects>) => r.unmodeled.map(u => u.source)
+
+describe('applyMods', () => {
+  test('mul impilati', () => {
+    expect(applyMods(base, [{ stat: 'damage', mul: 1.25 }, { stat: 'damage', mul: 1.2 }]).damage).toBeCloseTo(1.5)
+  })
+  test('add prima di mul', () => {
+    const b0 = { ...base, armor: 0 }
+    expect(applyMods(b0, [{ stat: 'armor', mul: 2 }, { stat: 'armor', add: 5 }]).armor).toBeCloseTo(10)
+  })
+  test('non muta lo stato in ingresso', () => {
+    const copy = JSON.stringify(base)
+    const out = applyMods(base, [{ stat: 'armor', add: 5 }])
+    expect(JSON.stringify(base)).toBe(copy)
+    expect(out).not.toBe(base)
+  })
+})
+
+describe('collectEffects', () => {
+  test('copie di strumento moltiplicano i mods', () => {
+    const r = collectEffects(buildWith({ items: { 'quick-powder': 2 } }), data)
+    expect(r.unmodeled).toEqual([])
+    const s = applyMods(base, r.mods)
+    expect(s.moveSpeed).toBeCloseTo(base.moveSpeed * 1.07 ** 2)
+  })
+  test('reliquie e passive plain contribuiscono', () => {
+    const r = collectEffects(buildWith({ monKey: 'bulbasaur', relics: ['lucky-coin'] }), data)
+    expect(r.mods).toContainEqual({ stat: 'regen', add: 0.3 })
+    expect(r.mods).toContainEqual({ stat: 'gold', mul: 1.1 })
+  })
+  test('effetto senza mods e senza special-effect → unmodeled', () => {
+    const r = collectEffects(buildWith({ items: { 'rage-candy-bar': 1 } }), data)
+    expect(r.unmodeled).toContainEqual({ source: 'rage-candy-bar', reason: expect.any(String) })
+  })
+  test('reliquia con params non modellata', () => {
+    const r = collectEffects(buildWith({ relics: ['ancient-amber'] }), data)
+    expect(r.unmodeled).toContainEqual({ source: 'ancient-amber', reason: expect.any(String) })
+    expect(r.mods).toContainEqual({ stat: 'armor', add: 2 })
+  })
+  test('reliquia senza mods né params ma con mods vuoti → unmodeled', () => {
+    expect(sources(collectEffects(buildWith({ relics: ['ember-core'] }), data))).toContain('ember-core')
+  })
+  test('passiva con tick senza special → unmodeled', () => {
+    const d = { ...data, passives: data.passives.map(p => (p.key === 'torrent-shell' ? { ...p, key: 'torrent-x' } : p)), mons: data.mons.map(m => (m.key === 'squirtle' ? { ...m, passive: 'torrent-x' } : m)) }
+    const r = collectEffects(buildWith({ monKey: 'squirtle' }), d)
+    expect(sources(r)).toContain('torrent-x')
+  })
+  test('torrent-shell modellato: scudo 8% PS', () => {
+    const b = buildWith({ monKey: 'squirtle', level: 5 })
+    const r = collectEffects(b, data)
+    expect(r.unmodeled).toEqual([])
+    const mon = data.mons.find(m => m.key === 'squirtle')!
+    const maxHp = computeBaseStats(mon, 5).maxHp
+    expect(applyMods(computeBaseStats(mon, 5), r.mods).shieldMax).toBeCloseTo(0.08 * maxHp)
+  })
+  test('thick-club modellato: ×1.01 ogni 2 armatura', () => {
+    // squirtle lv0: armatura nota, la ricavo e la forzo a 40 con vitamine
+    const mon = data.mons.find(m => m.key === 'squirtle')!
+    const a0 = computeBaseStats(mon, 0).armor
+    const b = buildWith({ monKey: 'squirtle', items: { 'thick-club': 1 }, vitamins: { armor: 40 - a0 } })
+    const r = collectEffects(b, data)
+    expect(sources(r)).not.toContain('thick-club')
+    const stats = computeBaseStats(mon, 0, b.vitamins)
+    expect(stats.armor).toBeCloseTo(40)
+    expect(applyMods(stats, r.mods).physical).toBeCloseTo(stats.physical * 1.2)
+  })
+  test('thick-club tetto ×1.5 per copia, copie moltiplicano', () => {
+    const mon = data.mons.find(m => m.key === 'squirtle')!
+    const b = buildWith({ monKey: 'squirtle', items: { 'thick-club': 2 }, vitamins: { armor: 500 } })
+    const stats = computeBaseStats(mon, 0, b.vitamins)
+    const r = collectEffects(b, data)
+    expect(applyMods(stats, r.mods).physical).toBeCloseTo(stats.physical * 1.5 ** 2)
+  })
+  test('rage-candy-bar modellato solo per damage', () => {
+    const b = buildWith({ items: { 'rage-candy-bar': 1 } })
+    const dmg = collectEffects(b, data, 'damage')
+    expect(sources(dmg)).not.toContain('rage-candy-bar')
+    expect(dmg.mods.some(m => m.add !== undefined && m.add > 0)).toBe(true)
+    const surv = collectEffects(b, data, 'survival')
+    expect(surv.unmodeled).toContainEqual({ source: 'rage-candy-bar', reason: 'dipende dai PS bassi: valutato solo per Danno massimo' })
+  })
+  test('chiavi sconosciute → unmodeled', () => {
+    const r = collectEffects(buildWith({ items: { ghost: 1 }, relics: ['nope'] }), data)
+    expect(sources(r)).toEqual(expect.arrayContaining(['ghost', 'nope']))
+    const r2 = collectEffects(buildWith({ monKey: 'missing' }), data)
+    expect(sources(r2)).toContain('missing')
+  })
+})
