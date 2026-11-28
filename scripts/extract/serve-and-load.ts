@@ -282,8 +282,49 @@ export interface GameSession {
   /** Chiama nel browser; rifiuta dopo `timeoutMs` (predefinito 5000) se la promessa non si risolve. */
   call(fn: FnHandle, args: unknown[], opts?: { timeoutMs?: number }): Promise<unknown>
   evaluate(expression: string): Promise<unknown>
+  /**
+   * Mosse costruite dal gioco (vedi BUILD_MOVES_RUNTIME): carica nel browser il registro dai JSON locali di
+   * /data/ e chiama la funzione che costruisce una mossa per ogni mossa della Pokédex. null se non si trova.
+   */
+  buildGameMoves(): Promise<BuiltMoves | null>
+  /** file di /data/ chiesti dal registro e serviti vuoti perché non scaricati (sprite) */
+  stubbed: string[]
   close(): Promise<void>
 }
+
+export interface BuiltMoves { file: string; fn: string; moves: unknown[]; failed: number }
+
+/**
+ * Codice eseguito nella pagina. Nei bundle di dati cerca per forma il registro del gioco (oggetto con
+ * `load()`, `byId` e `moves` come Map) e lo carica: il registro chiede i JSON di ./data/ al server locale.
+ * Poi cerca una funzione esportata a un argomento che, dato l'id di una mossa della Pokédex, restituisce
+ * una mossa con la stessa `key` e un `arch`, e la chiama per tutte le mosse.
+ */
+export const BUILD_MOVES_RUNTIME = String.raw`async (files) => {
+  for (const f of files) {
+    const mod = await import('/assets/' + f);
+    const regs = Object.values(mod).filter(v => v && typeof v === 'object' && typeof v.load === 'function'
+      && v.byId instanceof Map && v.moves instanceof Map);
+    for (const reg of regs) {
+      if (!reg.moves.size) await reg.load();
+      const sample = [...reg.moves.values()].slice(0, 40);
+      for (const [name, fn] of Object.entries(mod)) {
+        if (typeof fn !== 'function' || fn.length !== 1) continue;
+        let hits = 0;
+        for (const m of sample) {
+          try { const r = fn(m.id); if (r && typeof r === 'object' && r.key === m.key && typeof r.arch === 'string') hits++; } catch (e) {}
+        }
+        if (hits < 5) continue;
+        const moves = []; let failed = 0;
+        for (const m of reg.moves.values()) {
+          try { const r = fn(m.id); if (r && typeof r === 'object' && typeof r.key === 'string') moves.push(r); } catch (e) { failed++; }
+        }
+        return JSON.stringify({ file: f, fn: name, failed, moves: globalThis.__bonk.serialize(moves, 6) });
+      }
+    }
+  }
+  return null;
+}`
 
 export interface OpenOptions { executablePath?: string; log?: (m: string) => void }
 
@@ -318,11 +359,19 @@ export async function openGame(dir: string, opts: OpenOptions = {}): Promise<Gam
     const context = await browser.newContext({ serviceWorkers: 'block' })
     const page = await context.newPage()
     page.setDefaultTimeout(60_000)
-    const blocked: string[] = [], requested: string[] = []
+    const blocked: string[] = [], requested: string[] = [], stubbed: string[] = []
     await context.route('**/*', async route => {
       const url = route.request().url()
       const local = url.startsWith(server.origin + '/')
       if (!local || /\/assets\/main-[^/]*\.js(\?|$)/.test(url)) { blocked.push(url); await route.abort('blockedbyclient'); return }
+      // JSON di /data/ che il registro chiede ma che non servono e non sono stati scaricati (sprite): oggetto
+      // vuoto servito in locale, senza rete, così il caricamento del registro non si blocca sui tentativi.
+      const dataRel = /^\/data\/([A-Za-z0-9_\/-]+\.json)$/.exec(new URL(url).pathname)?.[1]
+      if (dataRel && !existsSync(join(dir, 'data', dataRel))) {
+        if (!stubbed.includes(dataRel)) stubbed.push(dataRel)
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+        return
+      }
       requested.push(url)
       await route.continue()
     })
@@ -364,6 +413,17 @@ export async function openGame(dir: string, opts: OpenOptions = {}): Promise<Gam
         return revive(JSON.parse(out))
       },
       evaluate: expression => page.evaluate(expression),
+      stubbed,
+      async buildGameMoves() {
+        const raw = await page.evaluate(
+          ([code, files]) => (0, eval)(code)(files) as Promise<string | null>,
+          // prima moves-*, dove stanno oggi registro e costruttore; poi gli altri bundle di dati
+          [BUILD_MOVES_RUNTIME, [...bundles.filter(f => f.startsWith('moves-')), ...bundles.filter(f => !f.startsWith('moves-'))]] as const,
+        )
+        if (!raw) return null
+        const parsed = JSON.parse(raw) as { file: string; fn: string; failed: number; moves: unknown }
+        return { file: parsed.file, fn: parsed.fn, failed: parsed.failed, moves: revive(parsed.moves) as unknown[] }
+      },
     }
   } catch (e) {
     await close()

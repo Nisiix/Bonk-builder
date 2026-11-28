@@ -10,7 +10,9 @@ import { PK_TYPES, STAT_KEYS, MOVE_CLASSES, gameDataSchema } from '../../src/eng
 import type { FusionDef, GameData, ItemDef, Mod, Mon, MoveDef, PassiveDef, PkType, RelicDef, StatKey } from '../../src/engine/types'
 import {
   isObj, isPkType, entriesOf, isMoveDef, isFusionDef, isItemDef, isRelicDef, isMon, isPassiveMap, isDict, isTypeChart,
-  findBaseStats, monTypes, monKey,
+  findBaseStats, monTypes, monKey, relicParams,
+  isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
+  isRosterEntry, isSeasonConfig,
 } from './detectors'
 import { FnHandle, openGame } from './serve-and-load'
 import { downloadAssets } from './download'
@@ -51,11 +53,17 @@ export interface Extraction {
   warnings: string[]
   raw: { mons: Map<string, Obj>; moves: Map<string, Obj> }
   functions: FnRef[]
+  /** informazioni per il riepilogo (non avvisi) */
+  notes?: { speciesOutsideDex: number; maxDex: number | null }
 }
 
 interface Candidates {
   mons: Map<string, Obj>; moves: Map<string, Obj>; fusions: Map<string, Obj>; items: Map<string, Obj>; relics: Map<string, Obj>
   passives: Map<string, Obj>; typeChart: Obj | null; dict: Record<string, string>; functions: FnRef[]
+  /** roster giocabile: id specie → {id, passive, kit} */
+  roster: Map<number, Obj>
+  /** ultima specie usata dal gioco in questa stagione (`maxDex`), se trovata */
+  maxDex: number | null
 }
 
 const toObj = (x: unknown): Obj => (x instanceof Map ? Object.fromEntries(x) : (x as Obj))
@@ -79,7 +87,7 @@ const MAX_SAMPLES = 8
 function collect(modules: Record<string, Record<string, unknown>>, w: Warnings): Candidates {
   const c: Candidates = {
     mons: new Map(), moves: new Map(), fusions: new Map(), items: new Map(), relics: new Map(), passives: new Map(),
-    typeChart: null, dict: Object.create(null) as Record<string, string>, functions: [],
+    typeChart: null, dict: Object.create(null) as Record<string, string>, functions: [], roster: new Map(), maxDex: null,
   }
   const origin = new Map<string, string>() // "categoria:chiave" → file
   const dupCount = new Map<Cat, number>()
@@ -100,10 +108,16 @@ function collect(modules: Record<string, Record<string, unknown>>, w: Warnings):
     walk(ns, (v, path) => {
       if (v instanceof FnHandle) { c.functions.push({ file, path: path.join('.'), fn: v }); return }
       if (isFusionDef(v)) { putFirst('fusions', (v as Obj).key as string, v as Obj); return false }
-      if (isMoveDef(v)) { putFirst('moves', (v as Obj).key as string, v as Obj); return false }
+      if (isMoveDef(v)) {
+        // le fusioni compaiono anche come "mosse" (arch fusion, id 50000+): restano solo come FusionDef
+        if ((v as Obj).arch !== 'fusion') putFirst('moves', (v as Obj).key as string, v as Obj)
+        return false
+      }
       if (isRelicDef(v)) { putFirst('relics', (v as Obj).key as string, v as Obj); return false }
       if (isItemDef(v)) { putFirst('items', (v as Obj).key as string, v as Obj); return false }
       if (isMon(v)) { putFirst('mons', monKey(v as Obj)!, v as Obj); return }
+      if (isRosterEntry(v)) { const r = v as Obj; if (!c.roster.has(r.id as number)) c.roster.set(r.id as number, r); return false }
+      if (isSeasonConfig(v)) { if (c.maxDex === null) c.maxDex = (v as Obj).maxDex as number; return false }
       if (isTypeChart(v)) { if (!c.typeChart) c.typeChart = toObj(v); return false }
       if (isPassiveMap(v)) {
         for (const [k, p] of entriesOf(v)!) putFirst('passives', k as string, p as Obj)
@@ -223,32 +237,45 @@ function normFusion(raw: Obj, w: Warnings): FusionDef {
   return out
 }
 
-function normItem(raw: Obj, w: Warnings): ItemDef {
+/** Il gioco usa `max ?? 10` ovunque legga il limite di copie di uno strumento. */
+export const ITEM_MAX_DEFAULT = 10
+
+function normItem(raw: Obj, w: Warnings, info?: Map<string, Obj>): ItemDef {
   const key = raw.key as string
-  if (num(raw.max) === undefined) w.add('strumenti: campo max mancante, uso 1')
+  // gli strumenti del gioco non hanno il nome: il gioco lo prende da items.json (registry.items)
+  const name = str(raw.name ?? info?.get(key)?.name, '')
+  if (!name) w.add('strumenti: nome mancante (né nel bundle né in items.json), uso la chiave')
   return {
-    key, name: str(raw.name, key), desc: str(raw.desc, ''), rarity: raw.rarity as ItemDef['rarity'],
-    mods: normMods(raw.mods, `strumenti/${key}`, w), max: num(raw.max) ?? 1,
+    key, name: name || key, desc: str(raw.desc, ''), rarity: raw.rarity as ItemDef['rarity'],
+    mods: normMods(raw.mods, `strumenti/${key}`, w), max: num(raw.max) ?? ITEM_MAX_DEFAULT,
   }
 }
 
 function normRelic(raw: Obj, w: Warnings): RelicDef {
   const key = raw.key as string
   const p = isObj(raw.passive) ? raw.passive : {}
-  const paramsSrc = isObj(raw.params) ? raw.params : isObj(p.params) ? p.params : {}
+  // forma reale: `passive` è il nome della passiva, `desc` la sua descrizione, `v` i parametri
+  const flat = typeof raw.passive === 'string'
+  const src = relicParams(raw)
   const params: Record<string, number> = {}
-  for (const [k, v] of Object.entries(paramsSrc)) if (num(v) !== undefined) params[k] = v as number
-  const passiveName = str(raw.passiveName ?? p.name, '')
+  for (const [k, v] of Object.entries(isObj(src) ? src : {})) {
+    if (num(v) !== undefined) params[k] = v as number
+    else w.add(`reliquie/${key}: parametro non numerico "${k}" scartato`)
+  }
+  const passiveName = str(raw.passiveName ?? (flat ? raw.passive : p.name), '')
   if (!passiveName) w.add('reliquie: nome della passiva mancante')
   return {
     key, name: str(raw.name, key), rarity: raw.rarity as number, mods: normMods(raw.mods, `reliquie/${key}`, w),
-    passiveName, passiveDesc: str(raw.passiveDesc ?? p.desc, ''), params,
+    passiveName, passiveDesc: str(raw.passiveDesc ?? (flat ? raw.desc : p.desc), ''), params,
   }
 }
 
-function normPassive(key: string, raw: Obj, w: Warnings): PassiveDef {
+function normPassive(key: string, raw: Obj, w: Warnings, abilities?: Map<string, Obj>): PassiveDef {
+  // un terzo delle passive di buildplan-* non ha il nome: il gioco lo prende da abilities.json
+  const name = str(raw.name ?? abilities?.get(key)?.name, '')
+  if (!name) w.add('passive: nome mancante (né nel bundle né in abilities.json), uso la chiave')
   return {
-    key, name: str(raw.name, key), desc: str(raw.desc, ''), mods: normMods(raw.mods, `passive/${key}`, w),
+    key, name: name || key, desc: str(raw.desc, ''), mods: normMods(raw.mods, `passive/${key}`, w),
     hasTick: raw.tick !== undefined && raw.tick !== null && raw.tick !== false,
   }
 }
@@ -265,26 +292,142 @@ function normTypeChart(raw: Obj | null): GameData['typeChart'] {
   return out as GameData['typeChart']
 }
 
+// ---------------------------------------------------------------- file di /data/
+
+/** I JSON di /data/ che il registro del gioco carica all'avvio, riconosciuti per forma. */
+interface DataSet {
+  species: Obj[] | null
+  learnsets: Map<number, unknown[][]> | null
+  abilities: Map<number, Obj> | null
+  dexMoves: Map<number, Obj> | null
+  itemInfo: Map<string, Obj> | null
+  typeTable: Obj | null
+  locale: Obj | null
+}
+
+const DATA_KINDS: [keyof DataSet, (x: unknown) => boolean][] = [
+  ['species', isSpeciesList], ['learnsets', isLearnsetMap], ['abilities', isAbilityMap], ['dexMoves', isDexMoveList],
+  ['typeTable', isTypeTable], ['locale', isLocaleBundle], ['itemInfo', isItemInfoMap],
+]
+
+function readDataSet(files: Record<string, unknown>, w: Warnings): DataSet {
+  const d: DataSet = { species: null, learnsets: null, abilities: null, dexMoves: null, itemInfo: null, typeTable: null, locale: null }
+  for (const [name, x] of Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const kind = DATA_KINDS.find(([, ok]) => ok(x))?.[0]
+    if (!kind) { w.add(`file di dati non riconosciuto da nessun detector (ignorato): ${name}`); continue }
+    if (d[kind]) { w.add(`file di dati: ${name} ha la stessa forma di un altro (${kind}), tengo il primo`); continue }
+    const o = x as Obj
+    switch (kind) {
+      case 'species': d.species = x as Obj[]; break
+      case 'learnsets': d.learnsets = new Map(Object.entries(o).map(([k, v]) => [Number(k), v as unknown[][]])); break
+      case 'abilities': d.abilities = new Map(Object.entries(o).map(([k, v]) => [Number(k), v as Obj])); break
+      case 'dexMoves': d.dexMoves = new Map((x as unknown[]).filter(isObj).map(m => [m.id as number, m])); break
+      case 'itemInfo': d.itemInfo = new Map(Object.entries(o).map(([k, v]) => [k, v as Obj])); break
+      case 'typeTable': d.typeTable = o; break
+      case 'locale': d.locale = o; break
+    }
+  }
+  return d
+}
+
+/**
+ * Pokémon da pokemon.json, come li costruisce il gioco: passiva dal roster della linea evolutiva
+ * (altrimenti la prima abilità), mosse apprendibili = kit del roster + learnset della specie e delle
+ * pre-evoluzioni, limitate alle mosse del gioco. Solo le specie con id ≤ maxDex della stagione.
+ */
+function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: Warnings): { mons: Mon[]; skipped: number } {
+  const all = d.species ?? []
+  const species = all.filter(s => isObj(s) && isMon(s))
+  if (species.length < all.length) w.add(`mons: ${all.length - species.length} voci di pokemon.json senza tipi o statistiche valide (scartate)`)
+  const byId = new Map(species.map(s => [s.id as number, s]))
+  const out: Mon[] = []
+  let skipped = 0
+  for (const s of species) {
+    const id = s.id as number
+    if (c.maxDex !== null && id > c.maxDex) { skipped++; continue }
+    const key = monKey(s)!
+    if (c.mons.has(key)) continue
+    // linea evolutiva all'indietro (con difesa dai cicli); il roster è quello del primo antenato che ne ha uno
+    const line: Obj[] = []
+    for (let x: Obj | undefined = s; x && !line.includes(x); x = byId.get(x.evoFrom as number)) line.push(x)
+    const roster = line.map(x => c.roster.get(x.id as number)).find(Boolean)
+    const learn = new Set<string>(((roster?.kit as string[] | undefined) ?? []).filter(k => gameMoves.has(k)))
+    for (const x of line) {
+      for (const entry of d.learnsets?.get(x.id as number) ?? []) {
+        const k = d.dexMoves?.get(entry[0] as number)?.key
+        if (typeof k === 'string' && gameMoves.has(k)) learn.add(k)
+      }
+    }
+    const firstAbility = Array.isArray(s.abilities) ? d.abilities?.get(s.abilities[0] as number)?.key : undefined
+    const passive = [roster?.passive, firstAbility].find(x => typeof x === 'string' && x.length) as string | undefined
+    if (!passive) w.add('mons: nessuna passiva (né dal roster né da abilities.json)')
+    if (!learn.size) w.add('mons: nessuna mossa del gioco apprendibile')
+    c.mons.set(key, s)
+    out.push({ key, name: str(s.name, key), types: monTypes(s)! as Mon['types'], base: findBaseStats(s)!, ...(passive ? { passive } : {}), learnable: [...learn] })
+  }
+  return { mons: out, skipped }
+}
+
+/**
+ * Voci ES→IT dai JSON di /data/ (nomi di Pokémon, abilità, tipi, mosse del gioco, strumenti), aggiunte
+ * al dizionario senza sostituire quelle del bundle it-*.
+ */
+function localeDict(d: DataSet, mons: Mon[], raw: Map<string, Obj>, gameMoves: Set<string>): [string, string][] {
+  const it = d.locale
+  if (!it) return []
+  const pairs: [string, string][] = []
+  const add = (es: unknown, tr: unknown) => { if (typeof es === 'string' && typeof tr === 'string' && es && tr && es !== tr) pairs.push([es, tr]) }
+  const itMap = (k: string): Obj => (isObj(it[k]) ? (it[k] as Obj) : {})
+  for (const m of mons) add(m.name, itMap('pokemon')[String(raw.get(m.key)?.id)])
+  for (const [id, a] of d.abilities ?? []) {
+    const t = itMap('abilities')[String(id)]
+    if (isObj(t)) { add(a.name, t.name); add(a.desc, t.desc) }
+  }
+  const names = isObj(d.typeTable?.names) ? (d.typeTable!.names as Obj) : {}
+  for (const [t, es] of Object.entries(names)) add(es, itMap('types')[t])
+  for (const [id, m] of d.dexMoves ?? []) if (gameMoves.has(m.key as string)) add(m.name, itMap('moves')[String(id)])
+  for (const [k, info] of d.itemInfo ?? []) { const t = itMap('items')[k]; if (isObj(t)) add(info.name, t.name) }
+  return pairs
+}
+
 export function extractGameData(
   modules: Record<string, Record<string, unknown>>,
   meta: { version: string; extractedAt: string },
+  /** JSON di /data/ (percorso → contenuto) */
+  files: Record<string, unknown> = {},
 ): Extraction {
   const w = new Warnings()
   const c = collect(modules, w)
+  const d = readDataSet(files, w)
+  const abilityByKey = new Map([...(d.abilities?.values() ?? [])].map(a => [a.key as string, a]))
+  const bundleMons = [...c.mons.values()].map(m => normMon(m, w))
+  const moves = [...c.moves.values()].map(m => normMove(m, w))
+  const gameMoves = new Set(moves.map(m => m.key))
+  const fromData = speciesToMons(d, c, gameMoves, w)
+  const typeChart = c.typeChart ?? (d.typeTable ? typeTableToChart(d.typeTable) : null)
   const data: GameData = {
     version: meta.version,
     extractedAt: meta.extractedAt,
-    mons: [...c.mons.values()].map(m => normMon(m, w)),
-    moves: [...c.moves.values()].map(m => normMove(m, w)),
+    mons: [...bundleMons, ...fromData.mons],
+    moves,
     fusions: [...c.fusions.values()].map(f => normFusion(f, w)),
-    items: [...c.items.values()].map(i => normItem(i, w)),
+    items: [...c.items.values()].map(i => normItem(i, w, d.itemInfo ?? undefined)),
     relics: [...c.relics.values()].map(r => normRelic(r, w)),
-    passives: [...c.passives].map(([k, p]) => normPassive(k, p, w)),
-    typeChart: normTypeChart(c.typeChart),
+    passives: [...c.passives].map(([k, p]) => normPassive(k, p, w, abilityByKey)),
+    typeChart: normTypeChart(typeChart),
   }
   if (Object.keys(c.dict).length) data.dict = c.dict
   else w.add('dizionario ES→IT non trovato nel bundle it-*')
-  return { data, warnings: w.list(), raw: { mons: c.mons, moves: c.moves }, functions: c.functions }
+  const extra = localeDict(d, fromData.mons, c.mons, gameMoves)
+  if (extra.length) {
+    const dict = data.dict ?? (Object.create(null) as Record<string, string>)
+    for (const [es, tr] of extra) if (!Object.hasOwn(dict, es)) dict[es] = tr
+    data.dict = dict
+  }
+  return {
+    data, warnings: w.list(), raw: { mons: c.mons, moves: c.moves }, functions: c.functions,
+    notes: { speciesOutsideDex: fromData.skipped, maxDex: c.maxDex },
+  }
 }
 
 // ---------------------------------------------------------------- controlli
@@ -327,6 +470,49 @@ export function findArmorSnippets(code: string, max = 3): string[] {
   return out
 }
 
+export interface ArmorFormula {
+  /** costante K di riduzione = armatura / (armatura + K) */
+  k: number
+  /** riduzione massima */
+  cap: number | null
+  /** armatura dalle statistiche base: def × perDef + spd × perSpd, ciascuna normalizzata (stat / BST × 6) */
+  perDef: number | null
+  perSpd: number | null
+}
+
+/**
+ * Cerca nel testo di un bundle (mai eseguito) la riduzione dei danni dell'armatura, nella forma
+ * `Math.min(CAP, x / (x + K))`, e il calcolo dell'armatura `armor: A*f(e.def) + B*f(e.spd)`.
+ */
+export function findArmorFormula(code: string): ArmorFormula | null {
+  const red = /Math\.min\(\s*([\w$.]+)\s*,\s*([\w$]+)\s*\/\s*\(\s*\2\s*\+\s*(\d+(?:\.\d+)?)\s*\)\s*\)/.exec(code)
+  if (!red) return null
+  const capSrc = red[1]!
+  let cap: number | null = Number.isFinite(Number(capSrc)) ? Number(capSrc) : null
+  if (cap === null) {
+    const m = new RegExp(String.raw`(?:^|[^\w$.])${capSrc.replace(/\$/g, '\\$')}\s*=\s*(\d*\.?\d+(?:e-?\d+)?)`).exec(code)
+    if (m) cap = Number(m[1])
+  }
+  const st = /armor\s*[:=]\s*(\d*\.?\d+)\s*\*\s*[\w$]+\(\s*[\w$]+\.def\s*\)\s*\+\s*(\d*\.?\d+)\s*\*\s*[\w$]+\(\s*[\w$]+\.spd\s*\)/.exec(code)
+  return { k: Number(red[3]), cap, perDef: st ? Number(st[1]) : null, perSpd: st ? Number(st[2]) : null }
+}
+
+/** Descrizione breve (non codice) della formula dell'armatura, per docs/reference/armor.txt. */
+export function describeArmor(f: ArmorFormula, source: string, version: string): string[] {
+  const n = (x: number) => String(x).replace('.', ',')
+  const lines = [
+    `# Riduzione danni dell'armatura (${version}, letta come testo da ${source})`,
+    '',
+    `- Riduzione = armatura / (armatura + ${n(f.k)})${f.cap !== null ? `, al massimo ${n(f.cap)}` : ''}. È la frazione di danno tolta: la scheda del gioco la mostra come "-X%".`,
+    `- Esempi: ${[10, 45, 100].map(a => `${a} armatura → -${Math.round((a / (a + f.k)) * 100)}%`).join(', ')}.`,
+    '- Con armatura negativa la riduzione è negativa (danno in più, mostrato come "+X%"); un valore non numerico vale 0.',
+  ]
+  if (f.perDef !== null && f.perSpd !== null) {
+    lines.push(`- Armatura di base = ${n(f.perDef)} × Def normalizzata + ${n(f.perSpd)} × Dif. Sp. normalizzata, dove normalizzata = statistica / (somma delle 6 statistiche base) × 6; poi si aggiungono i mod "armor" (add) di strumenti, reliquie, passive e vitamine.`)
+  }
+  return lines
+}
+
 export function formatSummary(data: GameData, warnings: string[]): string {
   const lines = [
     `Versione ${data.version} (${data.extractedAt})`,
@@ -337,6 +523,23 @@ export function formatSummary(data: GameData, warnings: string[]): string {
 }
 
 // ---------------------------------------------------------------- main
+
+/** JSON di `dir/data/` (anche in sottocartelle), per percorso relativo; letti solo come dati. */
+export function readDataFiles(dir: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  const base = join(dir, 'data')
+  const go = (rel: string) => {
+    let entries: string[]
+    try { entries = readdirSync(join(base, rel)) } catch { return }
+    for (const f of entries.sort()) {
+      const r = rel ? `${rel}/${f}` : f
+      if (f.endsWith('.json')) out[r] = JSON.parse(readFileSync(join(base, r), 'utf8')) as unknown
+      else if (!f.includes('.')) go(r)
+    }
+  }
+  go('')
+  return out
+}
 
 const writeJson = (p: string, v: unknown) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, JSON.stringify(v, null, 2) + '\n') }
 
@@ -360,8 +563,15 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
   try {
     for (const [f, e] of Object.entries(session.errors)) console.warn(`Import fallito per ${f}: ${e.split('\n')[0]}`)
     for (const w of session.warnings) console.warn(`Attenzione: ${w}`)
-    const ex = extractGameData(session.modules, { version, extractedAt: new Date().toISOString() })
+    // Le mosse vere non sono dati esportati: il gioco le costruisce dai JSON di /data/ con una sua funzione.
+    const built = typeof session.buildGameMoves === 'function' ? await session.buildGameMoves() : null
+    if (built) console.log(`Mosse costruite dal gioco: ${built.moves.length} (funzione ${built.fn} di ${built.file}${built.failed ? `, ${built.failed} mosse in errore` : ''})`)
+    else console.warn('Attenzione: registro o costruttore delle mosse non trovato: niente mosse vere (solo quelle esportate dai bundle)')
+    if (session.stubbed?.length) console.log(`  file di /data/ non scaricati e serviti vuoti al registro: ${session.stubbed.join(', ')}`)
+    const modules = built ? { ...session.modules, [`${built.file}#mosse-costruite`]: { moves: built.moves } } : session.modules
+    const ex = extractGameData(modules, { version, extractedAt: new Date().toISOString() }, readDataFiles(dir))
     console.log(formatSummary(ex.data, ex.warnings))
+    if (ex.notes?.maxDex) console.log(`  specie fino alla n. ${ex.notes.maxDex} (maxDex della stagione); ${ex.notes.speciesOutsideDex} specie di pokemon.json oltre il limite non incluse`)
     try {
       (deps.thresholds ?? checkThresholds)(ex.data)
     } catch (e) {
@@ -374,21 +584,28 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
     gameDataSchema.parse(ex.data)
     const golden = await generateGolden((fn, args) => session.call(fn, args), ex)
 
-    const mainBundle = readdirSync(join(dir, 'assets')).find(f => /^main-.*\.js$/.test(f))
-    const snippets = mainBundle ? findArmorSnippets(readFileSync(join(dir, 'assets', mainBundle), 'utf8')) : []
-    const armorTxt = [
+    // La formula sta nel bundle stats-*; se non si trova lì, si cerca negli altri e poi si ripiega sui frammenti di main-*.js.
+    const assetFiles = readdirSync(join(dir, 'assets')).filter(f => f.endsWith('.js')).sort((a, b) => Number(!a.startsWith('stats-')) - Number(!b.startsWith('stats-')))
+    let armor: { f: ArmorFormula; file: string } | null = null
+    for (const f of assetFiles) {
+      const found = findArmorFormula(readFileSync(join(dir, 'assets', f), 'utf8'))
+      if (found) { armor = { f: found, file: f }; break }
+    }
+    const mainBundle = assetFiles.find(f => /^main-.*\.js$/.test(f))
+    const snippets = armor || !mainBundle ? [] : findArmorSnippets(readFileSync(join(dir, 'assets', mainBundle), 'utf8'))
+    const armorTxt = (armor ? describeArmor(armor.f, armor.file, version) : [
       `# Riduzione danni dell'armatura: frammenti candidati da ${mainBundle ?? '(main-*.js non trovato)'} (${version}), letti solo come testo.`,
       '# Il primo è il più probabile. Da verificare a mano nel Task 5.',
       '',
       ...(snippets.length ? snippets.flatMap((s, i) => [`## candidato ${i + 1}`, s, '']) : ['(nessun candidato trovato)']),
-    ].join('\n')
+    ]).join('\n')
 
     writeJson(join(root, 'data/game-data.json'), ex.data)
     writeJson(join(root, 'tests/golden/stats.json'), golden.stats)
     writeJson(join(root, 'tests/golden/fusion.json'), golden.fusion)
     mkdirSync(join(root, 'docs/reference'), { recursive: true })
     writeFileSync(join(root, 'docs/reference/armor.txt'), armorTxt + '\n')
-    console.log(`Scritti data/game-data.json, tests/golden/stats.json (${golden.stats.length} casi), tests/golden/fusion.json (${golden.fusion.length} casi), docs/reference/armor.txt (${snippets.length} candidati)`)
+    console.log(`Scritti data/game-data.json, tests/golden/stats.json (${golden.stats.length} casi), tests/golden/fusion.json (${golden.fusion.length} casi), docs/reference/armor.txt (${armor ? `formula da ${armor.file}` : `${snippets.length} candidati`})`)
   } finally {
     await session.close()
   }

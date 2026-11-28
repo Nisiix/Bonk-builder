@@ -43,16 +43,23 @@ export function isFusionDef(x: unknown): boolean {
   return true
 }
 
-/** Campi che indicano una passiva di reliquia (forma piatta o annidata). */
+/**
+ * Campi che indicano una passiva di reliquia: forma piatta (`passiveName`), annidata (`passive.name`)
+ * oppure quella reale del gioco, `{passive: "<nome della passiva>", desc, v: {parametri}}`.
+ */
 const relicPassive = (x: Obj) =>
-  isStr(x.passiveName) || (isObj(x.passive) && isStr(x.passive.name))
+  isStr(x.passiveName) || (isObj(x.passive) && isStr(x.passive.name)) || (isStr(x.passive) && typeof x.desc === 'string' && isObj(x.v))
+
+/** Parametri di una reliquia, nelle forme note: `params`, `v` (forma reale) o `passive.params`. */
+export const relicParams = (x: Obj): unknown =>
+  has(x, 'params') ? x.params : has(x, 'v') ? x.v : isObj(x.passive) ? x.passive.params : undefined
 
 export function isItemDef(x: unknown): boolean {
   if (!isObj(x) || !isStr(x.key)) return false
   if (!Number.isInteger(x.rarity) || (x.rarity as number) < 0 || (x.rarity as number) > 4) return false
   if (typeof x.desc !== 'string' || !isModList(x.mods)) return false
   if (has(x, 'max') && !isNum(x.max)) return false
-  if (has(x, 'params') || relicPassive(x) || has(x, 'kind') || has(x, 'arch')) return false
+  if (has(x, 'params') || has(x, 'v') || has(x, 'passive') || relicPassive(x) || has(x, 'kind') || has(x, 'arch')) return false
   return true
 }
 
@@ -67,7 +74,7 @@ function isParamRecord(x: unknown): boolean {
 export function isRelicDef(x: unknown): boolean {
   if (!isObj(x) || !isStr(x.key) || !isNum(x.rarity) || !isModList(x.mods)) return false
   if (has(x, 'kind') || has(x, 'arch')) return false
-  const params = has(x, 'params') ? x.params : isObj(x.passive) ? x.passive.params : undefined
+  const params = relicParams(x)
   if (params !== undefined && !isParamRecord(params)) return false
   return isObj(params) || relicPassive(x)
 }
@@ -121,13 +128,20 @@ export function isMon(x: unknown): boolean {
   return monTypes(x) !== null && findBaseStats(x) !== null
 }
 
-const NOT_PASSIVE = ['rarity', 'types', 'arch', 'kind', 'base', 'stats']
+/** Campi che una passiva non ha: dati di altro tipo (Pokémon, mosse, archetipi con `label`, MT con `icon`). */
+const NOT_PASSIVE = ['rarity', 'types', 'arch', 'kind', 'base', 'stats', 'label', 'icon']
 
+/**
+ * Mappa `key → {name?, desc, mods?, tick?}`. Il nome può mancare (nella mappa principale di buildplan-*.js
+ * un terzo delle passive lo prende da abilities.json), ma almeno metà delle voci deve averlo.
+ */
 export function isPassiveMap(x: unknown): boolean {
   const e = entriesOf(x)
   if (!e || e.length < 3) return false
-  return e.every(([k, v]) => typeof k === 'string' && isObj(v) && typeof v.name === 'string' && typeof v.desc === 'string'
+  const ok = e.every(([k, v]) => typeof k === 'string' && isObj(v) && typeof v.desc === 'string'
+    && (v.name === undefined || typeof v.name === 'string')
     && (v.mods === undefined || Array.isArray(v.mods)) && !NOT_PASSIVE.some(f => has(v, f)))
+  return ok && e.filter(([, v]) => isStr((v as Obj).name)).length * 2 >= e.length
 }
 
 /** Dizionario di traduzione: tante voci stringa → stringa. */
@@ -149,6 +163,74 @@ export function isTypeChart(x: unknown): boolean {
   })
 }
 
+// ---------------------------------------------------------------- file di /data/ e roster
+
+const isInt = (x: unknown): x is number => Number.isInteger(x)
+const isIdKey = (k: unknown) => typeof k === 'string' && /^\d+$/.test(k)
+const mostly = <T>(xs: T[], ok: (x: T) => boolean, share = 0.9) => xs.length > 0 && xs.filter(ok).length >= share * xs.length
+
+/** Specie di pokemon.json: `{id, key, name, types, stats: {hp, atk, def, spa, spd, spe}, evoFrom, abilities}`. */
+export const isSpecies = (x: unknown): boolean => isObj(x) && isInt(x.id) && isMon(x)
+
+/** Elenco delle specie (pokemon.json): almeno 20 voci, quasi tutte specie. */
+export const isSpeciesList = (x: unknown): boolean => Array.isArray(x) && x.length >= 20 && mostly(x, isSpecies)
+
+/** learnsets.json: `{"<id specie>": [[id mossa, livello], …]}`. */
+export function isLearnsetMap(x: unknown): boolean {
+  const e = entriesOf(x)
+  if (!e || e.length < 20) return false
+  return e.every(([k, v]) => isIdKey(k) && Array.isArray(v)
+    && v.every(p => Array.isArray(p) && p.length >= 1 && p.length <= 3 && isInt(p[0]) && (p.length < 2 || isNum(p[1]))))
+}
+
+/** abilities.json: `{"<id>": {key, name, desc}}`. */
+export function isAbilityMap(x: unknown): boolean {
+  const e = entriesOf(x)
+  if (!e || e.length < 20) return false
+  return e.every(([k, v]) => isIdKey(k) && isObj(v) && isStr(v.key) && typeof v.name === 'string')
+}
+
+/** moves.json: mosse della Pokédex `{id, key, name, type, cls}` (quelle del gioco hanno invece `arch`). */
+export const isDexMove = (x: unknown): boolean =>
+  isObj(x) && isInt(x.id) && isStr(x.key) && typeof x.name === 'string' && isPkType(x.type) && !has(x, 'arch')
+export const isDexMoveList = (x: unknown): boolean => Array.isArray(x) && x.length >= 20 && mostly(x, isDexMove)
+
+/** items.json: `{"<chiave>": {id, name, desc}}`, chiavi come quelle degli strumenti del gioco. */
+export function isItemInfoMap(x: unknown): boolean {
+  const e = entriesOf(x)
+  if (!e || e.length < 20) return false
+  return e.every(([k, v]) => typeof k === 'string' && !isIdKey(k) && isObj(v) && typeof v.name === 'string' && !has(v, 'mods') && !has(v, 'rarity'))
+}
+
+/** types.json: `{types: [ordine dei tipi], chart: matrice quadrata attaccante × difensore, names}`. */
+export function isTypeTable(x: unknown): boolean {
+  if (!isObj(x) || !Array.isArray(x.types) || !Array.isArray(x.chart)) return false
+  const n = x.types.length
+  if (n < 15 || !x.types.every(isPkType) || x.chart.length !== n) return false
+  return x.chart.every(row => Array.isArray(row) && row.length === n && row.every(isNum))
+}
+
+/** Matrice di types.json → `{attaccante: {difensore: moltiplicatore}}`. */
+export function typeTableToChart(x: Obj): Record<string, Record<string, number>> {
+  const types = x.types as PkType[], chart = x.chart as number[][]
+  return Object.fromEntries(types.map((a, i) => [a, Object.fromEntries(types.map((d, j) => [d, chart[i]![j]!]))]))
+}
+
+/** i18n/<lingua>.json: `{pokemon: {id: nome}, moves: {id: nome}, abilities: {id: {name, desc}}, types: {tipo: nome}, items}`. */
+export function isLocaleBundle(x: unknown): boolean {
+  if (!isObj(x) || !isObj(x.pokemon) || !isObj(x.types)) return false
+  const p = Object.entries(x.pokemon)
+  return p.length >= 20 && p.every(([k, v]) => isIdKey(k) && typeof v === 'string')
+}
+
+/** Voce del roster giocabile: `{id: specie, passive, kit: [4 mosse]}` (bundle assets-*). */
+export const isRosterEntry = (x: unknown): boolean =>
+  isObj(x) && isInt(x.id) && isStr(x.passive) && Array.isArray(x.kit) && x.kit.length > 0 && x.kit.every(isStr) && !has(x, 'key')
+
+/** Configurazione della stagione: `{season, maxDex, …}`; il gioco usa solo le specie con id ≤ maxDex. */
+export const isSeasonConfig = (x: unknown): boolean =>
+  isObj(x) && isInt(x.maxDex) && (x.maxDex as number) > 0 && has(x, 'season')
+
 // ---------------------------------------------------------------- funzioni
 
 /** Pokémon finto usato per provare le funzioni quando non se ne ha uno vero. */
@@ -162,8 +244,18 @@ const tryCall = (fn: (...a: unknown[]) => unknown, args: unknown[]): { ok: true;
   try { return { ok: true, v: fn(...args) } } catch { return { ok: false } }
 }
 
-/** Forme di chiamata provate per la funzione statistiche. */
-export const statsCallArgs = (mon: unknown, level: number): unknown[][] => [[mon, level], [mon, level, {}]]
+/** Solo le statistiche base, se il Pokémon le ha in un campo (la funzione del gioco legge `e.hp`, `e.atk`…). */
+const baseOrSelf = (mon: unknown): unknown => findBaseStats(mon) ?? mon
+
+/**
+ * Forme di chiamata provate per la funzione statistiche: col Pokémon intero oppure con le sole statistiche
+ * base (forma reale: `a(base, livello, mods)`), con e senza il terzo argomento.
+ */
+export const statsCallArgs = (mon: unknown, level: number): unknown[][] =>
+  [[mon, level], [mon, level, {}], [baseOrSelf(mon), level], [baseOrSelf(mon), level, {}]]
+
+/** Forme di chiamata provate per la funzione della classe: Pokémon intero o sole statistiche base. */
+export const classCallArgs = (mon: unknown): unknown[][] => [[mon], [baseOrSelf(mon)]]
 
 export const looksLikeStatBlock = (out: unknown): boolean =>
   isObj(out) && ['maxHp', 'regen', 'armor', 'moveSpeed'].every(k => isNum(out[k]))
@@ -187,10 +279,10 @@ export function classCases(sampleMon: unknown): { mon: unknown; expect: 'physica
 
 export function isClassFn(fn: unknown, sampleMon: unknown = FAKE_MON): boolean {
   if (typeof fn !== 'function') return false
-  return classCases(sampleMon).every(c => {
-    const r = tryCall(fn as (...a: unknown[]) => unknown, [c.mon])
+  return classCallArgs(sampleMon).some((_, form) => classCases(sampleMon).every(c => {
+    const r = tryCall(fn as (...a: unknown[]) => unknown, classCallArgs(c.mon)[form]!)
     return r.ok && r.v === c.expect
-  })
+  }))
 }
 
 export interface FusionSample { a: string; b: string; moveA?: unknown; moveB?: unknown; expectKey: string }

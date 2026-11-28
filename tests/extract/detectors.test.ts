@@ -2,6 +2,8 @@ import { describe, test, expect } from 'vitest'
 import {
   isMoveDef, isFusionDef, isItemDef, isRelicDef, isMon, isPassiveMap, isDict, isTypeChart,
   isStatsFn, isClassFn, isFusionResolver, findBaseStats, withBase, monTypes,
+  isSpeciesList, isLearnsetMap, isAbilityMap, isDexMoveList, isItemInfoMap, isTypeTable, typeTableToChart, isLocaleBundle,
+  isRosterEntry, isSeasonConfig, statsCallArgs,
 } from '../../scripts/extract/detectors'
 
 // Casi del brief (verbatim)
@@ -124,4 +126,78 @@ describe('isFusionResolver', () => {
   test('riconosce un risolutore che prende un array', () => expect(isFusionResolver((p: string[]) => (Array.isArray(p) && p[0] === 'razor-leaf' && p[1] === 'solar-beam' ? sig : null))).toBe(true))
   test('scarta chi restituisce sempre glitch', () => expect(isFusionResolver(() => ({ key: 'glitch', kind: 'glitch' }))).toBe(false))
   test('scarta funzioni che lanciano', () => expect(isFusionResolver(() => { throw new Error('x') })).toBe(false))
+})
+
+// Forme reali (ricognizione del 28/11/2026 su v0.10.42), riprodotte con oggetti sintetici
+describe('forme reali: reliquie, strumenti, passive', () => {
+  const relic = { key: 'r-1', rarity: 0, name: 'Reliquia', mods: [{ stat: 'damage', mul: 1.05 }], passive: 'Nome Passiva', desc: 'Effetto', v: { elite: 0.1 } }
+  test('reliquia con passive stringa, desc e parametri in v', () => expect(isRelicDef(relic)).toBe(true))
+  test('la stessa reliquia non è uno strumento', () => expect(isItemDef(relic)).toBe(false))
+  test('reliquia con v vuoto', () => expect(isRelicDef({ ...relic, v: {} })).toBe(true))
+  test('reliquia con v non numerico scartata', () => expect(isRelicDef({ ...relic, v: { a: {} } })).toBe(false))
+  test('strumento con tags e senza max', () => expect(isItemDef({ key: 'it-1', rarity: 0, desc: 'x', mods: [{ stat: 'damage', mul: 1.03 }], tags: ['type:fire'] })).toBe(true))
+  test('un Pokémon del roster con passive stringa non è uno strumento', () => expect(isItemDef({ key: 'x', rarity: 0, desc: 'x', mods: [], passive: 'p' })).toBe(false))
+  const named = (n: string) => ({ name: n, desc: 'd', mods: [] })
+  test('mappa di passive con alcuni nomi mancanti', () => expect(isPassiveMap({ a: named('A'), b: named('B'), c: { desc: 'd', mods: [] } })).toBe(true))
+  test('scarta una mappa con meno di metà nomi', () => expect(isPassiveMap({ a: named('A'), b: { desc: 'd' }, c: { desc: 'd' } })).toBe(false))
+  test('scarta una mappa di archetipi (label)', () => expect(isPassiveMap({ a: { label: 'A', desc: 'd', name: 'x' }, b: { label: 'B', desc: 'd', name: 'y' }, c: { label: 'C', desc: 'd', name: 'z' } })).toBe(false))
+  test('scarta una mappa di MT (icon)', () => expect(isPassiveMap({ a: { name: 'A', desc: 'd', icon: 'i' }, b: { name: 'B', desc: 'd', icon: 'i' }, c: { name: 'C', desc: 'd', icon: 'i' } })).toBe(false))
+})
+
+describe('file di /data/, roster e stagione (forme sintetiche)', () => {
+  const base = { hp: 40, atk: 50, def: 45, spa: 60, spd: 55, spe: 50 }
+  const species = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, key: `sp-${i + 1}`, name: `Sp ${i + 1}`, types: ['grass'], stats: base, evoFrom: null, abilities: [1] }))
+  const many = <T>(f: (i: number) => T) => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [String(i + 1), f(i)]))
+  test('isSpeciesList', () => {
+    expect(isSpeciesList(species)).toBe(true)
+    expect(isSpeciesList(species.slice(0, 5))).toBe(false)
+    expect(isSpeciesList(species.map(s => ({ ...s, types: ['laser'] })))).toBe(false)
+  })
+  test('isLearnsetMap: [id mossa, livello]', () => {
+    expect(isLearnsetMap(many(i => [[i + 1, 1], [i + 2, 5]]))).toBe(true)
+    expect(isLearnsetMap(many(() => [['tackle', 1]]))).toBe(false)
+    expect(isLearnsetMap({ a: [[1, 1]] })).toBe(false)
+  })
+  test('isAbilityMap e isItemInfoMap non si confondono', () => {
+    const abilities = many(i => ({ key: `ab-${i}`, name: `Ab ${i}`, desc: 'd' }))
+    const items = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`item-${i}`, { id: i, name: `It ${i}`, desc: 'd', icon: 'x.png' }]))
+    expect(isAbilityMap(abilities)).toBe(true); expect(isItemInfoMap(abilities)).toBe(false)
+    expect(isItemInfoMap(items)).toBe(true); expect(isAbilityMap(items)).toBe(false)
+  })
+  test('isDexMoveList: mosse della Pokédex senza arch', () => {
+    const dex = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, key: `m-${i}`, name: `M ${i}`, type: 'fire', cls: 'special', power: 40 }))
+    expect(isDexMoveList(dex)).toBe(true)
+    expect(isDexMoveList(dex.map(m => ({ ...m, arch: 'strike' })))).toBe(false)
+  })
+  test('isTypeTable e typeTableToChart', () => {
+    const types = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy']
+    const chart = types.map((a, i) => types.map((d, j) => (a === 'fire' && d === 'grass' ? 2 : i === j ? 0.5 : 1)))
+    const table = { types, chart, names: {} }
+    expect(isTypeTable(table)).toBe(true)
+    expect(isTypeTable({ types, chart: chart.slice(1) })).toBe(false)
+    const c = typeTableToChart(table)
+    expect(c.fire!.grass).toBe(2); expect(c.water!.water).toBe(0.5); expect(c.grass!.fire).toBe(1)
+  })
+  test('isLocaleBundle', () => {
+    expect(isLocaleBundle({ pokemon: many(i => `Nome ${i}`), types: { fire: 'Fuoco' }, moves: {} })).toBe(true)
+    expect(isLocaleBundle({ pokemon: { a: 'x' }, types: {} })).toBe(false)
+  })
+  test('isRosterEntry e isSeasonConfig', () => {
+    expect(isRosterEntry({ id: 1, start: true, passive: 'p', kit: ['a', 'b'], rank: 'common' })).toBe(true)
+    expect(isRosterEntry({ id: 1, key: 'x', passive: 'p', kit: ['a'] })).toBe(false)
+    expect(isSeasonConfig({ season: 4, name: 'T', maxDex: 251 })).toBe(true)
+    expect(isSeasonConfig({ maxDex: 251 })).toBe(false)
+  })
+  test('statistiche e classe anche con le sole statistiche base (forma reale)', () => {
+    // come il gioco: legge e.hp, e.atk… e il terzo argomento (mod) deve essere un oggetto
+    const statsFn = (b: typeof base, lvl: number, mods: object) => {
+      Object.entries(mods)
+      return { maxHp: b.hp * (1 + lvl), regen: 1, armor: b.def, moveSpeed: b.spe / 50 }
+    }
+    const clsFn = (b: typeof base) => (Math.abs(b.atk - b.spa) < 10 ? null : b.atk > b.spa ? 'physical' : 'special')
+    const mon = species[0]
+    expect(isStatsFn(statsFn, mon)).toBe(true)
+    expect(isClassFn(clsFn, mon)).toBe(true)
+    expect(statsCallArgs(mon, 5)[3]).toEqual([base, 5, {}])
+  })
 })
