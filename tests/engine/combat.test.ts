@@ -2,7 +2,8 @@ import { describe, test, expect } from 'vitest'
 import {
   ARMOR_IS_ESTIMATED, ARMOR_MAX_REDUCTION, ARMOR_MIN_REDUCTION, FUSION_IS_ESTIMATED,
   TYPE_CHART_CONVERSION, TYPE_CHART_MAX, TYPE_CHART_MIN, UNION_BONUS_UNMODELED, UNION_DAMAGE_MULT,
-  armorReduction, effectiveHp, fusionDps, moveDps, resolveFusion, unionMoveDps,
+  ARCH_USES_PROJECTILES, INCOMING_TYPE_IS_ESTIMATED, MIN_COOLDOWN, STAB_ADAPTABILITY_MULT, STAB_MULT,
+  armorReduction, effectiveHp, fusionDps, incomingTypeFactor, moveDps, resolveFusion, typeEffectiveness, unionMoveDps,
 } from '../../src/engine/combat'
 import { computeBaseStats } from '../../src/engine/stats'
 import type { GameData, Mon, MoveDef, StatBlock } from '../../src/engine/types'
@@ -61,11 +62,58 @@ describe('golden fusioni', () => {
 })
 
 describe('moveDps', () => {
-  test('formula di base', () => {
-    const m = mv('razor-leaf') // dmg 12, cd 1.2, power 100 nel fixture? calcolato dalla formula
-    const expected = m.dmg * m.power / 100 * stats.damage * stats.physical * (1 + stats.critChance * (stats.critDamage - 1))
-      * Math.max(1, m.count + stats.projectiles) * stats.attackSpeed / m.cd
+  test('formula di base (anteprima del gioco): dmg × 1,3 × danno × classe × colpi / ricarica, più il critico atteso', () => {
+    const m: MoveDef = { ...mv('razor-leaf'), arch: 'bolt', critBonus: 0 }
+    const expected = m.dmg * 1.3 * stats.damage * (m.cls === 'physical' ? stats.physical : stats.special)
+      * (1 + stats.critChance * (stats.critDamage - 1)) * Math.max(1, Math.floor(m.count + stats.projectiles)) / (m.cd / stats.attackSpeed)
     expect(moveDps(m, stats, ctx)).toBeCloseTo(expected)
+  })
+  test('power non scala più il danno (è già nel dmg delle mosse costruite dal gioco)', () => {
+    const m: MoveDef = { ...mv('razor-leaf'), arch: 'bolt' }
+    expect(moveDps({ ...m, power: 40 }, stats, ctx)).toBeCloseTo(moveDps({ ...m, power: 120 }, stats, ctx))
+  })
+  test('STAB ×1,25 sulle mosse del proprio tipo; Adattabilità ×1,5625 anche sulle Normale', () => {
+    const m: MoveDef = { ...mv('ember'), arch: 'bolt' }
+    const base = moveDps(m, stats, ctx)
+    expect(moveDps(m, stats, { ...ctx, monTypes: ['fire'] }) / base).toBeCloseTo(STAB_MULT)
+    expect(moveDps(m, stats, { ...ctx, monTypes: ['water'] })).toBeCloseTo(base)
+    expect(moveDps(m, stats, { ...ctx, monTypes: ['fire'], adaptability: true }) / base).toBeCloseTo(STAB_ADAPTABILITY_MULT)
+    const n: MoveDef = { ...m, type: 'normal' }
+    expect(moveDps(n, stats, { ...ctx, monTypes: ['fire'], adaptability: true }) / moveDps(n, stats, ctx)).toBeCloseTo(STAB_ADAPTABILITY_MULT)
+  })
+  test('i proiettili valgono solo per gli archetipi che li usano; dash/aura non moltiplicano i colpi', () => {
+    const m: MoveDef = { ...mv('tackle'), count: 1, critBonus: 0 }
+    const p2 = { ...stats, projectiles: 2 }
+    expect(moveDps({ ...m, arch: 'bolt' }, p2, ctx) / moveDps({ ...m, arch: 'bolt' }, stats, ctx)).toBeCloseTo(3)
+    expect(moveDps({ ...m, arch: 'nova' }, p2, ctx)).toBeCloseTo(moveDps({ ...m, arch: 'nova' }, stats, ctx))
+    expect(moveDps({ ...m, arch: 'dash', count: 3 }, stats, ctx)).toBeCloseTo(moveDps({ ...m, arch: 'dash', count: 1 }, stats, ctx))
+    expect(ARCH_USES_PROJECTILES.has('cone')).toBe(false)
+  })
+  test('ricarica minima 0,12 s', () => {
+    const m: MoveDef = { ...mv('tackle'), arch: 'bolt', cd: 0.1 }
+    expect(moveDps(m, { ...stats, attackSpeed: 1 }, ctx)).toBeCloseTo(moveDps({ ...m, cd: MIN_COOLDOWN }, { ...stats, attackSpeed: 1 }, ctx))
+  })
+  test('raggi e coni scalano con la durata; raggio con power ≥ 110 ×1,3', () => {
+    const m: MoveDef = { ...mv('tackle'), arch: 'beam', dur: 0.45, power: 100, critBonus: 0 }
+    const a = moveDps(m, stats, ctx)
+    expect(moveDps(m, { ...stats, duration: 2 }, ctx) / a).toBeCloseTo(2)
+    expect(moveDps({ ...m, power: 110 }, stats, ctx) / a).toBeCloseTo(1.3)
+    const c: MoveDef = { ...m, arch: 'cone', dur: 1 }
+    expect(moveDps(c, { ...stats, duration: 1.5 }, ctx) / moveDps(c, stats, ctx)).toBeCloseTo(1.5)
+  })
+  test('nemici di una mappa: efficacia media pesata, superEffective solo sulla parte > 1', () => {
+    const m: MoveDef = { ...mv('ember'), arch: 'bolt' }
+    const s = { ...stats, superEffective: 1.2 }
+    const mix = [{ types: ['grass' as const], w: 0.5 }, { types: ['water' as const], w: 0.5 }]
+    expect(moveDps(m, s, { ...ctx, enemyMix: mix }) / moveDps(m, s, ctx)).toBeCloseTo(0.5 * 1.35 * 1.2 + 0.5 * 0.8)
+  })
+  test('danno subito dai nemici di una mappa (stima): media sui tipi del nemico', () => {
+    expect(INCOMING_TYPE_IS_ESTIMATED).toBe(true)
+    // fire contro grass = 2 → 1,35; grass contro grass = 0.5 nel fixture? si usa la tabella
+    const f = incomingTypeFactor(['grass'], [{ types: ['fire'], w: 1 }], data.typeChart)
+    expect(f).toBeCloseTo(typeEffectiveness('fire', ['grass'], data.typeChart))
+    const two = incomingTypeFactor(['grass'], [{ types: ['fire', 'water'], w: 1 }], data.typeChart)
+    expect(two).toBeCloseTo((typeEffectiveness('fire', ['grass'], data.typeChart) + typeEffectiveness('water', ['grass'], data.typeChart)) / 2)
   })
   test('classe: usa il moltiplicatore della classe della mossa, non il bias del mon', () => {
     const s = { ...stats, physical: 1.3, special: 0.9 }
@@ -74,13 +122,13 @@ describe('moveDps', () => {
     expect(moveDps(phys, s, ctx) / moveDps(spec, s, ctx)).toBeCloseTo(1.3 / 0.9)
   })
   test('crit atteso', () => {
-    const m = mv('razor-leaf')
+    const m: MoveDef = { ...mv('razor-leaf'), critBonus: 0 }
     const a = moveDps(m, { ...stats, critChance: 0, critDamage: 2 }, ctx)
     const b = moveDps(m, { ...stats, critChance: 0.5, critDamage: 2 }, ctx)
     expect(b / a).toBeCloseTo(1.5)
   })
   test('count + projectiles moltiplicano, minimo 1', () => {
-    const m = mv('tackle')
+    const m: MoveDef = { ...mv('tackle'), arch: 'bolt' }
     const one = moveDps({ ...m, count: 0 }, { ...stats, projectiles: 0 }, ctx)
     expect(one).toBeCloseTo(moveDps({ ...m, count: 1 }, { ...stats, projectiles: 0 }, ctx))
     expect(moveDps({ ...m, count: 1 }, { ...stats, projectiles: 2 }, ctx) / one).toBeCloseTo(3)

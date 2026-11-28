@@ -69,6 +69,8 @@ const buildSchema = z.object({
   items: z.record(z.string(), z.number()),
   relics: z.array(z.string()),
   vitamins: z.partialRecord(z.enum(STAT_KEYS), z.number()),
+  map: z.string().optional(),
+  labMax: z.boolean().optional(),
 })
 
 const scoreSchema = z.object({

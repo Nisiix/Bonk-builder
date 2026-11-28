@@ -60,3 +60,16 @@ export function classBias(mon: Mon): MoveClass | null {
   if (Math.abs(physical - special) < 0.05) return null
   return physical > special ? 'physical' : 'special'
 }
+
+/** Soglie della Madurez: le linee che evolvono meno crescono ai livelli 24 e 44 (gioco). */
+export const MATURITY_LEVELS = [24, 44] as const
+
+/**
+ * Crescita usata dal gioco per le statistiche (`evoStage + growth`, al massimo 2): ogni evoluzione o
+ * Madurez dà +12% di danno e PS. Il livello del giocatore conta solo tramite la Madurez; lo stadio
+ * evolutivo del Pokémon scelto viene dai dati. Stima: la Madurez si somma allo stadio fino a 2.
+ */
+export function growthStage(level: number, evoStage = 0): number {
+  const maturity = MATURITY_LEVELS.filter(l => level >= l).length
+  return Math.min(2, Math.max(0, evoStage) + maturity)
+}

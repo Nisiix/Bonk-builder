@@ -104,4 +104,17 @@ export const fixtureData: GameData = {
     'Baya Aranja': 'Bacca Arancia',
     'Hoja Afilada': 'Foglielama',
   },
+  // SOLO TEST: mappe e Laboratorio inventati, con la forma dei dati estratti.
+  maps: [
+    {
+      key: 'prato', name: 'Prado de Prueba', desc: 'Mappa di test.', types: ['grass'], late: ['water'],
+      enemies: [{ mon: 'bulbasaur', w: 1 }, { mon: 'squirtle', w: 0.5 }, { mon: 'nessuno', w: 1 }],
+      bosses: ['squirtle'], legendaries: [], weather: ['clear'],
+    },
+  ],
+  lab: [
+    { key: 'dmg', name: 'Entrenamiento', desc: '+4% daño por nivel.', max: 8, stat: 'damage', per: 0.04 },
+    { key: 'hp', name: 'Resistencia', desc: '+8 PS máx. por nivel.', max: 8, stat: 'maxHp', per: 8 },
+    { key: 'slot-move', name: '4.º movimiento', desc: 'Desbloquea el cuarto hueco de movimiento.', max: 1 },
+  ],
 }

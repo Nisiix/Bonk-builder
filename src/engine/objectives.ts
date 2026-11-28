@@ -1,11 +1,11 @@
-import { applyMods, applyTypeBoost, collectEffects } from './effects'
+import { applyModGroups, applyTypeBoost, baseStatsFor, collectEffects, finalizeStats } from './effects'
 import type { Unmodeled } from './effects'
 import {
   ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, UNION_BONUS_UNMODELED,
-  armorReduction, effectiveHp, fusionDps, moveDps, resolveFusion, unionMoveDps,
+  armorReduction, effectiveHp, fusionDps, incomingTypeFactor, moveDps, resolveFusion, unionMoveDps,
 } from './combat'
+import type { DpsCtx, EnemyMix } from './combat'
 import { translate } from './i18n'
-import { computeBaseStats } from './stats'
 import type { Build, FusionDef, GameData, MoveDef, Objective, StatKey } from './types'
 
 export interface ScoreBreakdown {
@@ -32,6 +32,24 @@ export const LEADERBOARD_MODE: Record<Objective, string[]> = {
 }
 
 const WINDOW_SECONDS = 60
+
+/** Nemici di una mappa con i loro tipi e pesi normalizzati (cache per GameData e mappa). */
+const mixCache = new WeakMap<GameData, Map<string, EnemyMix[] | null>>()
+export function enemyMixOf(data: GameData, mapKey: string): EnemyMix[] | null {
+  let byMap = mixCache.get(data)
+  if (!byMap) { byMap = new Map(); mixCache.set(data, byMap) }
+  if (byMap.has(mapKey)) return byMap.get(mapKey)!
+  const map = data.maps?.find(m => m.key === mapKey)
+  let mix: EnemyMix[] | null = null
+  if (map) {
+    const mons = indexOf(data).mons
+    const list = map.enemies.flatMap(e => { const m = mons.get(e.mon); return m && e.w > 0 ? [{ types: [...m.types], w: e.w }] : [] })
+    const total = list.reduce((a, e) => a + e.w, 0)
+    mix = total > 0 ? list.map(e => ({ types: e.types, w: e.w / total })) : null
+  }
+  byMap.set(mapKey, mix)
+  return mix
+}
 
 interface Index { moves: Map<string, MoveDef>; mons: Map<string, GameData['mons'][number]> }
 // GameData (e le sue liste) è trattato come immutabile: le cache per identità non si invalidano.
@@ -70,8 +88,13 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   if (!mon) {
     return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
   }
-  const stats = applyTypeBoost(applyMods(computeBaseStats(mon, build.level, build.vitamins), effects.mods), effects.typeBoost)
-  const ctx = { typeChart: data.typeChart }
+  const stats = applyTypeBoost(finalizeStats(applyModGroups(baseStatsFor(build, data, mon), effects.groups)), effects.typeBoost)
+  const mix = build.map ? enemyMixOf(data, build.map) : null
+  if (build.map && !mix) unmodeled.push({ source: build.map, reason: 'mappa sconosciuta nei dati di gioco: nemico neutro' })
+  const ctx: DpsCtx = {
+    typeChart: data.typeChart, monTypes: mon.types, adaptability: mon.passive === 'adaptability',
+    ...(mix ? { enemyMix: mix } : {}),
+  }
 
   // Unioni valutabili: entrambe le mosse note e presenti nella build.
   const valid: { a: MoveDef; b: MoveDef; key: string }[] = []
@@ -94,7 +117,8 @@ function compute(build: Build, data: GameData, objective: Objective): Computed {
   for (const u of valid) dps += fusionDps(cachedFusion(u.a, u.b, data.fusions), u.a, u.b, stats, ctx)
 
   axes.dps = dps
-  axes.ehp = effectiveHp(stats, armorReduction) + stats.regen * WINDOW_SECONDS + stats.lifesteal * dps * WINDOW_SECONDS
+  const incoming = mix ? incomingTypeFactor(mon.types, mix, data.typeChart) : 1
+  axes.ehp = effectiveHp(stats, armorReduction) / incoming + stats.regen * WINDOW_SECONDS + stats.lifesteal * dps * WINDOW_SECONDS
   axes.clear = dps * stats.area * stats.moveSpeed * Math.sqrt(stats.pickupRange / 6)
   return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources }
 }

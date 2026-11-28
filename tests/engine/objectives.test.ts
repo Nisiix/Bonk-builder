@@ -84,3 +84,25 @@ describe('obiettivi', () => {
     for (const o of ['survival', 'speed', 'damage'] as Objective[]) expect(scoreTotal(b, data, o)).toBe(evaluate(b, data, o).total)
   })
 })
+
+describe('mappa e Laboratorio', () => {
+  test('enemyMixOf: tipi dei nemici noti, pesi normalizzati; nemici sconosciuti ignorati', async () => {
+    const { enemyMixOf } = await import('../../src/engine/objectives')
+    const mix = enemyMixOf(data, 'prato')!
+    expect(mix).toEqual([{ types: ['grass', 'poison'], w: expect.closeTo(2 / 3) }, { types: ['water'], w: expect.closeTo(1 / 3) }])
+    expect(enemyMixOf(data, 'boh')).toBeNull()
+  })
+  test('la mappa cambia il punteggio (efficacia e debolezze); mappa sconosciuta → non valutata', () => {
+    const neutral = evaluate(b, data, 'damage')
+    const onMap = evaluate({ ...b, map: 'prato' }, data, 'damage')
+    expect(onMap.axes.dps).not.toBeCloseTo(neutral.axes.dps)
+    expect(onMap.axes.ehp).not.toBeCloseTo(neutral.axes.ehp)
+    expect(evaluate({ ...b, map: 'boh' }, data, 'damage').unmodeled.map(u => u.source)).toContain('boh')
+  })
+  test('Laboratorio al massimo: più danno e PS', () => {
+    const off = evaluate(b, data, 'survival')
+    const on = evaluate({ ...b, labMax: true }, data, 'survival')
+    expect(on.axes.dps).toBeGreaterThan(off.axes.dps)
+    expect(on.axes.ehp).toBeGreaterThan(off.axes.ehp)
+  })
+})

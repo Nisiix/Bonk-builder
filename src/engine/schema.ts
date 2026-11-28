@@ -39,6 +39,7 @@ const mon = z.strictObject({
   base: baseStats,
   passive: z.string().optional(),
   learnable: z.array(z.string()),
+  evoStage: z.number().optional(),
 })
 
 const moveDef = z.strictObject({
@@ -74,6 +75,16 @@ const passiveDef = z.strictObject({
   key: z.string(), name: z.string(), desc: z.string(), mods: z.array(mod), hasTick: z.boolean(),
 })
 
+const mapDef = z.strictObject({
+  key: z.string(), name: z.string(), desc: z.string(), types: z.array(pkType), late: z.array(pkType),
+  enemies: z.array(z.strictObject({ mon: z.string(), w: z.number() })),
+  bosses: z.array(z.string()), legendaries: z.array(z.string()), weather: z.array(z.string()),
+})
+
+const labUpgrade = z.strictObject({
+  key: z.string(), name: z.string(), desc: z.string(), max: z.number(), stat: statKey.optional(), per: z.number().optional(),
+})
+
 /** Validazione di data/game-data.json: ricalca esattamente `GameData` (verificato con expectTypeOf nei test). */
 export const gameDataSchema = z.strictObject({
   version: z.string(),
@@ -86,4 +97,6 @@ export const gameDataSchema = z.strictObject({
   passives: z.array(passiveDef),
   typeChart: z.record(pkType, z.partialRecord(pkType, z.number())),
   dict: z.record(z.string(), z.string()).optional(),
+  maps: z.array(mapDef).optional(),
+  lab: z.array(labUpgrade).optional(),
 }) satisfies z.ZodType<GameData>

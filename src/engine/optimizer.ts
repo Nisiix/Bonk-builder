@@ -9,6 +9,10 @@ export interface OptimizeRequest {
   objective: Objective
   level: number
   fourthSlot: boolean
+  /** Mappa della partita (GameData.maps): efficacia dei tipi contro i suoi nemici. */
+  map?: string
+  /** Laboratorio al massimo: statistiche del Laboratorio e 4ª mossa sbloccata. */
+  labMax?: boolean
   /** Strumenti già posseduti: entrano nella build con almeno 1 copia ciascuno e non vengono mai tolti. */
   ownedItems?: string[]
   beamWidth?: number
@@ -91,6 +95,8 @@ interface Ctx {
   objective: Objective
   monKey: string
   level: number
+  map?: string
+  labMax?: boolean
   /** Candidati esclusi perché non valutabili (vedi OptimizeResult.excluded), per chiave sorgente+motivo. */
   excluded: Map<string, Unmodeled>
 }
@@ -103,6 +109,7 @@ function toBuild(ctx: Ctx, s: Pick<State, 'moves' | 'unions' | 'items' | 'relics
   VITAMINS.forEach((v, i) => { if (s.doses[i] > 0) vitamins[v.stat] = s.doses[i] * v.amount })
   return {
     monKey: ctx.monKey, level: ctx.level,
+    ...(ctx.map ? { map: ctx.map } : {}), ...(ctx.labMax ? { labMax: true } : {}),
     moves: [...s.moves], unions: s.unions.map(u => [u[0], u[1]]), items: { ...s.items }, relics: [...s.relics], vitamins,
   }
 }
@@ -299,7 +306,7 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
   const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : DEFAULT_BEAM_WIDTH
-  const ctx: Ctx = { data, objective: req.objective, monKey: mon.key, level: req.level, excluded: new Map() }
+  const ctx: Ctx = { data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map() }
 
   const itemKeys = new Set(data.items.map(i => i.key))
   const owned = [...new Set(req.ownedItems ?? [])].sort()
@@ -308,7 +315,7 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
 
   const moveKeys = new Set(data.moves.map(m => m.key))
   const learnable = [...new Set(mon.learnable)].filter(k => moveKeys.has(k)).sort()
-  const slots = Math.min(req.fourthSlot ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
+  const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
 
   // Gli strumenti posseduti sono nella build fin dall'inizio: influenzano anche la scelta delle mosse.
   const rootDraft: Draft = {

@@ -297,3 +297,13 @@ describe('prestazioni su dati di dimensioni realistiche (fixture sintetica)', ()
     }
   })
 })
+
+describe('Laboratorio e mappa nella richiesta', () => {
+  test('labMax sblocca la 4ª mossa e passa mappa e Laboratorio alla build', () => {
+    const r = optimize(data, { ...req, labMax: true, map: 'prato', beamWidth: 20 })
+    expect(r.build.labMax).toBe(true)
+    expect(r.build.map).toBe('prato')
+    const learn = data.mons.find(m => m.key === 'bulbasaur')!.learnable.length
+    expect(r.build.moves.length).toBe(Math.min(4, learn))
+  })
+})

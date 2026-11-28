@@ -59,36 +59,120 @@ export function resolveFusion(a: MoveDef, b: MoveDef, fusions: FusionDef[]): Fus
   return glitch
 }
 
-export interface DpsCtx { targetTypes?: PkType[]; typeChart: GameData['typeChart'] }
+/** Nemici pesati (pesi normalizzati a somma 1) contro cui si calcola l'efficacia dei tipi. */
+export interface EnemyMix { types: PkType[]; w: number }
+
+export interface DpsCtx {
+  targetTypes?: PkType[]
+  /** Nemici di una mappa: alternativa a `targetTypes`, media pesata dell'efficacia. */
+  enemyMix?: EnemyMix[]
+  typeChart: GameData['typeChart']
+  /** Tipi del Pokémon che attacca: le mosse dello stesso tipo prendono lo STAB. */
+  monTypes?: PkType[]
+  /** Passiva Adattabilità: STAB ×1,5625, anche sulle mosse Normale. */
+  adaptability?: boolean
+}
 
 /** Valore della tabella dei tipi come lo usa il gioco (vedi TYPE_CHART_CONVERSION). */
 export function typeChartMultiplier(raw: number): number {
   return TYPE_CHART_CONVERSION[raw] ?? raw
 }
 
+/** Efficacia (gioco): prodotto dei valori convertiti sui tipi del difensore, limitato a [MIN, MAX]. */
+export function typeEffectiveness(attack: PkType, defender: PkType[], chart: GameData['typeChart']): number {
+  let c = 1
+  for (const t of defender) {
+    const raw = chart[attack]?.[t]
+    if (raw !== undefined) c *= typeChartMultiplier(raw)
+  }
+  return Math.min(TYPE_CHART_MAX, Math.max(TYPE_CHART_MIN, c))
+}
+
+/** Valori del gioco (anteprima delle mosse): base ×1,3, STAB ×1,25 (Adattabilità ×1,5625), ricarica minima 0,12 s. */
+export const MOVE_BASE_MULT = 1.3
+export const STAB_MULT = 1.25
+export const STAB_ADAPTABILITY_MULT = 1.5625
+export const MIN_COOLDOWN = 0.12
+/** Archetipi a cui il gioco somma i proiettili (la loro lista di statistiche contiene `count`). */
+export const ARCH_USES_PROJECTILES: ReadonlySet<MoveDef['arch']> = new Set([
+  'bolt', 'orb', 'lob', 'barrage', 'homing', 'beam', 'orbit', 'strike', 'dash', 'chain', 'smite', 'meteor',
+  'boomerang', 'trap', 'vortex', 'wave', 'drain', 'random', 'fusion',
+])
+/** Danno per uso = danno × colpi (gioco). */
+const ARCH_PER_HIT: ReadonlySet<MoveDef['arch']> = new Set(['bolt', 'drain', 'homing', 'orb', 'lob', 'barrage', 'smite', 'meteor', 'strike'])
+/** Danno per uso = danno, i colpi non si moltiplicano (gioco). */
+const ARCH_SINGLE: ReadonlySet<MoveDef['arch']> = new Set(['dash', 'boomerang', 'wave', 'aura', 'chain', 'nova', 'spin'])
 /**
- * DPS atteso di una mossa. Il moltiplicatore di classe è quello della MOSSA (non il bias del mon).
- * Con `targetTypes`: × chart = prodotto dei valori convertiti sui tipi del bersaglio, limitato a
- * [TYPE_CHART_MIN, TYPE_CHART_MAX]; `superEffective` si applica solo se chart > 1 (è un bonus per
- * i colpi super efficaci).
+ * Archetipi senza anteprima di danno nel gioco (trappole, vortici, orbite, scie, casuali): il motore
+ * usa danno × colpi per uso, una stima. Clima e potenziamenti hanno danno 0.
+ */
+export const ARCH_DPS_ESTIMATED: ReadonlySet<MoveDef['arch']> = new Set(['trap', 'vortex', 'orbit', 'trail', 'random', 'weather', 'buff'])
+
+const mixCache = new WeakMap<EnemyMix[], Map<string, [number, number]>>()
+/** Parti dell'efficacia media sotto e sopra 1 (la seconda prende `superEffective`). */
+function mixSplit(attack: PkType, mix: EnemyMix[], chart: GameData['typeChart']): [number, number] {
+  let byType = mixCache.get(mix)
+  if (!byType) { byType = new Map(); mixCache.set(mix, byType) }
+  let v = byType.get(attack)
+  if (!v) {
+    let lo = 0, hi = 0
+    for (const e of mix) {
+      const c = typeEffectiveness(attack, e.types, chart)
+      if (c > 1) hi += e.w * c
+      else lo += e.w * c
+    }
+    v = [lo, hi]
+    byType.set(attack, v)
+  }
+  return v
+}
+
+/**
+ * DPS atteso di una mossa, con la formula dell'anteprima del gioco: danno = dmg × 1,3 × danno ×
+ * classe della MOSSA × STAB × bonus di tipo; colpi = count (+ proiettili se l'archetipo li usa);
+ * ricarica = max(0,12, cd / velocità d'attacco); danno per uso secondo l'archetipo (raggi e coni
+ * scalano con la durata). In più il motore conta il critico atteso. Con `targetTypes` o `enemyMix`:
+ * × efficacia; `superEffective` vale solo sui colpi superefficaci.
  */
 export function moveDps(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
   const cls = m.cls === 'physical' ? s.physical : s.special
-  const crit = 1 + s.critChance * (s.critDamage - 1)
-  const hits = Math.max(1, m.count + s.projectiles)
-  const cd = Math.max(m.cd, 1e-6)
-  let dps = m.dmg * (m.power / 100) * s.damage * cls * crit * hits * s.attackSpeed / cd
-  dps *= s.typeBoost[m.type] ?? 1
-  if (ctx.targetTypes) {
-    let chart = 1
-    for (const t of ctx.targetTypes) {
-      const raw = ctx.typeChart[m.type]?.[t]
-      if (raw !== undefined) chart *= typeChartMultiplier(raw)
-    }
-    chart = Math.min(TYPE_CHART_MAX, Math.max(TYPE_CHART_MIN, chart))
+  const own = ctx.monTypes?.includes(m.type) || (ctx.adaptability && m.type === 'normal')
+  const stab = own ? (ctx.adaptability ? STAB_ADAPTABILITY_MULT : STAB_MULT) : 1
+  const real = m.dmg * MOVE_BASE_MULT * s.damage * cls * stab * (s.typeBoost[m.type] ?? 1)
+  const count = Math.max(1, Math.floor(m.count + (ARCH_USES_PROJECTILES.has(m.arch) ? s.projectiles : 0)))
+  const cd = Math.max(MIN_COOLDOWN, m.cd / Math.max(s.attackSpeed, 1e-6))
+  const dur = m.dur * s.duration
+  let use: number
+  if (m.arch === 'beam') use = real * dur * (m.power >= 110 ? 1.3 : 1) / 0.09
+  else if (m.arch === 'cone') use = real * dur / 0.1
+  else if (ARCH_SINGLE.has(m.arch)) use = real
+  else if (ARCH_PER_HIT.has(m.arch)) use = real * count
+  else use = real * count // stima: ARCH_DPS_ESTIMATED
+  const crit = 1 + Math.min(1, s.critChance + m.critBonus) * (s.critDamage - 1)
+  let dps = use * crit / cd
+  if (ctx.enemyMix) {
+    const [lo, hi] = mixSplit(m.type, ctx.enemyMix, ctx.typeChart)
+    dps *= lo + hi * s.superEffective
+  } else if (ctx.targetTypes) {
+    const chart = typeEffectiveness(m.type, ctx.targetTypes, ctx.typeChart)
     dps *= (chart > 1 ? s.superEffective : 1) * chart
   }
   return dps
+}
+
+/**
+ * Moltiplicatore medio del danno SUBITO dai nemici di una mappa: ogni nemico attacca con i suoi tipi
+ * (media sui due tipi) contro i tipi del Pokémon. STIMA: si assume la stessa tabella dei tipi.
+ */
+export const INCOMING_TYPE_IS_ESTIMATED = true
+export function incomingTypeFactor(defender: PkType[], mix: EnemyMix[], chart: GameData['typeChart']): number {
+  let f = 0
+  for (const e of mix) {
+    let sum = 0
+    for (const t of e.types) sum += typeEffectiveness(t, defender, chart)
+    f += e.w * (e.types.length ? sum / e.types.length : 1)
+  }
+  return f > 0 ? f : 1
 }
 
 /** DPS di una fusione appena creata: ×2 rispetto alle due mosse, scalato da `power` (stima). */

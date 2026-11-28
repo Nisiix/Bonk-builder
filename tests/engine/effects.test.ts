@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest'
-import { applyMods, applyTypeBoost, collectEffects } from '../../src/engine/effects'
-import { computeBaseStats } from '../../src/engine/stats'
+import { applyModGroups, applyMods, applyTypeBoost, baseStatsFor, collectEffects, finalizeStats, groupFactor, labMaxStats } from '../../src/engine/effects'
+import { computeBaseStats, growthStage } from '../../src/engine/stats'
 import type { Build, Mon } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
 
@@ -12,8 +12,24 @@ const buildWith = (p: Partial<Build> = {}): Build => ({
 const sources = (r: ReturnType<typeof collectEffects>) => r.unmodeled.map(u => u.source)
 
 describe('applyMods', () => {
-  test('mul impilati', () => {
-    expect(applyMods(base, [{ stat: 'damage', mul: 1.25 }, { stat: 'damage', mul: 1.2 }]).damage).toBeCloseTo(1.5)
+  test('mul ≥ 1 dello stesso gruppo si sommano (gioco): ×1,25 e ×1,2 → ×1,45', () => {
+    expect(applyMods(base, [{ stat: 'damage', mul: 1.25 }, { stat: 'damage', mul: 1.2 }]).damage).toBeCloseTo(base.damage * 1.45)
+  })
+  test('mul < 1 moltiplicano uno per uno; gruppi diversi si moltiplicano tra loro', () => {
+    expect(applyMods(base, [{ stat: 'damage', mul: 0.9 }, { stat: 'damage', mul: 0.9 }, { stat: 'damage', mul: 1.3 }]).damage).toBeCloseTo(base.damage * 0.81 * 1.3)
+    expect(applyModGroups(base, [[{ stat: 'damage', mul: 1.25 }], [{ stat: 'damage', mul: 1.2 }]]).damage).toBeCloseTo(base.damage * 1.5)
+    expect(groupFactor([[{ stat: 'damage', mul: 1.25 }, { stat: 'damage', mul: 1.2 }], [{ stat: 'damage', mul: 0.5 }]], 'damage')).toBeCloseTo(1.45 * 0.5)
+  })
+  test('gli add di tutti i gruppi vengono prima dei mul', () => {
+    const b0 = { ...base, armor: 0 }
+    expect(applyModGroups(b0, [[{ stat: 'armor', mul: 2 }], [{ stat: 'armor', add: 5 }]]).armor).toBeCloseTo(10)
+  })
+  test('limiti del gioco: elusione ≤ 0,6, critico ≤ 1 con l\'eccesso in megacritico, velocità d\'attacco ≥ 0,3', () => {
+    const f = finalizeStats({ ...base, evasion: 0.9, critChance: 1.3, attackSpeed: 0.1 })
+    expect(f.evasion).toBe(0.6)
+    expect(f.critChance).toBe(1)
+    expect(f.megaCrit).toBeCloseTo(0.3)
+    expect(f.attackSpeed).toBe(0.3)
   })
   test('add prima di mul', () => {
     const b0 = { ...base, armor: 0 }
@@ -31,8 +47,8 @@ describe('collectEffects', () => {
   test('copie di strumento moltiplicano i mods', () => {
     const r = collectEffects(buildWith({ items: { 'quick-powder': 2 } }), data)
     expect(r.unmodeled).toEqual([])
-    const s = applyMods(base, r.mods)
-    expect(s.moveSpeed).toBeCloseTo(base.moveSpeed * 1.07 ** 2)
+    const s = applyModGroups(base, r.groups)
+    expect(s.moveSpeed).toBeCloseTo(base.moveSpeed * (1 + 2 * 0.07))
   })
   test('reliquie e passive plain contribuiscono', () => {
     const r = collectEffects(buildWith({ monKey: 'bulbasaur', relics: ['lucky-coin'] }), data)
@@ -61,8 +77,8 @@ describe('collectEffects', () => {
     const r = collectEffects(b, data)
     expect(r.unmodeled).toEqual([])
     const mon = data.mons.find(m => m.key === 'squirtle')!
-    const maxHp = computeBaseStats(mon, 5).maxHp
-    expect(applyMods(computeBaseStats(mon, 5), r.mods).shieldMax).toBeCloseTo(0.08 * maxHp)
+    const st = computeBaseStats(mon, growthStage(5, mon.evoStage))
+    expect(applyModGroups(st, r.groups).shieldMax).toBeCloseTo(0.08 * st.maxHp)
   })
   test('thick-club modellato: ×1.01 ogni 2 armatura', () => {
     // squirtle lv0: armatura nota, la ricavo e la forzo a 40 con vitamine
@@ -108,9 +124,9 @@ describe('collectEffects', () => {
   test('torrent-shell con mul su maxHp: scudo esatto 8% dei PS finali', () => {
     const d = { ...data, items: [...data.items, { key: 'hp-mul', name: 'x', desc: '', rarity: 1 as const, mods: [{ stat: 'maxHp' as const, mul: 1.5 }, { stat: 'shieldMax' as const, mul: 2 }], max: 1 }] }
     const mon = data.mons.find(m => m.key === 'squirtle')!
-    const stats = computeBaseStats(mon, 3)
+    const stats = computeBaseStats(mon, growthStage(3, mon.evoStage))
     const r = collectEffects(buildWith({ monKey: 'squirtle', level: 3, items: { 'hp-mul': 1 } }), d)
-    const out = applyMods(stats, r.mods)
+    const out = applyModGroups(stats, r.groups)
     expect(out.shieldMax).toBeCloseTo(0.08 * stats.maxHp * 1.5)
   })
   test('mul nullo sulla stat → unmodeled', () => {
@@ -164,5 +180,30 @@ describe('strumenti di tipo (×1,4 per copia, additivi)', () => {
     const s = applyTypeBoost(applyMods(base, r.mods), r.typeBoost)
     expect(s.typeBoost.fire).toBeCloseTo(1.8)
     expect(s.damage).toBeCloseTo(base.damage * 1.03 ** 2)
+  })
+})
+
+describe('crescita e Laboratorio', () => {
+  test('crescita: stadio evolutivo + Madurez (24 e 44), al massimo 2', () => {
+    expect(growthStage(10)).toBe(0)
+    expect(growthStage(24)).toBe(1)
+    expect(growthStage(44)).toBe(2)
+    expect(growthStage(10, 2)).toBe(2)
+    expect(growthStage(30, 1)).toBe(2)
+    expect(growthStage(99, 2)).toBe(2)
+  })
+  test('Laboratorio al massimo: per × max delle voci con statistica, sommate alla base', () => {
+    const d = structuredClone(data)
+    d.lab = [
+      { key: 'dmg', name: 'E', desc: '', max: 8, stat: 'damage', per: 0.04 },
+      { key: 'hp', name: 'R', desc: '', max: 8, stat: 'maxHp', per: 8 },
+      { key: 'slot-move', name: '4', desc: '', max: 1 },
+    ]
+    expect(labMaxStats(d)).toEqual({ damage: expect.closeTo(0.32), maxHp: 64 })
+    const mon = d.mons.find(m => m.key === 'eevee')!
+    const off = baseStatsFor(buildWith({ level: 50 }), d, mon)
+    const on = baseStatsFor(buildWith({ level: 50, labMax: true }), d, mon)
+    expect(on.damage - off.damage).toBeCloseTo(0.32)
+    expect(on.maxHp - off.maxHp).toBe(64)
   })
 })
