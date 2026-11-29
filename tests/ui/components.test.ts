@@ -174,4 +174,31 @@ describe('BuildCards', () => {
     expect(w.text()).not.toContain('PS')
     expect(w.find('.info-card__desc').exists()).toBe(false)
   })
+  it('Benedizioni: solo i nomi in italiano e il numero consigliato, Porygon col guadagno e la perdita', async () => {
+    const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
+    const { makeNames } = await import('../../src/ui/names')
+    const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: {}, relics: [], vitamins: {}, blessings: [{ keys: { damage: 3.45, regen: 1.2 } }] }
+    const blessings = {
+      order: ['damage', 'critChance', 'regen'], count: 21, sources: [{ source: 'altare' as const, count: 15 }], phases: [],
+      porygon: { gain: 'damage', losses: ['xpGain', 'duration'], count: 3 }, unmodeled: [],
+    }
+    const w = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData), blessings } })
+    const sec = w.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))!
+    expect(sec).toBeDefined()
+    const text = sec.text()
+    expect(text).toContain('Danno')
+    expect(text).toContain('Probabilità di brutto colpo')
+    expect(text).toContain('Rigenerazione')
+    expect(text).toContain('Porygon: Danno (accetta: Esperienza o Durata)')
+    expect(text).toContain('21')
+    // nessun altro numero (effetti, rarità, livelli)
+    expect(text.replace('21', '').match(/\d/)).toBeNull()
+    expect(text).not.toContain('%')
+    expect(text).not.toContain('Nv.')
+    // senza consiglio (build salvata): i nomi dalle benedizioni della build, nessun numero
+    const w2 = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData) } })
+    const t2 = w2.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))!.text()
+    expect(t2).toContain('Danno')
+    expect(t2.match(/\d/)).toBeNull()
+  })
 })

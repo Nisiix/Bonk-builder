@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { BlessingAdvice } from '../../engine/blessings'
 import type { Build, GameData } from '../../engine/types'
 import type { Names } from '../names'
 import TypeChip from './TypeChip.vue'
 
-const props = defineProps<{ build: Build; data: GameData; names: Names }>()
+const props = defineProps<{ build: Build; data: GameData; names: Names; blessings?: BlessingAdvice | null }>()
 
 const CLASS_LABEL = { physical: 'Fisica', special: 'Speciale', status: 'Stato' } as Record<string, string>
 // Solo i nomi (Nisiix): niente livelli né effetti, che si vedono già nel gioco.
@@ -14,6 +15,25 @@ const relics = computed(() => props.build.relics.map(k => ({ key: k })))
 /** Vitamine prese (nome dalla tabella del gioco). */
 const vitamins = computed(() => Object.entries(props.build.vitamins).filter(([, n]) => n > 0)
   .map(([key]) => ({ key, name: props.names.vitamin(key) })))
+/**
+ * Benedizioni da prendere nella partita (altari Unown, Snorlax, Dojo): solo i nomi, in ordine di priorità, e quante.
+ * Senza il consiglio del piano (build salvate) i nomi vengono dalle benedizioni attese della build.
+ */
+const blessingKeys = computed(() => {
+  if (props.blessings) return props.blessings.order
+  const tot: Record<string, number> = {}
+  for (const z of props.build.blessings ?? []) for (const [k, v] of Object.entries(z.keys)) tot[k] = (tot[k] ?? 0) + v
+  return Object.entries(tot).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k]) => k)
+})
+const blessingCount = computed(() => props.blessings?.count ?? null)
+/** Porygon: «Danno (accetta: Esperienza o Durata)». */
+const porygon = computed(() => {
+  const p = props.blessings?.porygon
+  if (!p) return null
+  const losses = p.losses.map(props.names.blessing)
+  return `${props.names.blessing(p.gain)}${losses.length ? ` (accetta: ${losses.join(' o ')})` : ''}`
+})
+const showBlessings = computed(() => !!props.blessings || blessingKeys.value.length > 0)
 </script>
 
 <template>
@@ -48,6 +68,20 @@ const vitamins = computed(() => Object.entries(props.build.vitamins).filter(([, 
       <ul class="card-grid">
         <li v-for="r in relics" :key="r.key" class="info-card">
           <span class="info-card__name">{{ names.relic(r.key) }}</span>
+        </li>
+      </ul>
+    </section>
+    <section v-if="showBlessings" class="build-section">
+      <h3 class="build-section__title">Benedizioni</h3>
+      <p v-if="blessingCount !== null" class="hint">
+        {{ blessingCount > 0 ? `Da prendere nella partita: ${blessingCount} (altari Unown, Snorlax, Dojo).` : 'Nessuna: in questa modalità non valgono il tempo.' }}
+      </p>
+      <ul v-if="blessingKeys.length || porygon" class="card-grid">
+        <li v-for="k in blessingKeys" :key="k" class="info-card">
+          <span class="info-card__name">{{ names.blessing(k) }}</span>
+        </li>
+        <li v-if="porygon" class="info-card">
+          <span class="info-card__name">Porygon: {{ porygon }}</span>
         </li>
       </ul>
     </section>

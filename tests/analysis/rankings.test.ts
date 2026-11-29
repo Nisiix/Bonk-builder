@@ -151,6 +151,10 @@ describe('script della classifica: build salvate e riserva', () => {
     // il file con le build si legge nell'app, come quello vecchio senza
     const raw = JSON.parse(JSON.stringify({ ...out, dataVersion: fixtureData.version, maps: { prato: { '0': { survival: [], speed: [], damage: [{ ...first, mon: 'bulbasaur', build: b }] } } } }))
     expect(parseRankings(raw, fixtureData)?.maps.prato!['0']!.damage[0]!.build).toEqual(b)
+    // la build salvata tiene le benedizioni scelte (Round 12); quelle di prima restano valide senza
+    const bb = { ...b, blessings: [{ keys: { damage: 2.1 }, porygon: { gain: { area: 1 }, loss: { xpGain: 1 } } }] }
+    const rawB = JSON.parse(JSON.stringify({ ...raw, maps: { prato: { '0': { survival: [], speed: [], damage: [{ ...first, mon: 'bulbasaur', build: bb }] } } } }))
+    expect(parseRankings(rawB, fixtureData)?.maps.prato!['0']!.damage[0]!.build).toEqual(bb)
     const old = { ...raw, request: undefined, maps: { prato: { '0': { survival: [], speed: [], damage: [e('bulbasaur', 1)] } } } }
     expect(parseRankings(old, fixtureData)).not.toBeNull()
   })

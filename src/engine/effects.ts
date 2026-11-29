@@ -1,7 +1,8 @@
+import { BLESSINGS, PORYGON, PROJECTILES_DOUBLE_AT } from '../../data/blessings'
 import { RUNTIME_EFFECTS } from '../../data/runtime-effects'
 import { specialEffects } from '../../data/special-effects'
 import { ENDGAME_LEVEL, computeBaseStats, growthStage, lineStatsMon } from './stats'
-import type { Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, PkType, RelicDef, SpeciesExtra, StatBlock, StatKey, VitaminDef } from './types'
+import type { BlessingZone, Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, PkType, RelicDef, SpeciesExtra, StatBlock, StatKey, VitaminDef } from './types'
 
 export interface EffectCtx {
   /** Statistiche dopo base + tutti i mod semplici (vitamine, strumenti × copie, reliquie, passiva). */
@@ -216,13 +217,59 @@ const REASON_DICE = 'Dado Trucado: statistica a caso, non valutata'
 
 const specialByKey = new Map(specialEffects.map(e => [e.key, e]))
 
-interface Source { key: string; copies: number; mods: Mod[]; unmodeledReason: string | null; group: 0 | 1 | 2 | 3 }
+interface Source { key: string; copies: number; mods: Mod[]; unmodeledReason: string | null; group: 0 | 1 | 2 | 3 | 4 | 5 }
 
 /**
- * Gruppi di mod del gioco modellati: 0 strumenti, 1 passiva (con i mod per specie), 2 Reliquie, 3 vitamine.
- * Il gioco ne ha altri (potenziamenti temporanei, alleati, spedizione, Forma Massima): condizionali.
+ * Gruppi di mod del gioco modellati: 0 strumenti, 1 passiva (con i mod per specie), 2 Reliquie, 3 vitamine,
+ * 4 mod temporanei della partita (le benedizioni), 5 ricompilatore di Porygon. Il gioco ne ha altri (potenziamenti
+ * temporanei a tempo, alleati, spedizione, Forma Massima): condizionali.
  */
-const GROUPS = 4
+const GROUPS = 6
+
+const blessingByKey = new Map(BLESSINGS.map(b => [b.key, b]))
+const porygonByStat = new Map(PORYGON.map(p => [p.stat, p]))
+/** Prefissi delle sorgenti delle benedizioni e di Porygon (contributi e categorie). */
+export const BLESSING_SOURCE = 'blessing:'
+export const PORYGON_SOURCE = 'porygon:'
+
+/**
+ * Mod delle benedizioni attese (gioco: gruppo dei mod temporanei; tutti i tratti insieme): per chiave mul = 1 + per
+ * × Σe, add = per × Σe. Proiettili: il gioco ne dà un numero intero, il motore arrotonda il numero atteso.
+ */
+export function blessingModsOf(zones: readonly BlessingZone[] | undefined): { key: string; mods: Mod[] }[] {
+  if (!zones?.length) return []
+  const tot = new Map<string, number>()
+  for (const z of zones) for (const [k, v] of Object.entries(z.keys)) if (v > 0) tot.set(k, (tot.get(k) ?? 0) + v)
+  const out: { key: string; mods: Mod[] }[] = []
+  for (const [k, v] of tot) {
+    const b = blessingByKey.get(k)
+    if (!b) continue
+    const amt = b.key === 'projectiles' ? Math.round(v) : v
+    if (!(amt > 0)) continue
+    out.push({ key: k, mods: [b.kind === 'mul' ? { stat: b.stat, mul: 1 + b.per * amt } : { stat: b.stat, add: b.per * amt }] })
+  }
+  return out
+}
+/** Valore di una benedizione con moltiplicatore di rarità `e` (gioco): proiettili 1, o 2 da PROJECTILES_DOUBLE_AT. */
+export const blessingAmount = (key: string, e: number): number => (key === 'projectiles' ? (e >= PROJECTILES_DOUBLE_AT ? 2 : 1) : e)
+
+/**
+ * Mod di Porygon attesi (gioco: gruppo del ricompilatore; guadagno e perdita della scelta): con peso atteso w un
+ * mod mul m vale 1 + w × (m − 1), un add a vale w × a.
+ */
+export function porygonModsOf(zones: readonly BlessingZone[] | undefined): { key: string; mods: Mod[] }[] {
+  const out: { key: string; mods: Mod[] }[] = []
+  for (const z of zones ?? []) {
+    if (!z.porygon) continue
+    for (const [side, rec] of [['gain', z.porygon.gain], ['loss', z.porygon.loss]] as const) for (const [stat, w] of Object.entries(rec)) {
+      const p = porygonByStat.get(stat as StatKey)
+      const m = p?.[side]
+      if (!p || !m || !(w > 0)) continue
+      out.push({ key: stat, mods: [m.kind === 'mul' ? { stat: p.stat, mul: 1 + w * (m.v - 1) } : { stat: p.stat, add: w * m.v }] })
+    }
+  }
+  return out
+}
 
 /** Indici per chiave (a parità di chiave vince il primo, come `Array.find`). Cache per oggetto GameData. */
 interface Lookup { items: Map<string, ItemDef>; relics: Map<string, RelicDef>; mons: Map<string, Mon>; passives: Map<string, PassiveDef>; vitamins: Map<string, VitaminDef>; extras: Map<string, SpeciesExtra[]> }
@@ -347,6 +394,11 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
     const extras = (ix.extras.get(mon.key) ?? []).filter(e => !e.passive)
     if (extras.length) sources.push({ key: mon.key, copies: 1, mods: extras.flatMap(e => e.mods), unmodeledReason: null, group: 1 })
   }
+  // Benedizioni (mod temporanei della partita) e Porygon (ricompilatore): gruppi a parte del gioco.
+  for (const b of blessingModsOf(build.blessings)) sources.push({ key: BLESSING_SOURCE + b.key, copies: 1, mods: b.mods, unmodeledReason: null, group: 4 })
+  const pory = new Map<string, Mod[]>()
+  for (const p of porygonModsOf(build.blessings)) pory.set(p.key, [...(pory.get(p.key) ?? []), ...p.mods])
+  for (const [k, mods] of pory) sources.push({ key: PORYGON_SOURCE + k, copies: 1, mods, unmodeledReason: null, group: 5 })
   const groups: Mod[][] = Array.from({ length: GROUPS }, () => [])
   const push = (s: Source) => { for (let i = 0; i < s.copies; i++) { plain.push(...s.mods); groups[s.group].push(...s.mods) } }
   for (const s of sources) push(s)

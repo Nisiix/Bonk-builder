@@ -22,7 +22,7 @@
  * quella che il budget permette all'ingresso del santuario.
  */
 import { CHESTS_PER_ZONE, DOWSING_CHESTS, ELITE_CHESTS_PER_ZONE, FREE_CHESTS_PER_ZONE, GOLD_PER_KILL, chestParams, chestsAffordableFrom, levelFromXp, mapCount, mapSize } from './economy'
-import { KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, RUN_TIEBREAK, pressureInputOf, scoreTotal } from './objectives'
+import { KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, RUN_TIEBREAK, buildStats, pressureInputOf, scoreTotal } from './objectives'
 import type { ScoreBreakdown } from './objectives'
 import {
   CLASSIC_ZONES, DEFAULT_TIER, SPEED_UNMODELED, guardianAt, guardianSeconds, legendarySeconds, pressureTable, runClone, runDead, runFightGuardian, runNewZone, runRebind, runSegment, runStart,
@@ -30,6 +30,10 @@ import {
 import type { PressureInput, PressureTable, RunState } from './pressure'
 import { actions, annotate, formAt, picksOf, stateOf, sum, toBuild, ups } from './phases'
 import type { BuildPhase, Budget, PState } from './phases'
+import { ALTAR_TIERS, CHARGE_PER_ZONE, CHARGE_ZONE_CAP, SECRET_KEY_SPEEDUP, SNORLAX_CLASSIC } from '../../data/blessings'
+import type { AltarTier } from '../../data/blessings'
+import { DOJO_TRIAL_SEC, chooseBlessings, withBlessings } from './blessings'
+import type { BlessingChoice, Offer } from './blessings'
 import { MOVE_LEVEL } from './stats'
 import type { Build, GameData, Mon, StatBlock } from './types'
 
@@ -107,6 +111,8 @@ const ladders = new WeakMap<GameData, Map<string, Ladder>>()
 export function ladderOf(data: GameData, final: Build, slots: number): Ladder {
   let byBuild = ladders.get(data)
   if (!byBuild) { byBuild = new Map(); ladders.set(data, byBuild) }
+  // la scala non dipende dalle benedizioni (le aggiunge il piano, tratto per tratto)
+  if (final.blessings) { final = { ...final }; delete final.blessings }
   const key = `${slots}|${JSON.stringify(final)}`
   const hit = byBuild.get(key)
   if (hit) return hit
@@ -177,12 +183,20 @@ interface Ctx {
   fixed?: readonly number[]
   /** Solo le corse che all'ingresso del santuario hanno tutta la build finale (al suo livello). */
   complete: boolean
+  /** Benedizioni: secondi in più per zona (cariche e giro delle fonti prese) e fine minima della zona (altare dorato). */
+  bless?: BlessingCost[]
 }
 
-/** Build e ingresso della simulazione per lo stato della scala al livello `level` (in cache). */
-function inputAt(ctx: Ctx, s: PState, level: number) {
+/** Tempo delle fonti di benedizioni prese in una zona dello Speedrun: secondi in più prima della lotta, fine minima. */
+export interface BlessingCost { extraSec: number; minWake: number }
+
+/**
+ * Build e ingresso della simulazione per lo stato della scala al livello `level` (in cache). `zones`: tratti delle
+ * benedizioni già presi (assente = tutti).
+ */
+function inputAt(ctx: Ctx, s: PState, level: number, zones?: number) {
   const form = formAt(ctx.data, ctx.mon, level).key
-  const build = toBuild(ctx.final, s, level, form)
+  const build = toBuild(ctx.final, s, level, form, zones)
   const key = JSON.stringify(build)
   if (ctx.inputs.has(key)) return ctx.inputs.get(key)!
   const p = pressureInputOf(build, ctx.data, 'speed')
@@ -191,12 +205,16 @@ function inputAt(ctx: Ctx, s: PState, level: number) {
   return out
 }
 
-/** A `t` s della zona `zone`: compra le Poké Ball raggiunte che l'oro permette e restituisce budget e build del momento. */
-function now(ctx: Ctx, e: Econ, zone: number, t: number) {
+/**
+ * A `t` s della zona `zone`: compra le Poké Ball raggiunte che l'oro permette e restituisce budget e build del momento.
+ * Le benedizioni della zona contano dalla lotta (`fight`): prima solo quelle delle zone già finite.
+ */
+function now(ctx: Ctx, e: Econ, zone: number, t: number, fight = false) {
+  const zones = zone + (fight ? 1 : 0)
   const level = levelFromXp(e.xp)
   // la build per i prezzi: quella del budget prima degli acquisti (fortuna, Pepite, Zahorí, Trifoglio)
   const unions = Math.min(MAX_UNIONS, zone + 1), relics = Math.min(3, zone + 1)
-  const before = inputAt(ctx, walkLadder(ctx.ladder, { level, balls: e.bought + freeAt(e, t), relics, unions }, ctx.itemsCap), level)
+  const before = inputAt(ctx, walkLadder(ctx.ladder, { level, balls: e.bought + freeAt(e, t), relics, unions }, ctx.itemsCap), level, zones)
   if (before) {
     const c = chestParams(before.build, ctx.data, before.stats)
     const here = Math.floor(reach(e, t) * (e.chests + (zone > 0 ? DOWSING_CHESTS * c.dowsing : 0)) + 1e-9)
@@ -204,7 +222,7 @@ function now(ctx: Ctx, e: Econ, zone: number, t: number) {
     e.spent += n.spent; e.bought += n.count; e.boughtZone += n.count
   }
   const budget: RunBudget = { level, balls: e.bought + freeAt(e, t), relics, unions }
-  return { budget, at: inputAt(ctx, walkLadder(ctx.ladder, budget, ctx.itemsCap), level) }
+  return { budget, at: inputAt(ctx, walkLadder(ctx.ladder, budget, ctx.itemsCap), level, zones) }
 }
 
 /** Raccoglie i KO di un pezzo di corsa nell'economia (oro ed esperienza con le statistiche della build). */
@@ -246,22 +264,33 @@ function zoneFrom(ctx: Ctx, zone: number, run: RunState, econ: Econ, t0: number,
     if (runDead(farm)) return
     // lotta col guardiano: deve reggerne i colpi e vincere, con le ondate addosso
     const fe: Econ = { ...e }
-    const { budget, at } = now(ctx, fe, zone, w)
-    const g = guardianAt(data, tab, zone, w)
-    if (!at || !g) continue
     const fr = runClone(farm)
+    // benedizioni della zona: cariche e giro delle fonti prima del risveglio, con le ondate (le casse non avanzano)
+    const bc = ctx.bless?.[zone]
+    const wake = bc ? Math.max(w + bc.extraSec, bc.minWake) : w
+    if (wake > w + 1e-9) {
+      if (ctx.best && t0 + wake >= ctx.best.totalSec) continue
+      const pre = now(ctx, fe, zone, w).at
+      if (!pre) continue
+      runRebind(fr, pre.input)
+      runSegment(fr, tab, zone, pre.input, w, wake - w, sink(ctx, fe, pre.stats))
+      if (runDead(fr)) continue
+    }
+    const { budget, at } = now(ctx, fe, zone, w, true)
+    const g = guardianAt(data, tab, zone, wake)
+    if (!at || !g) continue
     runRebind(fr, at.input)
-    const secs = guardianSeconds(data, tab, g, w, at.input)
+    const secs = guardianSeconds(data, tab, g, wake, at.input)
     if (!Number.isFinite(secs)) continue
     // lotta nel tempo: colpi del guardiano e ondate (vedi fightGuardian)
-    if (!runFightGuardian(data, tab, g, w, at.input, fr, secs, sink(ctx, fe, at.stats))) continue
+    if (!runFightGuardian(data, tab, g, wake, at.input, fr, secs, sink(ctx, fe, at.stats))) continue
     fe.xp += (g.xp ?? 0) * Math.max(0, at.stats.xpGain) * tab.diff.xpMult
     // prima del portale: le Poké Ball raggiunte durante la lotta; poi le casse della zona restano lì
-    now(ctx, fe, zone, w + secs)
+    now(ctx, fe, zone, w + secs, true)
     fe.free = freeAt(fe, w + secs)
     runNewZone(fr)
-    const leg: SpeedLeg = { zone, travelSec: travel, wakeSec: w, fightSec: secs, endSec: t0 + w + secs, level: budget.level, balls: budget.balls, build: at.build }
-    if (zone + 1 < CLASSIC_ZONES) zoneFrom(ctx, zone + 1, fr, fe, t0 + w + secs, [...legs, leg])
+    const leg: SpeedLeg = { zone, travelSec: travel, wakeSec: wake, fightSec: secs, endSec: t0 + wake + secs, level: budget.level, balls: budget.balls, build: at.build }
+    if (zone + 1 < CLASSIC_ZONES) zoneFrom(ctx, zone + 1, fr, fe, t0 + wake + secs, [...legs, leg])
     else sanctuary(ctx, fe, [...legs, leg])
   }
 }
@@ -293,7 +322,7 @@ export function speedPlanData(data: GameData, b: Pick<Build, 'map' | 'difficulty
 /** Nessuna corsa col farm arriva alla vittoria (vedi optimizer). */
 export const SPEED_PLAN_FAILED = 'Speedrun: nessuna corsa col farm (fino a 10 minuti per zona) regge ondate e guardiani fino alla vittoria; punteggio delle sole lotte, sotto ogni corsa vinta'
 
-function plan(data: GameData, final: Build, slots: number, itemsCap: number, complete: boolean, fixed?: readonly number[]): SpeedPlan | null {
+function plan(data: GameData, final: Build, slots: number, itemsCap: number, complete: boolean, fixed?: readonly number[], bless?: BlessingCost[]): SpeedPlan | null {
   const mon = data.mons.find(m => m.key === final.monKey)
   if (!mon || !final.map) return null
   const tab = pressureTable(data, final.map, final.difficulty ?? DEFAULT_TIER)
@@ -301,9 +330,9 @@ function plan(data: GameData, final: Build, slots: number, itemsCap: number, com
   const ctx: Ctx = {
     data, tab, final, top: walkLadder(ladderOf(data, final, slots), { level: Infinity, balls: Infinity, relics: 3, unions: MAX_UNIONS }, itemsCap), mon,
     ladder: ladderOf(data, final, slots), itemsCap, size: mapSize(data, final.map), inputs: new Map(), best: null, complete,
-    ...(fixed ? { fixed } : {}),
+    ...(fixed ? { fixed } : {}), ...(bless ? { bless } : {}),
   }
-  const first = inputAt(ctx, walkLadder(ctx.ladder, { level: 1, balls: 0, relics: 1, unions: 1 }, itemsCap), 1)
+  const first = inputAt(ctx, walkLadder(ctx.ladder, { level: 1, balls: 0, relics: 1, unions: 1 }, itemsCap), 1, 0)
   if (!first) return null
   zoneFrom(ctx, 0, runStart(first.input), { gold: 0, spent: 0, bought: 0, boughtZone: 0, free: 0, xp: 0, kills: 0, chests: 0, freeZone: 0, sweep: 0 }, 0, [])
   return ctx.best
@@ -315,13 +344,13 @@ function plan(data: GameData, final: Build, slots: number, itemsCap: number, com
  * `complete`: solo le corse che hanno tutta `final` (al suo livello) all'ingresso del santuario; altrimenti la build
  * finale è quella che il budget permette lì.
  */
-export function speedPlan(data: GameData, final: Build, slots: number, itemsCap: number, complete = false): SpeedPlan | null {
-  return plan(data, final, slots, itemsCap, complete)
+export function speedPlan(data: GameData, final: Build, slots: number, itemsCap: number, complete = false, bless?: BlessingCost[]): SpeedPlan | null {
+  return plan(data, final, slots, itemsCap, complete, undefined, bless)
 }
 
 /** Corsa con i secondi di farm imposti per zona (`farm[z]`, almeno il tragitto); null se non arriva alla vittoria. */
-export function speedRunAt(data: GameData, final: Build, farm: readonly number[], slots: number, itemsCap: number, complete = false): SpeedPlan | null {
-  return plan(data, final, slots, itemsCap, complete, farm)
+export function speedRunAt(data: GameData, final: Build, farm: readonly number[], slots: number, itemsCap: number, complete = false, bless?: BlessingCost[]): SpeedPlan | null {
+  return plan(data, final, slots, itemsCap, complete, farm, bless)
 }
 
 const mmss = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
@@ -375,4 +404,86 @@ export function withSpeedPlan(score: ScoreBreakdown, p: SpeedPlan): ScoreBreakdo
       sanctuarySec: p.sanctuarySec, legendarySec: p.legendarySec, level: p.level,
     },
   }
+}
+
+/**
+ * Speedrun: secondi di carica di un altare (gioco): base × (1 + 0,25 × (min(3, zona) − 1)) / (1 + 0,3 × copie della
+ * Llave Secreta); `zone` da 1.
+ */
+export function altarChargeSec(tier: AltarTier, zone: number, secretKeys: number): number {
+  return tier.charge * (1 + CHARGE_PER_ZONE * (Math.min(CHARGE_ZONE_CAP, zone) - 1)) / (1 + SECRET_KEY_SPEEDUP * Math.max(0, secretKeys))
+}
+
+/** Gruppi di fonti di una zona dello Speedrun che il piano prende o lascia (un gruppo = tutte le fonti uguali). */
+export type SpeedSourceGroup = 'porygon' | 'snorlax' | 'comune' | 'raro' | 'epico' | 'dorato' | 'dojo'
+export const SPEED_SOURCE_GROUPS: readonly SpeedSourceGroup[] = ['porygon', 'snorlax', 'comune', 'raro', 'epico', 'dorato', 'dojo']
+const groupOf = (o: Offer): SpeedSourceGroup => (o.source === 'altare' ? o.tier! : o.source)
+
+/**
+ * Tempo delle fonti prese in una zona (scelte del motore): le cariche degli altari, la prova del Dojo (DOJO_TRIAL_SEC)
+ * e il giro più corto tra le fonti prese (BHH, come le casse; Snorlax e Porygon contano solo il giro: la scelta è a
+ * gioco fermo), in più del tragitto all'altare del guardiano. L'altare dorato si apre dopo il sigillo: la zona dura
+ * almeno sigillo + carica.
+ */
+export function blessingCost(offers: Offer[], zone: number, size: number, moveSpeed: number, secretKeys: number): BlessingCost {
+  let charge = 0, points = 0, minWake = 0
+  for (const o of offers) {
+    if (!(o.count > 1e-9)) continue
+    if (o.source === 'altare') {
+      const t = ALTAR_TIERS.find(x => x.key === o.tier)!
+      const c = altarChargeSec(t, zone + 1, secretKeys)
+      charge += o.count * c; points += o.count
+      if (t.seal > 0) minWake = Math.max(minWake, t.seal + c)
+    } else if (o.source === 'snorlax') points += SNORLAX_CLASSIC
+    else if (o.source === 'dojo') { charge += o.count * DOJO_TRIAL_SEC; points += o.count }
+    else points += o.count
+  }
+  const tour = points > 1e-9 ? sweepSeconds(size, points, moveSpeed) : 0
+  return { extraSec: charge + tour, minWake }
+}
+
+export interface SpeedBlessings { plan: SpeedPlan; choice: BlessingChoice; groups: SpeedSourceGroup[][] }
+
+/**
+ * Benedizioni dello Speedrun: quali fonti valgono il loro tempo. Ordini delle chiavi dalla build finale (punteggio
+ * delle lotte), poi scelta golosa: a ogni passo il gruppo di fonti (di una zona) che accorcia di più la corsa coi
+ * tempi di farm del piano senza benedizioni; infine il piano intero (farm libero) con le fonti scelte. null se
+ * nessuna fonte accorcia la corsa.
+ */
+export function speedBlessings(data: GameData, final: Build, slots: number, itemsCap: number, complete: boolean, base: SpeedPlan): SpeedBlessings | null {
+  if (!final.map) return null
+  const bare: Build = { ...final }
+  delete bare.blessings
+  const levels = base.legs.map((l, i) => Math.round(((i ? base.legs[i - 1]!.level : 1) + l.level) / 2))
+  const full = chooseBlessings(bare, data, 'speed', { levels })
+  const size = mapSize(data, final.map)
+  const ms = buildStats(bare, data, 'speed')?.moveSpeed ?? 1
+  const keys = Math.max(0, bare.items['secret-key'] ?? 0)
+  const farm = base.legs.map(l => l.wakeSec)
+  const pick = (sel: SpeedSourceGroup[][]) => {
+    const ch = chooseBlessings(bare, data, 'speed', { levels }, { filter: o => sel[o.zone]!.includes(groupOf(o)), rankings: full.rankings })
+    const cost = ch.schedule.map((offers, z) => blessingCost(offers, z, size, ms, keys))
+    return { ch, cost, build: withBlessings(bare, ch.zones) }
+  }
+  let sel: SpeedSourceGroup[][] = Array.from({ length: CLASSIC_ZONES }, () => [])
+  let bestSec = base.totalSec
+  for (let guard = 0; guard < CLASSIC_ZONES * SPEED_SOURCE_GROUPS.length; guard++) {
+    let next: SpeedSourceGroup[][] | null = null, nextSec = bestSec
+    for (let z = 0; z < CLASSIC_ZONES; z++) for (const g of SPEED_SOURCE_GROUPS) {
+      if (sel[z]!.includes(g) || !full.schedule[z]!.some(o => groupOf(o) === g && o.count > 1e-9)) continue
+      const trial = sel.map((x, i) => (i === z ? [...x, g] : x))
+      const p = pick(trial)
+      const run = speedRunAt(data, p.build, farm, slots, itemsCap, complete, p.cost)
+      if (run && run.totalSec < nextSec - 1e-6) { nextSec = run.totalSec; next = trial }
+    }
+    if (!next) break
+    sel = next; bestSec = nextSec
+  }
+  if (sel.every(x => !x.length)) return null
+  const p = pick(sel)
+  const planned = speedPlan(data, p.build, slots, itemsCap, complete, p.cost)
+  const fixed = speedRunAt(data, p.build, farm, slots, itemsCap, complete, p.cost)
+  const win = [planned, fixed].filter((x): x is SpeedPlan => !!x).sort((a, b) => a.totalSec - b.totalSec)[0]
+  if (!win || win.totalSec >= base.totalSec - 1e-6) return null
+  return { plan: win, choice: p.ch, groups: sel }
 }

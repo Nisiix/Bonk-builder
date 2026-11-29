@@ -191,6 +191,28 @@ describe('flusso principale', () => {
     expect(w.findAll('.plan-step').filter(s => s.text().includes('Mossa:'))).toHaveLength(res.build.moves.length)
   }, 30000)
 
+  it('KO: sezione «Benedizioni» nella build e nelle fasi, solo nomi e numero; resta dopo il ricaricamento', async () => {
+    const storage = memoryStorage()
+    const { wrapper: w } = setup({ storage })
+    await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
+    await byText(w, '.choice-card', 'KO').trigger('click')
+    await byText(w, 'button', 'Calcola').trigger('click')
+    await flushPromises()
+    const sec = w.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))
+    expect(sec).toBeDefined()
+    expect(sec!.text()).toMatch(/Da prendere nella partita: \d+ \(altari Unown, Snorlax, Dojo\)\./)
+    expect(sec!.text()).not.toContain('Nv.')
+    expect(sec!.text()).not.toContain('%')
+    // nelle fasi: la riga Benedizioni con i nomi
+    const phaseCards = w.findAll('.info-card').filter(c => c.find('.info-card__name').text() === 'Benedizioni')
+    expect(phaseCards.length).toBe(3)
+    for (const c of phaseCards) expect(c.text()).not.toContain('Nv.')
+    const again = setup({ storage })
+    await flushPromises()
+    expect(again.store.state.lastResult?.blessings?.count).toBeGreaterThan(0)
+    expect(again.store.state.lastResult?.phases[0]?.blessings?.keys.length).toBeGreaterThan(0)
+  }, 30000)
+
   it('"Nessuna mappa" toglie la mappa dalla richiesta', async () => {
     const seen: { map?: string }[] = []
     const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }

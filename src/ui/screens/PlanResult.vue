@@ -133,6 +133,9 @@ const phases = computed(() => {
       { title: 'Strumenti', text: items.map(([k, n]) => `${names.value.item(k)} ×${n}${eco.has(k) ? ' (economia)' : ''}`).join(', ') },
       { title: 'Reliquie', text: p.relics.map(names.value.relic).join(', ') },
       { title: 'Vitamine', text: vits.map(([k]) => names.value.vitamin(k)).join(', ') },
+      // benedizioni della fase: solo i nomi e quante (altari, Snorlax, Dojo); Porygon col guadagno e la perdita
+      { title: 'Benedizioni', text: p.blessings?.count ? `${p.blessings.count} da prendere${p.blessings.keys.length ? `: ${p.blessings.keys.map(names.value.blessing).join(', ')}` : ''}` : '' },
+      { title: 'Porygon', text: p.blessings?.porygon ? `${names.value.blessing(p.blessings.porygon.gain)}${p.blessings.porygon.losses.length ? ` (accetta: ${p.blessings.porygon.losses.map(names.value.blessing).join(' o ')})` : ''}` : '' },
     ].filter(g => g.text)
     return { key: p.key, label: PHASE_LABEL[p.key], head, groups, notes: p.notes.map(withoutLevels), economy: p.economy.length > 0, balls }
   })
@@ -183,7 +186,7 @@ const summary = (b: Build) => {
       </section>
 
       <Panel title="La build">
-        <BuildCards :build="result.build" :data="store.data" :names="names" />
+        <BuildCards :build="result.build" :data="store.data" :names="names" :blessings="result.blessings ?? null" />
       </Panel>
 
       <Panel v-if="phases.length" title="Fasi della partita">

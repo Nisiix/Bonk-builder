@@ -205,7 +205,8 @@ function effectsAndStats(build: Build, data: GameData, objective: Objective, mon
   if (!cache) { cache = new Map(); statsCache.set(data, cache) }
   const items = Object.keys(build.items).sort().map(k => `${k}*${build.items[k]}`).join(',')
   const vits = Object.keys(build.vitamins).sort().map(k => `${k}*${build.vitamins[k]}`).join(',')
-  const key = `${build.monKey}|${build.level}|${build.labMax ? 1 : 0}|${objective}|${items}|${build.relics.join(',')}|${vits}`
+  const bl = build.blessings?.length ? JSON.stringify(build.blessings) : ''
+  const key = `${build.monKey}|${build.level}|${build.labMax ? 1 : 0}|${objective}|${items}|${build.relics.join(',')}|${vits}|${bl}`
   const hit = cache.get(key)
   if (hit) return hit
   const effects = collectEffects(build, data, objective)

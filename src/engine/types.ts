@@ -250,5 +250,15 @@ export interface Build {
    * devono essere al livello 8.
    */
   moveLevels?: Record<string, number>
+  /**
+   * Benedizioni e Porygon attesi (src/engine/blessings.ts), una voce per tratto della partita (zone 1, 2, 3; senza
+   * fine: i tratti delle fasi). Valgono tutte insieme per la build; le fasi tengono solo i tratti fino al loro.
+   */
+  blessings?: BlessingZone[]
 }
+/**
+ * Benedizioni di un tratto della partita (valori attesi, campo medio). `keys`: chiave della benedizione → somma dei
+ * moltiplicatori di rarità presi (Proiettili: proiettili). `porygon`: peso atteso di ogni guadagno e perdita scelti.
+ */
+export interface BlessingZone { keys: Record<string, number>; porygon?: { gain: Record<string, number>; loss: Record<string, number> } }
 export type Objective = 'survival'|'speed'|'damage';

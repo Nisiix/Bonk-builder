@@ -15,4 +15,9 @@ export const buildSchema = z.object({
   labMax: z.boolean().optional(),
   fusionStars: z.record(z.string(), z.number()).optional(),
   moveLevels: z.record(z.string(), z.number()).optional(),
+  /** Benedizioni attese per tratto della partita (facoltative: le build salvate prima non le hanno). */
+  blessings: z.array(z.object({
+    keys: z.record(z.string(), z.number()),
+    porygon: z.object({ gain: z.record(z.string(), z.number()), loss: z.record(z.string(), z.number()) }).optional(),
+  })).optional(),
 })

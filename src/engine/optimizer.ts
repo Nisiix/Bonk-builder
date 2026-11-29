@@ -1,14 +1,16 @@
 import { FUSION_IS_ESTIMATED, FUSION_MAX_STARS } from './combat'
 import type { Unmodeled } from './effects'
-import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, endlessProbe, evaluate, moveLevelOf, phasedRun, withPhasedRun, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
+import { chooseBlessings, emptyAdvice, withBlessings } from './blessings'
+import type { BlessingAdvice, BlessingChoice } from './blessings'
+import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, economyOf, endlessProbe, evaluate, moveLevelOf, phasedRun, withPhasedRun, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { DeathGuide, ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
 import { planPhases } from './phases'
 import type { BuildPhase } from './phases'
-import { SPEED_PLAN_FAILED, speedPhases, speedPlan, speedPlanData, withSpeedPlan } from './speedplan'
+import { SPEED_PLAN_FAILED, speedBlessings, speedPhases, speedPlan, speedPlanData, withSpeedPlan } from './speedplan'
 import type { SpeedPlan } from './speedplan'
 import { MOVE_LEVEL } from './stats'
-import type { Build, GameData, ItemDef, Objective, RelicDef, VitaminDef } from './types'
+import type { BlessingZone, Build, GameData, ItemDef, Objective, RelicDef, VitaminDef } from './types'
 
 export interface OptimizeRequest {
   monKey: string
@@ -53,6 +55,11 @@ export interface OptimizeResult {
   phases: BuildPhase[]
   /** Livello della build finale: dato nella richiesta o dal punto fisso dei KO (levelFromRun). */
   levelBasis: { requested: number; used: number; reached: number | null; fromRun: boolean }
+  /**
+   * Benedizioni consigliate (blessings.ts): chiavi per priorità, quante in tutto, per fonte e per fase, Porygon. Le
+   * benedizioni attese sono anche nella build (`build.blessings`). null senza mappa o simulazione.
+   */
+  blessings: BlessingAdvice | null
 }
 
 /**
@@ -185,6 +192,8 @@ interface Ctx {
   profile: SearchProfile
   /** Punteggi già calcolati in questa ricerca, per chiave canonica (lo stesso stato torna in fasi diverse). */
   memo: Map<string, number>
+  /** Benedizioni attese di tutte le build della ricerca (scelte per la build migliore, vedi search). */
+  blessings?: BlessingZone[]
 }
 
 const cmp = (a: State, b: State): number =>
@@ -203,6 +212,7 @@ function toBuild(ctx: Ctx, s: Pick<State, 'moves' | 'levels' | 'unions' | 'items
     moves: [...s.moves], unions: s.unions.map(u => [u[0], u[1]]), items: { ...s.items }, relics: [...s.relics], vitamins,
     ...(Object.keys(fusionStars).length ? { fusionStars } : {}),
     ...(Object.keys(moveLevels).length ? { moveLevels } : {}),
+    ...(ctx.blessings?.length ? { blessings: ctx.blessings } : {}),
   }
 }
 
@@ -752,13 +762,71 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
     // cambierebbero le scelte: ci si ferma (il livello usato resta raggiungibile).
     for (let pass = 0; pass < (req.levelPasses ?? LEVEL_PASSES) && reached !== null && reached !== r.build.level; pass++) {
       if (pass > 0 && reached > r.build.level && buildPicks(r.build) < levelUps(r.build.level)) break
-      ph = phasedPick(data, req, slots, optimizeAt(data, { ...req, level: reached }))
+      // la ricerca dopo parte dalle benedizioni della build di questa (il loro numero e il livello vanno insieme)
+      ph = phasedPick(data, req, slots, optimizeAt(data, { ...req, level: reached }, r.build.blessings))
       r = ph.r
       reached = reachedOf(r, ph)
     }
   }
   const { candidates: _c, ...out } = r
-  return { ...out, phases: ph.phases, levelBasis: { requested: req.level, used: r.build.level, reached, fromRun } }
+  return { ...out, score: withBlessingNotes(out.score, out.blessings), phases: withPhaseBlessings(ph.phases, out.blessings), levelBasis: { requested: req.level, used: r.build.level, reached, fromRun } }
+}
+
+/** Sorgente delle note «non valutato» delle benedizioni. */
+export const BLESSINGS_SOURCE = 'benedizioni'
+/** Punteggio con le note «non valutato» delle benedizioni (fonti non modellate, ondate degli altari, campo medio). */
+function withBlessingNotes(score: ScoreBreakdown, advice: BlessingAdvice | null): ScoreBreakdown {
+  if (!advice) return score
+  const have = new Set(score.unmodeled.map(u => `${u.source}\u0000${u.reason}`))
+  const add = advice.unmodeled.filter(reason => !have.has(`${BLESSINGS_SOURCE}\u0000${reason}`)).map(reason => ({ source: BLESSINGS_SOURCE, reason }))
+  return add.length ? { ...score, unmodeled: [...score.unmodeled, ...add] } : score
+}
+
+/** Fasi con le benedizioni del loro tratto (zona 1, 2, 3; senza fine: i tratti delle fasi). */
+function withPhaseBlessings(phases: BuildPhase[], advice: BlessingAdvice | null): BuildPhase[] {
+  if (!advice) return phases
+  return phases.map((p, i) => {
+    const a = advice.phases[i]
+    return a ? { ...p, blessings: { keys: a.keys, count: a.count, ...(a.porygon ? { porygon: a.porygon } : {}) } } : p
+  })
+}
+
+/** Scelta del motore: tolleranza del punto fisso del tempo della Sopravvivenza con le benedizioni (s) e passate. */
+export const BLESSING_FIXPOINT_SECS = 10
+export const BLESSING_FIXPOINT_PASSES = 3
+
+/**
+ * Benedizioni della build `b` per KO e Sopravvivenza (lo Speedrun le decide col piano): KO con il livello medio di
+ * ogni zona della stima dell'economia; Sopravvivenza al tempo sopravvissuto, punto fisso (le benedizioni allungano la
+ * partita, la partita più lunga ne dà di più). null senza mappa o simulazione.
+ */
+export function blessingsFor(data: GameData, b: Build, objective: Objective): BlessingChoice | null {
+  if (!b.map || objective === 'speed' || !data.director) return null
+  const bare: Build = { ...b }
+  delete bare.blessings
+  if (objective === 'damage') {
+    const z = economyOf(b, data, 'damage')?.zones
+    if (!z) return null
+    const at = (i: number) => z[Math.min(i, z.length - 1)]?.level ?? b.level
+    const levels = [0, 1, 2].map(i => Math.round(((i ? at(i - 1) : 1) + at(i)) / 2))
+    return chooseBlessings(bare, data, 'damage', { levels })
+  }
+  const secs = data.director.stageSeconds
+  let probe = endlessProbe(b, data)
+  if (!probe) return null
+  let T = probe.survivedSec
+  let ch: BlessingChoice | null = null
+  for (let pass = 0; pass < BLESSING_FIXPOINT_PASSES; pass++) {
+    // livello a metà di ogni tratto: in proporzione al tempo (scelta del motore; la rarità si satura presto)
+    const L = probe.level
+    const mid = [Math.min(T, secs) / 2, (Math.min(T, secs) + Math.min(T, 2 * secs)) / 2, (Math.min(T, 2 * secs) + T) / 2]
+    const levels = mid.map(t => Math.max(1, Math.round(L * (T > 0 ? t / T : 1))))
+    ch = chooseBlessings(bare, data, 'survival', { levels, endlessSec: T, endlessPhaseSecs: secs }, ch ? { rankings: ch.rankings } : {})
+    const next = endlessProbe(withBlessings(bare, ch.zones), data)
+    if (!next || Math.abs(next.survivedSec - T) < BLESSING_FIXPOINT_SECS) break
+    probe = next; T = next.survivedSec
+  }
+  return ch
 }
 
 /** Fasi della build scelta, col risultato aggiornato. */
@@ -784,7 +852,18 @@ function phasedPick(data: GameData, req: OptimizeRequest, slots: number, r: Sear
   if (!scored[0]!.run) { const ph = scored[0]!.ph; return { r, phases: ph.phases, reached: ph.reached } }
   const total = (x: typeof scored[number]) => x.run ? x.run.total : -Infinity
   const ranked = scored.filter(x => x.run).sort((a, b) => total(b) - total(a))
-  const win = ranked[0]!
+  let win = ranked[0]!
+  let advice = r.blessings
+  if (win.b !== r.build) {
+    // le benedizioni scelte per la build vincitrice (le candidate hanno quelle della ricerca)
+    const ch = blessingsFor(data, win.b, req.objective)
+    if (ch) {
+      const b = withBlessings(win.b, ch.zones)
+      const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES)
+      const run = ph.builds.length === 3 ? phasedRun(b, ph.builds.slice(0, 2), data, req.objective) : null
+      if (run) { win = { b, ph, run }; advice = ch.advice }
+    }
+  }
   const score = withPhasedRun(win.b === r.build ? r.score : evaluate(win.b, data, req.objective), win.run!)
   // alternative: le migliori con insiemi di mosse diversi (dal vincitore e tra loro)
   const seen = new Set([win.b.moves.join(',')])
@@ -798,7 +877,7 @@ function phasedPick(data: GameData, req: OptimizeRequest, slots: number, r: Sear
     alternatives.push({ build: x.b, score: withPhasedRun(prev ? prev.score : evaluate(x.b, data, req.objective), x.run!) })
   }
   const steps = win.b === r.build ? r.steps : planSteps(data, win.b, score, req.objective, new Set(req.ownedItems ?? []))
-  return { r: { ...r, build: win.b, score, alternatives, steps }, phases: win.ph.phases, reached: win.ph.reached }
+  return { r: { ...r, build: win.b, score, alternatives, steps, blessings: advice }, phases: win.ph.phases, reached: win.ph.reached }
 }
 
 /**
@@ -845,12 +924,19 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
       unmodeled: [...base.score.unmodeled, { source: PRESSURE_SOURCE, reason: SPEED_PLAN_FAILED }],
     }
     const { runSec: _r, ...noRun } = score
-    return { ...base, score: noRun, phases: [], levelBasis: { requested: req.level, used: base.build.level, reached: null, fromRun: free } }
+    return { ...base, score: noRun, phases: [], levelBasis: { requested: req.level, used: base.build.level, reached: null, fromRun: free }, blessings: null }
   }
   const planned = best.plans
     .map(p => ({ p, score: withSpeedPlan(evaluate(p.final, data, req.objective), p) }))
     .sort((a, b) => b.score.total - a.score.total)
-  const win = planned[0]!
+  let win = planned[0]!
+  // benedizioni: il piano prende solo le fonti che valgono il loro tempo (speedBlessings)
+  let advice: BlessingAdvice = emptyAdvice()
+  const sb = speedBlessings(data, win.p.final, slots, MAX_ITEM_COPIES, !free, win.p)
+  if (sb) {
+    const score = withSpeedPlan(evaluate(sb.plan.final, data, req.objective), sb.plan)
+    if (score.total > win.score.total) { win = { p: sb.plan, score }; advice = sb.choice.advice }
+  }
   const build = win.p.final
   // alternative: le migliori con insiemi di mosse diversi (dal vincitore e tra loro)
   const seen = new Set([build.moves.join(',')])
@@ -863,10 +949,11 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
     alternatives.push({ build: x.p.final, score: x.score })
   }
   return {
-    ...base, build, score: win.score, alternatives,
+    ...base, build, score: withBlessingNotes(win.score, advice), alternatives,
     steps: planSteps(data, build, win.score, req.objective, new Set(req.ownedItems ?? [])),
-    phases: speedPhases(data, win.p),
+    phases: withPhaseBlessings(speedPhases(data, win.p), advice),
     levelBasis: { requested: req.level, used: build.level, reached: win.p.level, fromRun: free },
+    blessings: advice,
   }
 }
 
@@ -883,23 +970,23 @@ export const LEVEL_PASSES = 3
 /** Risultato di una ricerca: con le migliori build complete distinte (candidati del piano dello Speedrun). */
 type SearchResult = Omit<OptimizeResult, 'phases' | 'levelBasis'> & { candidates: Build[] }
 
-/** Ottimizzazione a un livello dato. */
-function optimizeAt(data: GameData, req: OptimizeRequest): SearchResult {
-  const first = search(data, req, KO_DEATH)
+/** Ottimizzazione a un livello dato; `seed`: benedizioni da cui parte la ricerca (quelle della ricerca prima). */
+function optimizeAt(data: GameData, req: OptimizeRequest, seed?: BlessingZone[]): SearchResult {
+  const first = search(data, req, KO_DEATH, seed)
   if (req.objective === 'survival' || first.score.completed === undefined || req.profile === 'fast') return first
   // KO e Speedrun: il personaggio deve sopravvivere, ma le fasi golose vedono soprattutto build incomplete che
   // muoiono (lo scudo di una Reliquia e i ★ arrivano per ultimi), e col punteggio vero la ricerca le ordina male
   // (per lo Speedrun sceglieva strumenti che salvano una build a metà invece di quelli della build completa). Si
   // cerca anche senza penalità per la morte e, se si muore ancora, pesando di più quanto si resiste; vince il
   // punteggio vero.
-  const runs = [first, search(data, req, KO_SEARCH_KILLS)]
-  if (runs.every(r => r.score.completed === false)) runs.push(search(data, req, KO_SEARCH_SURVIVE))
+  const runs = [first, search(data, req, KO_SEARCH_KILLS, seed)]
+  if (runs.every(r => r.score.completed === false)) runs.push(search(data, req, KO_SEARCH_SURVIVE, seed))
   return runs.reduce((a, b) => (b.score.total > a.score.total ? b : a))
 }
 
 export { KO_SEARCH_KILLS, KO_SEARCH_SURVIVE }
 
-function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): SearchResult {
+function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSeed?: BlessingZone[]): SearchResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
   const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : req.profile === 'fast' ? FAST_BEAM_WIDTH : DEFAULT_BEAM_WIDTH
@@ -912,6 +999,8 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Search
     // la modalità senza fine del gioco è sempre a difficoltà Normale: la Sopravvivenza non porta un livello
     difficulty: req.objective === 'survival' ? undefined : req.difficulty,
     vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable, guide,
+    // benedizioni (KO e Sopravvivenza; lo Speedrun le decide col piano): dalla ricerca prima, poi scelte sotto
+    ...(req.objective !== 'speed' && req.map && blessSeed?.length ? { blessings: blessSeed } : {}),
   }
 
   const itemKeys = new Set(data.items.map(i => i.key))
@@ -993,7 +1082,18 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Search
     groups.get(ms)!.push(s)
   }
   const altWidth = Math.max(1, Math.ceil(width / ALT_WIDTH_DIVISOR))
-  const first = [...final, ...[...groups.values()].flatMap(g => complete(ctx, g, altWidth))].sort(cmp)
+  let first = [...final, ...[...groups.values()].flatMap(g => complete(ctx, g, altWidth))].sort(cmp)
+  // Benedizioni (KO e Sopravvivenza): scelte per la migliore build completa; da qui (ricompletamento, scambi e
+  // rifinitura) tutte le build le hanno, quindi strumenti e livelli si adattano. Si rivalutano le build complete.
+  const blessed = (b: Build) => (req.objective !== 'speed' && req.map ? blessingsFor(data, b, req.objective) : null)
+  if (first.length) {
+    const ch = blessed(toBuild(ctx, first[0]!))
+    if (ch) {
+      ctx.blessings = ch.zones.length ? ch.zones : undefined
+      ctx.memo.clear()
+      first = first.map(s => finish(ctx, s, s.key)).sort(cmp)
+    }
+  }
   // Ricompletamento dalle migliori strutture trovate (vedi reseed), poi scambi di strumenti e Reliquie (polish).
   const again = ctx.profile.reseedTop > 0 ? reseed(ctx, first, altWidth, owned) : []
   const done = dedupe([...first, ...again].sort(cmp))
@@ -1005,7 +1105,9 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Search
   for (const s of [...first.slice(0, ctx.profile.polishTop), ...again.slice(0, ctx.profile.polishTop)]) keep(refine(ctx, polish(ctx, s, owned)))
   const all = [...refined.values(), ...done.filter(s => !refined.has(s.key))].sort(cmp)
   const best = all[0]
-  const build = toBuild(ctx, best)
+  // benedizioni della build migliore, scelte con la sua build
+  const chosen = blessed(toBuild(ctx, best))
+  const build = chosen ? withBlessings(toBuild(ctx, best), chosen.zones) : toBuild(ctx, best)
   const score = evaluate(build, data, req.objective)
 
   // Alternative: le 2 migliori build complete con insiemi di mosse diversi (dal vincitore e tra loro).
@@ -1029,5 +1131,5 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Search
     .map(([, u]) => ({ source: u.source, reason: u.reason }))
 
   const candidates = all.slice(0, SPEED_CANDIDATES).map(s => toBuild(ctx, s))
-  return { build, steps: planSteps(data, build, score, req.objective, new Set(owned)), score, alternatives, excluded, candidates }
+  return { build, steps: planSteps(data, build, score, req.objective, new Set(owned)), score, alternatives, excluded, candidates, blessings: chosen?.advice ?? null }
 }

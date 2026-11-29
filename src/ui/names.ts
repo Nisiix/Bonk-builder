@@ -3,6 +3,8 @@ import { translate } from '../engine/i18n'
 import { DEFAULT_TIER, difficultyOf } from '../engine/pressure'
 import type { PlanStep } from '../engine/optimizer'
 import type { GameData } from '../engine/types'
+import { blessingName } from '../engine/blessings'
+import { BLESSING_SOURCE, PORYGON_SOURCE } from '../engine/effects'
 
 /** Nota per la Sopravvivenza: la modalità senza fine del gioco forza il livello Normale. */
 export const ENDLESS_TIER_NOTE = 'La Sopravvivenza si gioca sempre a difficoltà Normale.'
@@ -62,8 +64,12 @@ export function makeNames(data: GameData) {
   }
   const has = (list: { key: string }[], k: string) => list.some(x => x.key === k)
   /** Nome di una sorgente di ScoreBreakdown (contributi / non valutati). */
+  /** Nome italiano breve di una benedizione o di una statistica di Porygon. */
+  const blessing = (key: string) => blessingName(key)
   const source = (src: string): string => {
     if (src.startsWith('vitamin:')) return vitamin(src)
+    if (src.startsWith(BLESSING_SOURCE)) return `Benedizione: ${blessing(src.slice(BLESSING_SOURCE.length))}`
+    if (src.startsWith(PORYGON_SOURCE)) return `Porygon: ${blessing(src.slice(PORYGON_SOURCE.length))}`
     if (has(data.items, src)) return item(src)
     if (has(data.relics, src)) return relic(src)
     if (has(data.moves, src)) return move(src)
@@ -90,5 +96,5 @@ export function makeNames(data: GameData) {
     .map(t => ({ tier: t.tier, label: tr(t.name) }))
   /** Nome italiano del livello di difficoltà. */
   const difficulty = (tier: number) => difficulties.find(t => t.tier === tier)?.label ?? String(tier)
-  return { tr, mon, move, item, relic, passive, passiveDesc, map, vitamin, union, unionPair, source, step, difficulties, difficulty }
+  return { tr, mon, move, item, relic, passive, passiveDesc, map, vitamin, blessing, union, unionPair, source, step, difficulties, difficulty }
 }

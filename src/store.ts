@@ -88,6 +88,7 @@ const scoreSchema = z.object({
   }).optional(),
 })
 
+const porygonSchema = z.object({ gain: z.string(), losses: z.array(z.string()) })
 const resultSchema = z.object({
   build: buildSchema,
   steps: z.array(z.object({
@@ -104,8 +105,17 @@ const resultSchema = z.object({
     fusionStars: z.record(z.string(), z.number()), items: z.record(z.string(), z.number()), relics: z.array(z.string()),
     vitamins: z.record(z.string(), z.number()), economy: z.array(z.string()), balls: z.number(), survives: z.boolean(),
     notes: z.array(z.string()),
+    blessings: z.object({ keys: z.array(z.string()), count: z.number(), porygon: porygonSchema.optional() }).optional(),
   })).default([]),
   levelBasis: z.object({ requested: z.number(), used: z.number(), reached: z.number().nullable(), fromRun: z.boolean() }).optional(),
+  // Benedizioni consigliate (piani salvati prima del Round 12: assenti)
+  blessings: z.object({
+    order: z.array(z.string()), count: z.number(),
+    sources: z.array(z.object({ source: z.enum(['altare', 'snorlax', 'dojo', 'porygon']), count: z.number() })),
+    phases: z.array(z.object({ zone: z.number(), keys: z.array(z.string()), count: z.number(), porygon: porygonSchema.optional() })),
+    porygon: porygonSchema.extend({ count: z.number() }).nullable(),
+    unmodeled: z.array(z.string()),
+  }).nullable().default(null),
 })
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T

@@ -52,6 +52,8 @@ export interface BuildPhase {
   survives: boolean
   /** Note in italiano. */
   notes: string[]
+  /** Benedizioni da prendere nella fase (chiavi in ordine, solo i nomi nella pagina) e quante (stima). */
+  blessings?: { keys: string[]; count: number; porygon?: { gain: string; losses: string[] } }
 }
 
 export const PHASE_LABEL: Record<PhaseKey, string> = { inizio: 'Inizio partita', meta: 'Metà partita', fine: 'Fine partita (build finale)' }
@@ -121,7 +123,11 @@ export function formAt(data: GameData, mon: Mon, level: number): Mon {
   return cur
 }
 
-export function toBuild(final: Build, s: PState, level: number, monKey: string): Build {
+/**
+ * Build della fase dallo stato `s`. `zones`: quanti tratti delle benedizioni della build finale tenere (la fase p
+ * tiene i tratti fino al suo, p + 1; assente = tutti).
+ */
+export function toBuild(final: Build, s: PState, level: number, monKey: string, zones?: number): Build {
   const order = final.moves.filter(k => k in s.moves)
   const fused = new Set(s.unions.flat())
   const moveLevels: Record<string, number> = {}
@@ -133,7 +139,13 @@ export function toBuild(final: Build, s: PState, level: number, monKey: string):
     ...(final.map ? { map: final.map } : {}), ...(final.difficulty ? { difficulty: final.difficulty } : {}), ...(final.labMax ? { labMax: true } : {}),
     moves: order, unions: s.unions.map(u => [u[0], u[1]]), items: { ...s.items }, relics: [...s.relics], vitamins: { ...s.vitamins },
     ...(Object.keys(fusionStars).length ? { fusionStars } : {}), ...(Object.keys(moveLevels).length ? { moveLevels } : {}),
+    ...blessingsUpTo(final, zones),
   }
+}
+/** Tratti delle benedizioni della build fino al `zones`-esimo (assente = tutti), come campo della build. */
+export function blessingsUpTo(final: Build, zones?: number): Pick<Build, 'blessings'> {
+  const bl = final.blessings?.slice(0, zones ?? final.blessings.length)
+  return bl?.length ? { blessings: bl } : {}
 }
 
 interface Ctx {
@@ -217,7 +229,7 @@ function select(ctx: Ctx, top: PState, B: Budget, p: number, form: string): PSta
   for (let guard = 0; guard < 400; guard++) {
     let best: PState | null = null, bestV = 0, bestRate = EPS
     for (const a of actions(cur, top, B)) {
-      const v = value(ctx, toBuild(ctx.final, a.next, B.level, form), p)
+      const v = value(ctx, toBuild(ctx.final, a.next, B.level, form, p + 1), p)
       const rate = (v - (Number.isFinite(curV) ? curV : -1e9)) / Math.max(1, a.cost)
       if (rate > bestRate) { bestRate = rate; best = a.next; bestV = v }
     }
@@ -230,7 +242,7 @@ function select(ctx: Ctx, top: PState, B: Budget, p: number, form: string): PSta
     const next = actions(cur, top, B).sort((a, b) => b.cost - a.cost)
     let moved = false
     for (const a of next) {
-      const v = value(ctx, toBuild(ctx.final, a.next, B.level, form), p)
+      const v = value(ctx, toBuild(ctx.final, a.next, B.level, form, p + 1), p)
       if (v >= curV - EPS) { cur = a.next; curV = v; moved = true; break }
     }
     if (!moved) break
@@ -292,7 +304,7 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
     extra = []
     const pathOf = (ex: string[]) => {
       const Mx = sum(M.items) + ex.length <= B1.items ? addItems(M, ex) : M
-      const parts = [partOf(ctx, toBuild(final, addItems(I, ex), B0.level, f0), 0), partOf(ctx, toBuild(final, Mx, B1.level, f1), 1), F.econ!.parts[2]]
+      const parts = [partOf(ctx, toBuild(final, addItems(I, ex), B0.level, f0, 1), 0), partOf(ctx, toBuild(final, Mx, B1.level, f1, 2), 1), F.econ!.parts[2]]
       const ok: ZonePart[] = []
       for (const x of parts) { if (!x) break; ok.push(x) }
       return foldZones(ok)
@@ -304,7 +316,7 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
       for (const k of econKeys) {
         if (extra.includes(k)) continue
         // la fase d'inizio deve reggere ancora il guardiano
-        if (!(value(ctx, toBuild(final, addItems(I, [...extra, k]), B0.level, f0), 0) >= 1e7)) continue
+        if (!(value(ctx, toBuild(final, addItems(I, [...extra, k]), B0.level, f0, 1), 0) >= 1e7)) continue
         const g = gain(pathOf([...extra, k]))
         if (g > pickGain + EPS) { pickGain = g; pick = k }
       }
@@ -327,7 +339,7 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
   const mk = (key: PhaseKey, s: PState, p: number, z: ZoneEconomy | undefined, econ: string[], level: number): BuildPhase => {
     // la build finale è quella del Pokémon scelto (anche se la stima del livello è sotto la sua evoluzione)
     const form = key === 'fine' ? mon : formAt(data, mon, level)
-    const b = toBuild(final, s, level, form.key)
+    const b = toBuild(final, s, level, form.key, p + 1)
     builds.push(key === 'fine' ? final : b)
     const r = probe(ctx, b)
     const survives = key === 'fine' ? !!r.econ?.completed : (r.econ?.parts.length ?? 0) > p

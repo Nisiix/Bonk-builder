@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { diffFingerprints, fingerprints, hashOf, stableJson } from '../../scripts/analysis/fingerprints'
+import { ENGINE_FILES, diffFingerprints, engineHash, fingerprints, hashOf, stableJson } from '../../scripts/analysis/fingerprints'
 import { place } from '../../scripts/analysis/rankings'
 import type { Job, RankMeta, Row, Task } from '../../scripts/analysis/rankings'
 import {
@@ -54,6 +54,11 @@ function fakeRun(scoreOf: (j: Job) => number) {
 const withItem = (d: GameData, item: GameData['items'][number]): GameData => ({ ...d, version: 'v2', items: [...d.items, item] })
 
 describe('impronte dei dati', () => {
+  test('la tabella delle benedizioni entra nell\'impronta del motore', () => {
+    expect(ENGINE_FILES('.')).toContain('data/blessings.ts')
+    expect(ENGINE_FILES('.')).toContain('src/engine/blessings.ts')
+    expect(engineHash('.')).toMatch(/^[0-9a-f]{16}$/)
+  })
   test('JSON stabile: l\'ordine delle chiavi non conta', () => {
     expect(stableJson({ b: 1, a: [2, { d: 3, c: 4 }] })).toBe('{"a":[2,{"c":4,"d":3}],"b":1}')
     expect(hashOf({ x: 1, y: 2 })).toBe(hashOf({ y: 2, x: 1 }))
