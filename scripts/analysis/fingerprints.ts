@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import type { GameData } from '../../src/engine/types'
 
 /** Tipi di elemento con una chiave. */
@@ -93,12 +93,15 @@ export function diffFingerprints(old: Fingerprints, cur: Fingerprints): Fingerpr
 
 /** File del motore che entrano nell'impronta `engine`: il codice della valutazione e le tabelle degli effetti, delle benedizioni e degli elementi della mappa. */
 export const ENGINE_FILES = (root: string): string[] => [
-  ...readdirSync(join(root, 'src/engine')).filter(f => f.endsWith('.ts') && !f.endsWith('.worker.ts')).sort().map(f => join('src/engine', f)),
+  ...readdirSync(join(root, 'src/engine')).filter(f => f.endsWith('.ts') && !f.endsWith('.worker.ts')).sort().map(f => posix.join('src/engine', f)),
   'data/special-effects.ts', 'data/runtime-effects.ts', 'data/blessings.ts', 'data/map-elements.ts',
 ]
-/** Hash del codice del motore (cambia con ogni modifica della valutazione: allora serve il ricalcolo completo). */
+/**
+ * Hash del codice del motore (cambia con ogni modifica della valutazione: allora serve il ricalcolo completo).
+ * Percorsi con «/» e fine riga senza «\r»: lo stesso hash su Windows (core.autocrlf) e su Linux.
+ */
 export function engineHash(root = '.'): string {
   const h = createHash('sha1')
-  for (const f of ENGINE_FILES(root)) h.update(f).update('\0').update(readFileSync(join(root, f)))
+  for (const f of ENGINE_FILES(root)) h.update(f).update('\0').update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n'))
   return h.digest('hex').slice(0, 16)
 }
