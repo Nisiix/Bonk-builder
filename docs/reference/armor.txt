@@ -1,4 +1,4 @@
-# Riduzione danni dell'armatura (v0.10.42, letta come testo da stats-C0y9V65K-mx0co102.js)
+# Riduzione danni dell'armatura (v0.10.45, letta come testo da stats-CXEeY42p-mx1o5g8l.js)
 
 - Riduzione = armatura / (armatura + 45), al massimo 0,99999. È la frazione di danno tolta: la scheda del gioco la mostra come "-X%".
 - Esempi: 10 armatura → -18%, 45 armatura → -50%, 100 armatura → -69%.

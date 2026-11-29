@@ -21,6 +21,12 @@
         "psychic",
         "future-sight"
       ],
+      "kit": [
+        "confusion",
+        "psybeam",
+        "psychic",
+        "future-sight"
+      ],
       "evoStage": 0,
       "lineBase": {
         "hp": 55,
@@ -93,6 +99,12 @@
       },
       "passive": "magic-guard",
       "learnable": [
+        "confusion",
+        "psybeam",
+        "psychic",
+        "future-sight"
+      ],
+      "kit": [
         "confusion",
         "psybeam",
         "psychic",
@@ -175,6 +187,12 @@
         "psychic",
         "future-sight"
       ],
+      "kit": [
+        "confusion",
+        "psybeam",
+        "psychic",
+        "future-sight"
+      ],
       "evoStage": 0,
       "lineBase": {
         "hp": 55,
@@ -247,6 +265,12 @@
       },
       "passive": "magic-guard",
       "learnable": [
+        "confusion",
+        "psybeam",
+        "psychic",
+        "future-sight"
+      ],
+      "kit": [
         "confusion",
         "psybeam",
         "psychic",
@@ -344,6 +368,28 @@
         "double-edge",
         "superpower"
       ],
+      "kit": [
+        "bouncy-bubble",
+        "water-sport",
+        "alluring-voice",
+        "sparkling-aria"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "water-gun": 1,
+        "rollout": 1,
+        "bubble-beam": 6,
+        "charm": 9,
+        "slam": 12,
+        "bounce": 15,
+        "aqua-tail": 19,
+        "play-rough": 21,
+        "aqua-ring": 24,
+        "rain-dance": 27,
+        "hydro-pump": 30,
+        "double-edge": 33,
+        "superpower": 36
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 100,
@@ -440,6 +486,28 @@
         "double-edge",
         "superpower"
       ],
+      "kit": [
+        "bouncy-bubble",
+        "water-sport",
+        "alluring-voice",
+        "sparkling-aria"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "water-gun": 1,
+        "rollout": 1,
+        "bubble-beam": 6,
+        "charm": 9,
+        "slam": 12,
+        "bounce": 15,
+        "aqua-tail": 19,
+        "play-rough": 21,
+        "aqua-ring": 24,
+        "rain-dance": 27,
+        "hydro-pump": 30,
+        "double-edge": 33,
+        "superpower": 36
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 100,
@@ -536,6 +604,28 @@
         "double-edge",
         "superpower"
       ],
+      "kit": [
+        "bouncy-bubble",
+        "water-sport",
+        "alluring-voice",
+        "sparkling-aria"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "water-gun": 1,
+        "rollout": 1,
+        "bubble-beam": 6,
+        "charm": 9,
+        "slam": 12,
+        "bounce": 15,
+        "aqua-tail": 19,
+        "play-rough": 21,
+        "aqua-ring": 24,
+        "rain-dance": 27,
+        "hydro-pump": 30,
+        "double-edge": 33,
+        "superpower": 36
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 100,
@@ -632,6 +722,28 @@
         "double-edge",
         "superpower"
       ],
+      "kit": [
+        "bouncy-bubble",
+        "water-sport",
+        "alluring-voice",
+        "sparkling-aria"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "water-gun": 1,
+        "rollout": 1,
+        "bubble-beam": 6,
+        "charm": 9,
+        "slam": 12,
+        "bounce": 15,
+        "aqua-tail": 19,
+        "play-rough": 21,
+        "aqua-ring": 24,
+        "rain-dance": 27,
+        "hydro-pump": 30,
+        "double-edge": 33,
+        "superpower": 36
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 100,
@@ -727,6 +839,27 @@
         "rage-powder",
         "quiver-dance"
       ],
+      "kit": [
+        "string-shot",
+        "bug-bite",
+        "gust",
+        "bug-buzz"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "supersonic": 4,
+        "confusion": 8,
+        "poison-powder": 12,
+        "stun-spore": 12,
+        "sleep-powder": 12,
+        "psybeam": 16,
+        "whirlwind": 20,
+        "air-slash": 24,
+        "safeguard": 28,
+        "tailwind": 36,
+        "rage-powder": 40,
+        "quiver-dance": 44
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 60,
@@ -823,6 +956,27 @@
         "rage-powder",
         "quiver-dance"
       ],
+      "kit": [
+        "string-shot",
+        "bug-bite",
+        "gust",
+        "bug-buzz"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "supersonic": 4,
+        "confusion": 8,
+        "poison-powder": 12,
+        "stun-spore": 12,
+        "sleep-powder": 12,
+        "psybeam": 16,
+        "whirlwind": 20,
+        "air-slash": 24,
+        "safeguard": 28,
+        "tailwind": 36,
+        "rage-powder": 40,
+        "quiver-dance": 44
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 60,
@@ -919,6 +1073,27 @@
         "rage-powder",
         "quiver-dance"
       ],
+      "kit": [
+        "string-shot",
+        "bug-bite",
+        "gust",
+        "bug-buzz"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "supersonic": 4,
+        "confusion": 8,
+        "poison-powder": 12,
+        "stun-spore": 12,
+        "sleep-powder": 12,
+        "psybeam": 16,
+        "whirlwind": 20,
+        "air-slash": 24,
+        "safeguard": 28,
+        "tailwind": 36,
+        "rage-powder": 40,
+        "quiver-dance": 44
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 60,
@@ -1015,6 +1190,27 @@
         "rage-powder",
         "quiver-dance"
       ],
+      "kit": [
+        "string-shot",
+        "bug-bite",
+        "gust",
+        "bug-buzz"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "supersonic": 4,
+        "confusion": 8,
+        "poison-powder": 12,
+        "stun-spore": 12,
+        "sleep-powder": 12,
+        "psybeam": 16,
+        "whirlwind": 20,
+        "air-slash": 24,
+        "safeguard": 28,
+        "tailwind": 36,
+        "rage-powder": 40,
+        "quiver-dance": 44
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 60,
@@ -1110,6 +1306,27 @@
         "follow-me",
         "cosmic-power"
       ],
+      "kit": [
+        "draining-kiss",
+        "stored-power",
+        "gravity",
+        "moonblast"
+      ],
+      "learnLevels": {
+        "metronome": 1,
+        "meteor-mash": 1,
+        "life-dew": 1,
+        "pound": 1,
+        "sing": 1,
+        "sweet-kiss": 1,
+        "charm": 1,
+        "copycat": 1,
+        "disarming-voice": 1,
+        "encore": 8,
+        "moonlight": 24,
+        "follow-me": 36,
+        "cosmic-power": 40
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 95,
@@ -1205,6 +1422,27 @@
         "follow-me",
         "cosmic-power"
       ],
+      "kit": [
+        "draining-kiss",
+        "stored-power",
+        "gravity",
+        "moonblast"
+      ],
+      "learnLevels": {
+        "metronome": 1,
+        "meteor-mash": 1,
+        "life-dew": 1,
+        "pound": 1,
+        "sing": 1,
+        "sweet-kiss": 1,
+        "charm": 1,
+        "copycat": 1,
+        "disarming-voice": 1,
+        "encore": 8,
+        "moonlight": 24,
+        "follow-me": 36,
+        "cosmic-power": 40
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 95,
@@ -1300,6 +1538,27 @@
         "follow-me",
         "cosmic-power"
       ],
+      "kit": [
+        "draining-kiss",
+        "stored-power",
+        "gravity",
+        "moonblast"
+      ],
+      "learnLevels": {
+        "metronome": 1,
+        "meteor-mash": 1,
+        "life-dew": 1,
+        "pound": 1,
+        "sing": 1,
+        "sweet-kiss": 1,
+        "charm": 1,
+        "copycat": 1,
+        "disarming-voice": 1,
+        "encore": 8,
+        "moonlight": 24,
+        "follow-me": 36,
+        "cosmic-power": 40
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 95,
@@ -1395,6 +1654,27 @@
         "follow-me",
         "cosmic-power"
       ],
+      "kit": [
+        "draining-kiss",
+        "stored-power",
+        "gravity",
+        "moonblast"
+      ],
+      "learnLevels": {
+        "metronome": 1,
+        "meteor-mash": 1,
+        "life-dew": 1,
+        "pound": 1,
+        "sing": 1,
+        "sweet-kiss": 1,
+        "charm": 1,
+        "copycat": 1,
+        "disarming-voice": 1,
+        "encore": 8,
+        "moonlight": 24,
+        "follow-me": 36,
+        "cosmic-power": 40
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 95,
@@ -1490,6 +1770,27 @@
         "overheat",
         "eruption"
       ],
+      "kit": [
+        "burning-jealousy",
+        "temper-flare",
+        "fire-pledge",
+        "blast-burn"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "ember": 10,
+        "quick-attack": 13,
+        "flame-wheel": 19,
+        "flame-charge": 28,
+        "swift": 31,
+        "lava-plume": 37,
+        "flamethrower": 40,
+        "inferno": 46,
+        "rollout": 49,
+        "double-edge": 55,
+        "overheat": 58,
+        "eruption": 64
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 78,
@@ -1580,6 +1881,27 @@
         "overheat",
         "eruption"
       ],
+      "kit": [
+        "burning-jealousy",
+        "temper-flare",
+        "fire-pledge",
+        "blast-burn"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "ember": 10,
+        "quick-attack": 13,
+        "flame-wheel": 19,
+        "flame-charge": 28,
+        "swift": 31,
+        "lava-plume": 37,
+        "flamethrower": 40,
+        "inferno": 46,
+        "rollout": 49,
+        "double-edge": 55,
+        "overheat": 58,
+        "eruption": 64
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 78,
@@ -1670,6 +1992,27 @@
         "overheat",
         "eruption"
       ],
+      "kit": [
+        "burning-jealousy",
+        "temper-flare",
+        "fire-pledge",
+        "blast-burn"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "ember": 10,
+        "quick-attack": 13,
+        "flame-wheel": 19,
+        "flame-charge": 28,
+        "swift": 31,
+        "lava-plume": 37,
+        "flamethrower": 40,
+        "inferno": 46,
+        "rollout": 49,
+        "double-edge": 55,
+        "overheat": 58,
+        "eruption": 64
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 78,
@@ -1760,6 +2103,27 @@
         "overheat",
         "eruption"
       ],
+      "kit": [
+        "burning-jealousy",
+        "temper-flare",
+        "fire-pledge",
+        "blast-burn"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "ember": 10,
+        "quick-attack": 13,
+        "flame-wheel": 19,
+        "flame-charge": 28,
+        "swift": 31,
+        "lava-plume": 37,
+        "flamethrower": 40,
+        "inferno": 46,
+        "rollout": 49,
+        "double-edge": 55,
+        "overheat": 58,
+        "eruption": 64
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 78,
@@ -1855,6 +2219,31 @@
         "dragon-dance",
         "hyper-beam"
       ],
+      "kit": [
+        "twister",
+        "dragon-rage",
+        "dragon-pulse",
+        "draco-meteor"
+      ],
+      "learnLevels": {
+        "hurricane": 0,
+        "fire-punch": 1,
+        "thunder-punch": 1,
+        "wing-attack": 1,
+        "wrap": 1,
+        "thunder-wave": 1,
+        "extreme-speed": 1,
+        "dragon-tail": 15,
+        "agility": 20,
+        "slam": 25,
+        "aqua-tail": 31,
+        "dragon-rush": 35,
+        "outrage": 41,
+        "safeguard": 40,
+        "rain-dance": 45,
+        "dragon-dance": 50,
+        "hyper-beam": 60
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 91,
@@ -1955,6 +2344,31 @@
         "dragon-dance",
         "hyper-beam"
       ],
+      "kit": [
+        "twister",
+        "dragon-rage",
+        "dragon-pulse",
+        "draco-meteor"
+      ],
+      "learnLevels": {
+        "hurricane": 0,
+        "fire-punch": 1,
+        "thunder-punch": 1,
+        "wing-attack": 1,
+        "wrap": 1,
+        "thunder-wave": 1,
+        "extreme-speed": 1,
+        "dragon-tail": 15,
+        "agility": 20,
+        "slam": 25,
+        "aqua-tail": 31,
+        "dragon-rush": 35,
+        "outrage": 41,
+        "safeguard": 40,
+        "rain-dance": 45,
+        "dragon-dance": 50,
+        "hyper-beam": 60
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 91,
@@ -2055,6 +2469,31 @@
         "dragon-dance",
         "hyper-beam"
       ],
+      "kit": [
+        "twister",
+        "dragon-rage",
+        "dragon-pulse",
+        "draco-meteor"
+      ],
+      "learnLevels": {
+        "hurricane": 0,
+        "fire-punch": 1,
+        "thunder-punch": 1,
+        "wing-attack": 1,
+        "wrap": 1,
+        "thunder-wave": 1,
+        "extreme-speed": 1,
+        "dragon-tail": 15,
+        "agility": 20,
+        "slam": 25,
+        "aqua-tail": 31,
+        "dragon-rush": 35,
+        "outrage": 41,
+        "safeguard": 40,
+        "rain-dance": 45,
+        "dragon-dance": 50,
+        "hyper-beam": 60
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 91,
@@ -2155,6 +2594,31 @@
         "dragon-dance",
         "hyper-beam"
       ],
+      "kit": [
+        "twister",
+        "dragon-rage",
+        "dragon-pulse",
+        "draco-meteor"
+      ],
+      "learnLevels": {
+        "hurricane": 0,
+        "fire-punch": 1,
+        "thunder-punch": 1,
+        "wing-attack": 1,
+        "wrap": 1,
+        "thunder-wave": 1,
+        "extreme-speed": 1,
+        "dragon-tail": 15,
+        "agility": 20,
+        "slam": 25,
+        "aqua-tail": 31,
+        "dragon-rush": 35,
+        "outrage": 41,
+        "safeguard": 40,
+        "rain-dance": 45,
+        "dragon-dance": 50,
+        "hyper-beam": 60
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 91,
@@ -2249,6 +2713,26 @@
         "light-screen",
         "thunder"
       ],
+      "kit": [
+        "buzzy-buzz",
+        "thunder-punch",
+        "double-shock",
+        "plasma-fists"
+      ],
+      "learnLevels": {
+        "quick-attack": 1,
+        "thunder-shock": 4,
+        "charge": 8,
+        "swift": 12,
+        "shock-wave": 16,
+        "thunder-wave": 20,
+        "screech": 24,
+        "discharge": 32,
+        "low-kick": 36,
+        "thunderbolt": 40,
+        "light-screen": 44,
+        "thunder": 48
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -2338,6 +2822,26 @@
         "light-screen",
         "thunder"
       ],
+      "kit": [
+        "buzzy-buzz",
+        "thunder-punch",
+        "double-shock",
+        "plasma-fists"
+      ],
+      "learnLevels": {
+        "quick-attack": 1,
+        "thunder-shock": 4,
+        "charge": 8,
+        "swift": 12,
+        "shock-wave": 16,
+        "thunder-wave": 20,
+        "screech": 24,
+        "discharge": 32,
+        "low-kick": 36,
+        "thunderbolt": 40,
+        "light-screen": 44,
+        "thunder": 48
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -2427,6 +2931,26 @@
         "light-screen",
         "thunder"
       ],
+      "kit": [
+        "buzzy-buzz",
+        "thunder-punch",
+        "double-shock",
+        "plasma-fists"
+      ],
+      "learnLevels": {
+        "quick-attack": 1,
+        "thunder-shock": 4,
+        "charge": 8,
+        "swift": 12,
+        "shock-wave": 16,
+        "thunder-wave": 20,
+        "screech": 24,
+        "discharge": 32,
+        "low-kick": 36,
+        "thunderbolt": 40,
+        "light-screen": 44,
+        "thunder": 48
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -2516,6 +3040,26 @@
         "light-screen",
         "thunder"
       ],
+      "kit": [
+        "buzzy-buzz",
+        "thunder-punch",
+        "double-shock",
+        "plasma-fists"
+      ],
+      "learnLevels": {
+        "quick-attack": 1,
+        "thunder-shock": 4,
+        "charge": 8,
+        "swift": 12,
+        "shock-wave": 16,
+        "thunder-wave": 20,
+        "screech": 24,
+        "discharge": 32,
+        "low-kick": 36,
+        "thunderbolt": 40,
+        "light-screen": 44,
+        "thunder": 48
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -2605,6 +3149,26 @@
         "light-screen",
         "thunder"
       ],
+      "kit": [
+        "shock-wave",
+        "cotton-spore",
+        "eerie-impulse",
+        "charge-beam"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "thunder-shock": 6,
+        "thunder-wave": 4,
+        "charge": 15,
+        "take-down": 18,
+        "electro-ball": 22,
+        "confuse-ray": 25,
+        "power-gem": 29,
+        "discharge": 32,
+        "dazzling-gleam": 39,
+        "light-screen": 43,
+        "thunder": 46
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 90,
@@ -2698,6 +3262,26 @@
         "light-screen",
         "thunder"
       ],
+      "kit": [
+        "shock-wave",
+        "cotton-spore",
+        "eerie-impulse",
+        "charge-beam"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "thunder-shock": 6,
+        "thunder-wave": 4,
+        "charge": 15,
+        "take-down": 18,
+        "electro-ball": 22,
+        "confuse-ray": 25,
+        "power-gem": 29,
+        "discharge": 32,
+        "dazzling-gleam": 39,
+        "light-screen": 43,
+        "thunder": 46
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 90,
@@ -2791,6 +3375,26 @@
         "light-screen",
         "thunder"
       ],
+      "kit": [
+        "shock-wave",
+        "cotton-spore",
+        "eerie-impulse",
+        "charge-beam"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "thunder-shock": 6,
+        "thunder-wave": 4,
+        "charge": 15,
+        "take-down": 18,
+        "electro-ball": 22,
+        "confuse-ray": 25,
+        "power-gem": 29,
+        "discharge": 32,
+        "dazzling-gleam": 39,
+        "light-screen": 43,
+        "thunder": 46
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 90,
@@ -2884,6 +3488,26 @@
         "light-screen",
         "thunder"
       ],
+      "kit": [
+        "shock-wave",
+        "cotton-spore",
+        "eerie-impulse",
+        "charge-beam"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "thunder-shock": 6,
+        "thunder-wave": 4,
+        "charge": 15,
+        "take-down": 18,
+        "electro-ball": 22,
+        "confuse-ray": 25,
+        "power-gem": 29,
+        "discharge": 32,
+        "dazzling-gleam": 39,
+        "light-screen": 43,
+        "thunder": 46
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 90,
@@ -2976,6 +3600,24 @@
         "moonblast",
         "moonlight"
       ],
+      "kit": [
+        "mega-drain",
+        "poison-powder",
+        "petal-blizzard",
+        "petal-dance"
+      ],
+      "learnLevels": {
+        "acid": 1,
+        "absorb": 1,
+        "growth": 1,
+        "sweet-scent": 1,
+        "stun-spore": 16,
+        "sleep-powder": 18,
+        "giga-drain": 20,
+        "toxic": 24,
+        "moonblast": 28,
+        "moonlight": 36
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 75,
@@ -3068,6 +3710,24 @@
         "moonblast",
         "moonlight"
       ],
+      "kit": [
+        "mega-drain",
+        "poison-powder",
+        "petal-blizzard",
+        "petal-dance"
+      ],
+      "learnLevels": {
+        "acid": 1,
+        "absorb": 1,
+        "growth": 1,
+        "sweet-scent": 1,
+        "stun-spore": 16,
+        "sleep-powder": 18,
+        "giga-drain": 20,
+        "toxic": 24,
+        "moonblast": 28,
+        "moonlight": 36
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 75,
@@ -3160,6 +3820,24 @@
         "moonblast",
         "moonlight"
       ],
+      "kit": [
+        "mega-drain",
+        "poison-powder",
+        "petal-blizzard",
+        "petal-dance"
+      ],
+      "learnLevels": {
+        "acid": 1,
+        "absorb": 1,
+        "growth": 1,
+        "sweet-scent": 1,
+        "stun-spore": 16,
+        "sleep-powder": 18,
+        "giga-drain": 20,
+        "toxic": 24,
+        "moonblast": 28,
+        "moonlight": 36
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 75,
@@ -3252,6 +3930,24 @@
         "moonblast",
         "moonlight"
       ],
+      "kit": [
+        "mega-drain",
+        "poison-powder",
+        "petal-blizzard",
+        "petal-dance"
+      ],
+      "learnLevels": {
+        "acid": 1,
+        "absorb": 1,
+        "growth": 1,
+        "sweet-scent": 1,
+        "stun-spore": 16,
+        "sleep-powder": 18,
+        "giga-drain": 20,
+        "toxic": 24,
+        "moonblast": 28,
+        "moonlight": 36
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 75,
@@ -3347,6 +4043,27 @@
         "hurricane",
         "thrash"
       ],
+      "kit": [
+        "tackle",
+        "flail",
+        "waterfall",
+        "hyper-beam"
+      ],
+      "learnLevels": {
+        "bite": 0,
+        "twister": 1,
+        "whirlpool": 4,
+        "ice-fang": 8,
+        "brine": 12,
+        "scary-face": 16,
+        "crunch": 24,
+        "rain-dance": 28,
+        "aqua-tail": 32,
+        "dragon-dance": 36,
+        "hydro-pump": 40,
+        "hurricane": 44,
+        "thrash": 48
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 95,
@@ -3442,6 +4159,27 @@
         "hurricane",
         "thrash"
       ],
+      "kit": [
+        "tackle",
+        "flail",
+        "waterfall",
+        "hyper-beam"
+      ],
+      "learnLevels": {
+        "bite": 0,
+        "twister": 1,
+        "whirlpool": 4,
+        "ice-fang": 8,
+        "brine": 12,
+        "scary-face": 16,
+        "crunch": 24,
+        "rain-dance": 28,
+        "aqua-tail": 32,
+        "dragon-dance": 36,
+        "hydro-pump": 40,
+        "hurricane": 44,
+        "thrash": 48
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 95,
@@ -3537,6 +4275,27 @@
         "hurricane",
         "thrash"
       ],
+      "kit": [
+        "tackle",
+        "flail",
+        "waterfall",
+        "hyper-beam"
+      ],
+      "learnLevels": {
+        "bite": 0,
+        "twister": 1,
+        "whirlpool": 4,
+        "ice-fang": 8,
+        "brine": 12,
+        "scary-face": 16,
+        "crunch": 24,
+        "rain-dance": 28,
+        "aqua-tail": 32,
+        "dragon-dance": 36,
+        "hydro-pump": 40,
+        "hurricane": 44,
+        "thrash": 48
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 95,
@@ -3632,6 +4391,27 @@
         "hurricane",
         "thrash"
       ],
+      "kit": [
+        "tackle",
+        "flail",
+        "waterfall",
+        "hyper-beam"
+      ],
+      "learnLevels": {
+        "bite": 0,
+        "twister": 1,
+        "whirlpool": 4,
+        "ice-fang": 8,
+        "brine": 12,
+        "scary-face": 16,
+        "crunch": 24,
+        "rain-dance": 28,
+        "aqua-tail": 32,
+        "dragon-dance": 36,
+        "hydro-pump": 40,
+        "hurricane": 44,
+        "thrash": 48
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 95,
@@ -3728,6 +4508,28 @@
         "giga-drain",
         "bounce"
       ],
+      "kit": [
+        "pollen-puff",
+        "worry-seed",
+        "rage-powder",
+        "leaf-tornado"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "absorb": 6,
+        "fairy-wind": 8,
+        "poison-powder": 10,
+        "stun-spore": 10,
+        "sleep-powder": 10,
+        "bullet-seed": 12,
+        "leech-seed": 19,
+        "mega-drain": 22,
+        "acrobatics": 24,
+        "cotton-spore": 27,
+        "u-turn": 29,
+        "giga-drain": 32,
+        "bounce": 35
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -3820,6 +4622,28 @@
         "giga-drain",
         "bounce"
       ],
+      "kit": [
+        "pollen-puff",
+        "worry-seed",
+        "rage-powder",
+        "leaf-tornado"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "absorb": 6,
+        "fairy-wind": 8,
+        "poison-powder": 10,
+        "stun-spore": 10,
+        "sleep-powder": 10,
+        "bullet-seed": 12,
+        "leech-seed": 19,
+        "mega-drain": 22,
+        "acrobatics": 24,
+        "cotton-spore": 27,
+        "u-turn": 29,
+        "giga-drain": 32,
+        "bounce": 35
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -3912,6 +4736,28 @@
         "giga-drain",
         "bounce"
       ],
+      "kit": [
+        "pollen-puff",
+        "worry-seed",
+        "rage-powder",
+        "leaf-tornado"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "absorb": 6,
+        "fairy-wind": 8,
+        "poison-powder": 10,
+        "stun-spore": 10,
+        "sleep-powder": 10,
+        "bullet-seed": 12,
+        "leech-seed": 19,
+        "mega-drain": 22,
+        "acrobatics": 24,
+        "cotton-spore": 27,
+        "u-turn": 29,
+        "giga-drain": 32,
+        "bounce": 35
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -4004,6 +4850,28 @@
         "giga-drain",
         "bounce"
       ],
+      "kit": [
+        "pollen-puff",
+        "worry-seed",
+        "rage-powder",
+        "leaf-tornado"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "absorb": 6,
+        "fairy-wind": 8,
+        "poison-powder": 10,
+        "stun-spore": 10,
+        "sleep-powder": 10,
+        "bullet-seed": 12,
+        "leech-seed": 19,
+        "mega-drain": 22,
+        "acrobatics": 24,
+        "cotton-spore": 27,
+        "u-turn": 29,
+        "giga-drain": 32,
+        "bounce": 35
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -4096,6 +4964,28 @@
         "giga-drain",
         "bounce"
       ],
+      "kit": [
+        "pollen-puff",
+        "worry-seed",
+        "rage-powder",
+        "leaf-tornado"
+      ],
+      "learnLevels": {
+        "absorb": 1,
+        "tackle": 1,
+        "fairy-wind": 8,
+        "poison-powder": 10,
+        "stun-spore": 10,
+        "sleep-powder": 10,
+        "bullet-seed": 12,
+        "leech-seed": 19,
+        "mega-drain": 22,
+        "acrobatics": 24,
+        "cotton-spore": 27,
+        "u-turn": 29,
+        "giga-drain": 32,
+        "bounce": 35
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 75,
@@ -4193,6 +5083,28 @@
         "giga-drain",
         "bounce"
       ],
+      "kit": [
+        "pollen-puff",
+        "worry-seed",
+        "rage-powder",
+        "leaf-tornado"
+      ],
+      "learnLevels": {
+        "absorb": 1,
+        "tackle": 1,
+        "fairy-wind": 8,
+        "poison-powder": 10,
+        "stun-spore": 10,
+        "sleep-powder": 10,
+        "bullet-seed": 12,
+        "leech-seed": 19,
+        "mega-drain": 22,
+        "acrobatics": 24,
+        "cotton-spore": 27,
+        "u-turn": 29,
+        "giga-drain": 32,
+        "bounce": 35
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 75,
@@ -4290,6 +5202,28 @@
         "giga-drain",
         "bounce"
       ],
+      "kit": [
+        "pollen-puff",
+        "worry-seed",
+        "rage-powder",
+        "leaf-tornado"
+      ],
+      "learnLevels": {
+        "absorb": 1,
+        "tackle": 1,
+        "fairy-wind": 8,
+        "poison-powder": 10,
+        "stun-spore": 10,
+        "sleep-powder": 10,
+        "bullet-seed": 12,
+        "leech-seed": 19,
+        "mega-drain": 22,
+        "acrobatics": 24,
+        "cotton-spore": 27,
+        "u-turn": 29,
+        "giga-drain": 32,
+        "bounce": 35
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 75,
@@ -4387,6 +5321,28 @@
         "giga-drain",
         "bounce"
       ],
+      "kit": [
+        "pollen-puff",
+        "worry-seed",
+        "rage-powder",
+        "leaf-tornado"
+      ],
+      "learnLevels": {
+        "absorb": 1,
+        "tackle": 1,
+        "fairy-wind": 8,
+        "poison-powder": 10,
+        "stun-spore": 10,
+        "sleep-powder": 10,
+        "bullet-seed": 12,
+        "leech-seed": 19,
+        "mega-drain": 22,
+        "acrobatics": 24,
+        "cotton-spore": 27,
+        "u-turn": 29,
+        "giga-drain": 32,
+        "bounce": 35
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 75,
@@ -4480,6 +5436,25 @@
         "slam",
         "swords-dance"
       ],
+      "kit": [
+        "vice-grip",
+        "liquidation",
+        "crabhammer",
+        "guillotine"
+      ],
+      "learnLevels": {
+        "water-gun": 1,
+        "metal-claw": 1,
+        "hammer-arm": 1,
+        "wide-guard": 1,
+        "mud-shot": 12,
+        "bubble-beam": 20,
+        "stomp": 24,
+        "flail": 29,
+        "razor-shell": 32,
+        "slam": 36,
+        "swords-dance": 40
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 55,
@@ -4572,6 +5547,25 @@
         "slam",
         "swords-dance"
       ],
+      "kit": [
+        "vice-grip",
+        "liquidation",
+        "crabhammer",
+        "guillotine"
+      ],
+      "learnLevels": {
+        "water-gun": 1,
+        "metal-claw": 1,
+        "hammer-arm": 1,
+        "wide-guard": 1,
+        "mud-shot": 12,
+        "bubble-beam": 20,
+        "stomp": 24,
+        "flail": 29,
+        "razor-shell": 32,
+        "slam": 36,
+        "swords-dance": 40
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 55,
@@ -4664,6 +5658,25 @@
         "slam",
         "swords-dance"
       ],
+      "kit": [
+        "vice-grip",
+        "liquidation",
+        "crabhammer",
+        "guillotine"
+      ],
+      "learnLevels": {
+        "water-gun": 1,
+        "metal-claw": 1,
+        "hammer-arm": 1,
+        "wide-guard": 1,
+        "mud-shot": 12,
+        "bubble-beam": 20,
+        "stomp": 24,
+        "flail": 29,
+        "razor-shell": 32,
+        "slam": 36,
+        "swords-dance": 40
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 55,
@@ -4756,6 +5769,25 @@
         "slam",
         "swords-dance"
       ],
+      "kit": [
+        "vice-grip",
+        "liquidation",
+        "crabhammer",
+        "guillotine"
+      ],
+      "learnLevels": {
+        "water-gun": 1,
+        "metal-claw": 1,
+        "hammer-arm": 1,
+        "wide-guard": 1,
+        "mud-shot": 12,
+        "bubble-beam": 20,
+        "stomp": 24,
+        "flail": 29,
+        "razor-shell": 32,
+        "slam": 36,
+        "swords-dance": 40
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 55,
@@ -4847,6 +5879,23 @@
         "future-sight",
         "sky-attack"
       ],
+      "kit": [
+        "weather-ball",
+        "rain-dance",
+        "whirlwind",
+        "aeroblast"
+      ],
+      "learnLevels": {
+        "gust": 1,
+        "ancient-power": 1,
+        "mist": 9,
+        "safeguard": 18,
+        "calm-mind": 27,
+        "extrasensory": 36,
+        "hydro-pump": 72,
+        "future-sight": 81,
+        "sky-attack": 90
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 106,
@@ -4934,6 +5983,23 @@
         "future-sight",
         "sky-attack"
       ],
+      "kit": [
+        "weather-ball",
+        "rain-dance",
+        "whirlwind",
+        "aeroblast"
+      ],
+      "learnLevels": {
+        "gust": 1,
+        "ancient-power": 1,
+        "mist": 9,
+        "safeguard": 18,
+        "calm-mind": 27,
+        "extrasensory": 36,
+        "hydro-pump": 72,
+        "future-sight": 81,
+        "sky-attack": 90
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 106,
@@ -5021,6 +6087,23 @@
         "future-sight",
         "sky-attack"
       ],
+      "kit": [
+        "weather-ball",
+        "rain-dance",
+        "whirlwind",
+        "aeroblast"
+      ],
+      "learnLevels": {
+        "gust": 1,
+        "ancient-power": 1,
+        "mist": 9,
+        "safeguard": 18,
+        "calm-mind": 27,
+        "extrasensory": 36,
+        "hydro-pump": 72,
+        "future-sight": 81,
+        "sky-attack": 90
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 106,
@@ -5108,6 +6191,23 @@
         "future-sight",
         "sky-attack"
       ],
+      "kit": [
+        "weather-ball",
+        "rain-dance",
+        "whirlwind",
+        "aeroblast"
+      ],
+      "learnLevels": {
+        "gust": 1,
+        "ancient-power": 1,
+        "mist": 9,
+        "safeguard": 18,
+        "calm-mind": 27,
+        "extrasensory": 36,
+        "hydro-pump": 72,
+        "future-sight": 81,
+        "sky-attack": 90
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 106,
@@ -5199,6 +6299,27 @@
         "lock-on",
         "zap-cannon"
       ],
+      "kit": [
+        "thunder-wave",
+        "gyro-ball",
+        "magnet-bomb",
+        "flash-cannon"
+      ],
+      "learnLevels": {
+        "tri-attack": 0,
+        "tackle": 1,
+        "supersonic": 1,
+        "thunder-shock": 1,
+        "electric-terrain": 1,
+        "electro-ball": 12,
+        "spark": 20,
+        "screech": 24,
+        "discharge": 36,
+        "metal-sound": 40,
+        "light-screen": 44,
+        "lock-on": 48,
+        "zap-cannon": 52
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 50,
@@ -5294,6 +6415,27 @@
         "lock-on",
         "zap-cannon"
       ],
+      "kit": [
+        "thunder-wave",
+        "gyro-ball",
+        "magnet-bomb",
+        "flash-cannon"
+      ],
+      "learnLevels": {
+        "tri-attack": 0,
+        "tackle": 1,
+        "supersonic": 1,
+        "thunder-shock": 1,
+        "electric-terrain": 1,
+        "electro-ball": 12,
+        "spark": 20,
+        "screech": 24,
+        "discharge": 36,
+        "metal-sound": 40,
+        "light-screen": 44,
+        "lock-on": 48,
+        "zap-cannon": 52
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 50,
@@ -5389,6 +6531,27 @@
         "lock-on",
         "zap-cannon"
       ],
+      "kit": [
+        "thunder-wave",
+        "gyro-ball",
+        "magnet-bomb",
+        "flash-cannon"
+      ],
+      "learnLevels": {
+        "tri-attack": 0,
+        "tackle": 1,
+        "supersonic": 1,
+        "thunder-shock": 1,
+        "electric-terrain": 1,
+        "electro-ball": 12,
+        "spark": 20,
+        "screech": 24,
+        "discharge": 36,
+        "metal-sound": 40,
+        "light-screen": 44,
+        "lock-on": 48,
+        "zap-cannon": 52
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 50,
@@ -5484,6 +6647,27 @@
         "lock-on",
         "zap-cannon"
       ],
+      "kit": [
+        "thunder-wave",
+        "gyro-ball",
+        "magnet-bomb",
+        "flash-cannon"
+      ],
+      "learnLevels": {
+        "tri-attack": 0,
+        "tackle": 1,
+        "supersonic": 1,
+        "thunder-shock": 1,
+        "electric-terrain": 1,
+        "electro-ball": 12,
+        "spark": 20,
+        "screech": 24,
+        "discharge": 36,
+        "metal-sound": 40,
+        "light-screen": 44,
+        "lock-on": 48,
+        "zap-cannon": 52
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 50,
@@ -5566,6 +6750,15 @@
         "bug-buzz",
         "tackle"
       ],
+      "kit": [
+        "string-shot",
+        "bug-bite",
+        "gust",
+        "bug-buzz"
+      ],
+      "learnLevels": {
+        "tackle": 1
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 60,
@@ -5648,6 +6841,15 @@
         "bug-buzz",
         "tackle"
       ],
+      "kit": [
+        "string-shot",
+        "bug-bite",
+        "gust",
+        "bug-buzz"
+      ],
+      "learnLevels": {
+        "tackle": 1
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 60,
@@ -5730,6 +6932,15 @@
         "bug-buzz",
         "tackle"
       ],
+      "kit": [
+        "string-shot",
+        "bug-bite",
+        "gust",
+        "bug-buzz"
+      ],
+      "learnLevels": {
+        "tackle": 1
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 60,
@@ -5812,6 +7023,15 @@
         "bug-buzz",
         "tackle"
       ],
+      "kit": [
+        "string-shot",
+        "bug-bite",
+        "gust",
+        "bug-buzz"
+      ],
+      "learnLevels": {
+        "tackle": 1
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 60,
@@ -5900,6 +7120,20 @@
         "psychic",
         "future-sight"
       ],
+      "kit": [
+        "esper-wing",
+        "wish",
+        "miracle-eye",
+        "luster-purge"
+      ],
+      "learnLevels": {
+        "peck": 1,
+        "stored-power": 5,
+        "confuse-ray": 15,
+        "night-shade": 20,
+        "psychic": 35,
+        "future-sight": 45
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -5984,6 +7218,20 @@
         "psychic",
         "future-sight"
       ],
+      "kit": [
+        "esper-wing",
+        "wish",
+        "miracle-eye",
+        "luster-purge"
+      ],
+      "learnLevels": {
+        "peck": 1,
+        "stored-power": 5,
+        "confuse-ray": 15,
+        "night-shade": 20,
+        "psychic": 35,
+        "future-sight": 45
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -6068,6 +7316,20 @@
         "psychic",
         "future-sight"
       ],
+      "kit": [
+        "esper-wing",
+        "wish",
+        "miracle-eye",
+        "luster-purge"
+      ],
+      "learnLevels": {
+        "peck": 1,
+        "stored-power": 5,
+        "confuse-ray": 15,
+        "night-shade": 20,
+        "psychic": 35,
+        "future-sight": 45
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -6152,6 +7414,20 @@
         "psychic",
         "future-sight"
       ],
+      "kit": [
+        "esper-wing",
+        "wish",
+        "miracle-eye",
+        "luster-purge"
+      ],
+      "learnLevels": {
+        "peck": 1,
+        "stored-power": 5,
+        "confuse-ray": 15,
+        "night-shade": 20,
+        "psychic": 35,
+        "future-sight": 45
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -6237,6 +7513,22 @@
         "hydro-pump",
         "hyper-beam"
       ],
+      "kit": [
+        "hydro-steam",
+        "bullet-seed",
+        "jet-punch",
+        "muddy-water"
+      ],
+      "learnLevels": {
+        "octazooka": 0,
+        "bubble": 1,
+        "acid-spray": 6,
+        "charge-beam": 11,
+        "water-pulse": 18,
+        "ice-beam": 25,
+        "hydro-pump": 34,
+        "hyper-beam": 43
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 75,
@@ -6326,6 +7618,22 @@
         "hydro-pump",
         "hyper-beam"
       ],
+      "kit": [
+        "hydro-steam",
+        "bullet-seed",
+        "jet-punch",
+        "muddy-water"
+      ],
+      "learnLevels": {
+        "octazooka": 0,
+        "bubble": 1,
+        "acid-spray": 6,
+        "charge-beam": 11,
+        "water-pulse": 18,
+        "ice-beam": 25,
+        "hydro-pump": 34,
+        "hyper-beam": 43
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 75,
@@ -6415,6 +7723,22 @@
         "hydro-pump",
         "hyper-beam"
       ],
+      "kit": [
+        "hydro-steam",
+        "bullet-seed",
+        "jet-punch",
+        "muddy-water"
+      ],
+      "learnLevels": {
+        "octazooka": 0,
+        "bubble": 1,
+        "acid-spray": 6,
+        "charge-beam": 11,
+        "water-pulse": 18,
+        "ice-beam": 25,
+        "hydro-pump": 34,
+        "hyper-beam": 43
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 75,
@@ -6504,6 +7828,22 @@
         "hydro-pump",
         "hyper-beam"
       ],
+      "kit": [
+        "hydro-steam",
+        "bullet-seed",
+        "jet-punch",
+        "muddy-water"
+      ],
+      "learnLevels": {
+        "octazooka": 0,
+        "bubble": 1,
+        "acid-spray": 6,
+        "charge-beam": 11,
+        "water-pulse": 18,
+        "ice-beam": 25,
+        "hydro-pump": 34,
+        "hyper-beam": 43
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 75,
@@ -6594,6 +7934,23 @@
         "last-resort",
         "double-edge"
       ],
+      "kit": [
+        "ice-shard",
+        "spin-out",
+        "sandsear-storm",
+        "thousand-waves"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "flail": 6,
+        "rollout": 10,
+        "bulldoze": 15,
+        "slam": 24,
+        "take-down": 28,
+        "charm": 33,
+        "last-resort": 37,
+        "double-edge": 42
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 90,
@@ -6680,6 +8037,23 @@
         "last-resort",
         "double-edge"
       ],
+      "kit": [
+        "ice-shard",
+        "spin-out",
+        "sandsear-storm",
+        "thousand-waves"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "flail": 6,
+        "rollout": 10,
+        "bulldoze": 15,
+        "slam": 24,
+        "take-down": 28,
+        "charm": 33,
+        "last-resort": 37,
+        "double-edge": 42
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 90,
@@ -6766,6 +8140,23 @@
         "last-resort",
         "double-edge"
       ],
+      "kit": [
+        "ice-shard",
+        "spin-out",
+        "sandsear-storm",
+        "thousand-waves"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "flail": 6,
+        "rollout": 10,
+        "bulldoze": 15,
+        "slam": 24,
+        "take-down": 28,
+        "charm": 33,
+        "last-resort": 37,
+        "double-edge": 42
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 90,
@@ -6852,6 +8243,23 @@
         "last-resort",
         "double-edge"
       ],
+      "kit": [
+        "ice-shard",
+        "spin-out",
+        "sandsear-storm",
+        "thousand-waves"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "flail": 6,
+        "rollout": 10,
+        "bulldoze": 15,
+        "slam": 24,
+        "take-down": 28,
+        "charm": 33,
+        "last-resort": 37,
+        "double-edge": 42
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 90,
@@ -6939,6 +8347,24 @@
         "earth-power",
         "double-edge"
       ],
+      "kit": [
+        "bubble-beam",
+        "hypnosis",
+        "circle-throw",
+        "submission"
+      ],
+      "learnLevels": {
+        "bounce": 0,
+        "pound": 1,
+        "hydro-pump": 1,
+        "belly-drum": 1,
+        "rain-dance": 1,
+        "water-gun": 1,
+        "mud-shot": 1,
+        "body-slam": 30,
+        "earth-power": 36,
+        "double-edge": 54
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 90,
@@ -7026,6 +8452,24 @@
         "earth-power",
         "double-edge"
       ],
+      "kit": [
+        "bubble-beam",
+        "hypnosis",
+        "circle-throw",
+        "submission"
+      ],
+      "learnLevels": {
+        "bounce": 0,
+        "pound": 1,
+        "hydro-pump": 1,
+        "belly-drum": 1,
+        "rain-dance": 1,
+        "water-gun": 1,
+        "mud-shot": 1,
+        "body-slam": 30,
+        "earth-power": 36,
+        "double-edge": 54
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 90,
@@ -7113,6 +8557,24 @@
         "earth-power",
         "double-edge"
       ],
+      "kit": [
+        "bubble-beam",
+        "hypnosis",
+        "circle-throw",
+        "submission"
+      ],
+      "learnLevels": {
+        "bounce": 0,
+        "pound": 1,
+        "hydro-pump": 1,
+        "belly-drum": 1,
+        "rain-dance": 1,
+        "water-gun": 1,
+        "mud-shot": 1,
+        "body-slam": 30,
+        "earth-power": 36,
+        "double-edge": 54
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 90,
@@ -7200,6 +8662,24 @@
         "earth-power",
         "double-edge"
       ],
+      "kit": [
+        "bubble-beam",
+        "hypnosis",
+        "circle-throw",
+        "submission"
+      ],
+      "learnLevels": {
+        "bounce": 0,
+        "pound": 1,
+        "hydro-pump": 1,
+        "belly-drum": 1,
+        "rain-dance": 1,
+        "water-gun": 1,
+        "mud-shot": 1,
+        "body-slam": 30,
+        "earth-power": 36,
+        "double-edge": 54
+      },
       "evoStage": 2,
       "lineBase": {
         "hp": 90,
@@ -7284,6 +8764,21 @@
         "disable",
         "screech"
       ],
+      "kit": [
+        "soak",
+        "zen-headbutt",
+        "aqua-tail",
+        "psyshock"
+      ],
+      "learnLevels": {
+        "scratch": 1,
+        "water-gun": 3,
+        "confusion": 6,
+        "fury-swipes": 9,
+        "water-pulse": 12,
+        "disable": 15,
+        "screech": 21
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 80,
@@ -7368,6 +8863,21 @@
         "disable",
         "screech"
       ],
+      "kit": [
+        "soak",
+        "zen-headbutt",
+        "aqua-tail",
+        "psyshock"
+      ],
+      "learnLevels": {
+        "scratch": 1,
+        "water-gun": 3,
+        "confusion": 6,
+        "fury-swipes": 9,
+        "water-pulse": 12,
+        "disable": 15,
+        "screech": 21
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 80,
@@ -7452,6 +8962,21 @@
         "disable",
         "screech"
       ],
+      "kit": [
+        "soak",
+        "zen-headbutt",
+        "aqua-tail",
+        "psyshock"
+      ],
+      "learnLevels": {
+        "scratch": 1,
+        "water-gun": 3,
+        "confusion": 6,
+        "fury-swipes": 9,
+        "water-pulse": 12,
+        "disable": 15,
+        "screech": 21
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 80,
@@ -7536,6 +9061,21 @@
         "disable",
         "screech"
       ],
+      "kit": [
+        "soak",
+        "zen-headbutt",
+        "aqua-tail",
+        "psyshock"
+      ],
+      "learnLevels": {
+        "scratch": 1,
+        "water-gun": 3,
+        "confusion": 6,
+        "fury-swipes": 9,
+        "water-pulse": 12,
+        "disable": 15,
+        "screech": 21
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 80,
@@ -7621,6 +9161,22 @@
         "sucker-punch",
         "endeavor"
       ],
+      "kit": [
+        "hyper-fang",
+        "pursuit",
+        "double-edge",
+        "super-fang"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "quick-attack": 4,
+        "bite": 10,
+        "take-down": 16,
+        "assurance": 19,
+        "crunch": 22,
+        "sucker-punch": 25,
+        "endeavor": 34
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 55,
@@ -7706,6 +9262,22 @@
         "sucker-punch",
         "endeavor"
       ],
+      "kit": [
+        "hyper-fang",
+        "pursuit",
+        "double-edge",
+        "super-fang"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "quick-attack": 4,
+        "bite": 10,
+        "take-down": 16,
+        "assurance": 19,
+        "crunch": 22,
+        "sucker-punch": 25,
+        "endeavor": 34
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 55,
@@ -7791,6 +9363,22 @@
         "sucker-punch",
         "endeavor"
       ],
+      "kit": [
+        "hyper-fang",
+        "pursuit",
+        "double-edge",
+        "super-fang"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "quick-attack": 4,
+        "bite": 10,
+        "take-down": 16,
+        "assurance": 19,
+        "crunch": 22,
+        "sucker-punch": 25,
+        "endeavor": 34
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 55,
@@ -7876,6 +9464,22 @@
         "sucker-punch",
         "endeavor"
       ],
+      "kit": [
+        "hyper-fang",
+        "pursuit",
+        "double-edge",
+        "super-fang"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "quick-attack": 4,
+        "bite": 10,
+        "take-down": 16,
+        "assurance": 19,
+        "crunch": 22,
+        "sucker-punch": 25,
+        "endeavor": 34
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 55,
@@ -7964,6 +9568,25 @@
         "megahorn",
         "horn-drill"
       ],
+      "kit": [
+        "aqua-cutter",
+        "smart-strike",
+        "horn-leech",
+        "fishious-rend"
+      ],
+      "learnLevels": {
+        "supersonic": 1,
+        "peck": 1,
+        "water-pulse": 1,
+        "horn-attack": 15,
+        "agility": 20,
+        "aqua-ring": 25,
+        "flail": 30,
+        "waterfall": 35,
+        "soak": 40,
+        "megahorn": 45,
+        "horn-drill": 50
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 80,
@@ -8056,6 +9679,25 @@
         "megahorn",
         "horn-drill"
       ],
+      "kit": [
+        "aqua-cutter",
+        "smart-strike",
+        "horn-leech",
+        "fishious-rend"
+      ],
+      "learnLevels": {
+        "supersonic": 1,
+        "peck": 1,
+        "water-pulse": 1,
+        "horn-attack": 15,
+        "agility": 20,
+        "aqua-ring": 25,
+        "flail": 30,
+        "waterfall": 35,
+        "soak": 40,
+        "megahorn": 45,
+        "horn-drill": 50
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 80,
@@ -8148,6 +9790,25 @@
         "megahorn",
         "horn-drill"
       ],
+      "kit": [
+        "aqua-cutter",
+        "smart-strike",
+        "horn-leech",
+        "fishious-rend"
+      ],
+      "learnLevels": {
+        "supersonic": 1,
+        "peck": 1,
+        "water-pulse": 1,
+        "horn-attack": 15,
+        "agility": 20,
+        "aqua-ring": 25,
+        "flail": 30,
+        "waterfall": 35,
+        "soak": 40,
+        "megahorn": 45,
+        "horn-drill": 50
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 80,
@@ -8240,6 +9901,25 @@
         "megahorn",
         "horn-drill"
       ],
+      "kit": [
+        "aqua-cutter",
+        "smart-strike",
+        "horn-leech",
+        "fishious-rend"
+      ],
+      "learnLevels": {
+        "supersonic": 1,
+        "peck": 1,
+        "water-pulse": 1,
+        "horn-attack": 15,
+        "agility": 20,
+        "aqua-ring": 25,
+        "flail": 30,
+        "waterfall": 35,
+        "soak": 40,
+        "megahorn": 45,
+        "horn-drill": 50
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 80,
@@ -8334,6 +10014,26 @@
         "rain-dance",
         "zen-headbutt"
       ],
+      "kit": [
+        "yawn",
+        "scald",
+        "psychic-noise",
+        "expanding-force"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "water-gun": 1,
+        "power-gem": 1,
+        "nasty-plot": 1,
+        "confusion": 12,
+        "disable": 15,
+        "water-pulse": 18,
+        "headbutt": 21,
+        "surf": 30,
+        "psychic": 36,
+        "rain-dance": 42,
+        "zen-headbutt": 24
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 95,
@@ -8424,6 +10124,26 @@
         "rain-dance",
         "zen-headbutt"
       ],
+      "kit": [
+        "yawn",
+        "scald",
+        "psychic-noise",
+        "expanding-force"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "water-gun": 1,
+        "power-gem": 1,
+        "nasty-plot": 1,
+        "confusion": 12,
+        "disable": 15,
+        "water-pulse": 18,
+        "headbutt": 21,
+        "surf": 30,
+        "psychic": 36,
+        "rain-dance": 42,
+        "zen-headbutt": 24
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 95,
@@ -8514,6 +10234,26 @@
         "rain-dance",
         "zen-headbutt"
       ],
+      "kit": [
+        "yawn",
+        "scald",
+        "psychic-noise",
+        "expanding-force"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "water-gun": 1,
+        "power-gem": 1,
+        "nasty-plot": 1,
+        "confusion": 12,
+        "disable": 15,
+        "water-pulse": 18,
+        "headbutt": 21,
+        "surf": 30,
+        "psychic": 36,
+        "rain-dance": 42,
+        "zen-headbutt": 24
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 95,
@@ -8604,6 +10344,26 @@
         "rain-dance",
         "zen-headbutt"
       ],
+      "kit": [
+        "yawn",
+        "scald",
+        "psychic-noise",
+        "expanding-force"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "water-gun": 1,
+        "power-gem": 1,
+        "nasty-plot": 1,
+        "confusion": 12,
+        "disable": 15,
+        "water-pulse": 18,
+        "headbutt": 21,
+        "surf": 30,
+        "psychic": 36,
+        "rain-dance": 42,
+        "zen-headbutt": 24
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 95,
@@ -8696,6 +10456,28 @@
         "poison-jab",
         "sticky-web"
       ],
+      "kit": [
+        "fell-stinger",
+        "spider-web",
+        "toxic-thread",
+        "cross-poison"
+      ],
+      "learnLevels": {
+        "poison-sting": 1,
+        "string-shot": 1,
+        "absorb": 5,
+        "infestation": 8,
+        "scary-face": 12,
+        "night-shade": 15,
+        "shadow-sneak": 19,
+        "fury-swipes": 22,
+        "sucker-punch": 26,
+        "agility": 29,
+        "pin-missile": 33,
+        "psychic": 36,
+        "poison-jab": 40,
+        "sticky-web": 47
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 70,
@@ -8788,6 +10570,28 @@
         "poison-jab",
         "sticky-web"
       ],
+      "kit": [
+        "fell-stinger",
+        "spider-web",
+        "toxic-thread",
+        "cross-poison"
+      ],
+      "learnLevels": {
+        "poison-sting": 1,
+        "string-shot": 1,
+        "absorb": 5,
+        "infestation": 8,
+        "scary-face": 12,
+        "night-shade": 15,
+        "shadow-sneak": 19,
+        "fury-swipes": 22,
+        "sucker-punch": 26,
+        "agility": 29,
+        "pin-missile": 33,
+        "psychic": 36,
+        "poison-jab": 40,
+        "sticky-web": 47
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 70,
@@ -8880,6 +10684,28 @@
         "poison-jab",
         "sticky-web"
       ],
+      "kit": [
+        "fell-stinger",
+        "spider-web",
+        "toxic-thread",
+        "cross-poison"
+      ],
+      "learnLevels": {
+        "poison-sting": 1,
+        "string-shot": 1,
+        "absorb": 5,
+        "infestation": 8,
+        "scary-face": 12,
+        "night-shade": 15,
+        "shadow-sneak": 19,
+        "fury-swipes": 22,
+        "sucker-punch": 26,
+        "agility": 29,
+        "pin-missile": 33,
+        "psychic": 36,
+        "poison-jab": 40,
+        "sticky-web": 47
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 70,
@@ -8972,6 +10798,28 @@
         "poison-jab",
         "sticky-web"
       ],
+      "kit": [
+        "fell-stinger",
+        "spider-web",
+        "toxic-thread",
+        "cross-poison"
+      ],
+      "learnLevels": {
+        "poison-sting": 1,
+        "string-shot": 1,
+        "absorb": 5,
+        "infestation": 8,
+        "scary-face": 12,
+        "night-shade": 15,
+        "shadow-sneak": 19,
+        "fury-swipes": 22,
+        "sucker-punch": 26,
+        "agility": 29,
+        "pin-missile": 33,
+        "psychic": 36,
+        "poison-jab": 40,
+        "sticky-web": 47
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 70,
@@ -9060,6 +10908,25 @@
         "double-edge",
         "seed-bomb"
       ],
+      "kit": [
+        "leafage",
+        "sunny-day",
+        "grass-whistle",
+        "chloroblast"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "growth": 1,
+        "absorb": 7,
+        "mega-drain": 10,
+        "razor-leaf": 16,
+        "worry-seed": 19,
+        "giga-drain": 22,
+        "endeavor": 25,
+        "solar-beam": 31,
+        "double-edge": 34,
+        "seed-bomb": 39
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -9148,6 +11015,25 @@
         "double-edge",
         "seed-bomb"
       ],
+      "kit": [
+        "leafage",
+        "sunny-day",
+        "grass-whistle",
+        "chloroblast"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "growth": 1,
+        "absorb": 7,
+        "mega-drain": 10,
+        "razor-leaf": 16,
+        "worry-seed": 19,
+        "giga-drain": 22,
+        "endeavor": 25,
+        "solar-beam": 31,
+        "double-edge": 34,
+        "seed-bomb": 39
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -9236,6 +11122,25 @@
         "double-edge",
         "seed-bomb"
       ],
+      "kit": [
+        "leafage",
+        "sunny-day",
+        "grass-whistle",
+        "chloroblast"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "growth": 1,
+        "absorb": 7,
+        "mega-drain": 10,
+        "razor-leaf": 16,
+        "worry-seed": 19,
+        "giga-drain": 22,
+        "endeavor": 25,
+        "solar-beam": 31,
+        "double-edge": 34,
+        "seed-bomb": 39
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -9324,6 +11229,25 @@
         "double-edge",
         "seed-bomb"
       ],
+      "kit": [
+        "leafage",
+        "sunny-day",
+        "grass-whistle",
+        "chloroblast"
+      ],
+      "learnLevels": {
+        "tackle": 1,
+        "growth": 1,
+        "absorb": 7,
+        "mega-drain": 10,
+        "razor-leaf": 16,
+        "worry-seed": 19,
+        "giga-drain": 22,
+        "endeavor": 25,
+        "solar-beam": 31,
+        "double-edge": 34,
+        "seed-bomb": 39
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -9410,6 +11334,22 @@
         "extrasensory",
         "moonblast"
       ],
+      "kit": [
+        "metronome",
+        "fairy-wind",
+        "charm",
+        "dazzling-gleam"
+      ],
+      "learnLevels": {
+        "air-cutter": 0,
+        "tackle": 1,
+        "draining-kiss": 11,
+        "calm-mind": 18,
+        "air-slash": 25,
+        "baby-doll-eyes": 25,
+        "extrasensory": 34,
+        "moonblast": 43
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 55,
@@ -9500,6 +11440,22 @@
         "extrasensory",
         "moonblast"
       ],
+      "kit": [
+        "metronome",
+        "fairy-wind",
+        "charm",
+        "dazzling-gleam"
+      ],
+      "learnLevels": {
+        "air-cutter": 0,
+        "tackle": 1,
+        "draining-kiss": 11,
+        "calm-mind": 18,
+        "air-slash": 25,
+        "baby-doll-eyes": 25,
+        "extrasensory": 34,
+        "moonblast": 43
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 55,
@@ -9590,6 +11546,22 @@
         "extrasensory",
         "moonblast"
       ],
+      "kit": [
+        "metronome",
+        "fairy-wind",
+        "charm",
+        "dazzling-gleam"
+      ],
+      "learnLevels": {
+        "air-cutter": 0,
+        "tackle": 1,
+        "draining-kiss": 11,
+        "calm-mind": 18,
+        "air-slash": 25,
+        "baby-doll-eyes": 25,
+        "extrasensory": 34,
+        "moonblast": 43
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 55,
@@ -9680,6 +11652,22 @@
         "extrasensory",
         "moonblast"
       ],
+      "kit": [
+        "metronome",
+        "fairy-wind",
+        "charm",
+        "dazzling-gleam"
+      ],
+      "learnLevels": {
+        "air-cutter": 0,
+        "tackle": 1,
+        "draining-kiss": 11,
+        "calm-mind": 18,
+        "air-slash": 25,
+        "baby-doll-eyes": 25,
+        "extrasensory": 34,
+        "moonblast": 43
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 55,
@@ -9776,6 +11764,28 @@
         "poison-fang",
         "psychic"
       ],
+      "kit": [
+        "supersonic",
+        "u-turn",
+        "silver-wind",
+        "signal-beam"
+      ],
+      "learnLevels": {
+        "air-slash": 0,
+        "tackle": 1,
+        "disable": 1,
+        "quiver-dance": 1,
+        "confusion": 11,
+        "poison-powder": 13,
+        "psybeam": 17,
+        "stun-spore": 23,
+        "bug-buzz": 25,
+        "sleep-powder": 29,
+        "leech-life": 35,
+        "zen-headbutt": 37,
+        "poison-fang": 41,
+        "psychic": 47
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 70,
@@ -9872,6 +11882,28 @@
         "poison-fang",
         "psychic"
       ],
+      "kit": [
+        "supersonic",
+        "u-turn",
+        "silver-wind",
+        "signal-beam"
+      ],
+      "learnLevels": {
+        "air-slash": 0,
+        "tackle": 1,
+        "disable": 1,
+        "quiver-dance": 1,
+        "confusion": 11,
+        "poison-powder": 13,
+        "psybeam": 17,
+        "stun-spore": 23,
+        "bug-buzz": 25,
+        "sleep-powder": 29,
+        "leech-life": 35,
+        "zen-headbutt": 37,
+        "poison-fang": 41,
+        "psychic": 47
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 70,
@@ -9968,6 +12000,28 @@
         "poison-fang",
         "psychic"
       ],
+      "kit": [
+        "supersonic",
+        "u-turn",
+        "silver-wind",
+        "signal-beam"
+      ],
+      "learnLevels": {
+        "air-slash": 0,
+        "tackle": 1,
+        "disable": 1,
+        "quiver-dance": 1,
+        "confusion": 11,
+        "poison-powder": 13,
+        "psybeam": 17,
+        "stun-spore": 23,
+        "bug-buzz": 25,
+        "sleep-powder": 29,
+        "leech-life": 35,
+        "zen-headbutt": 37,
+        "poison-fang": 41,
+        "psychic": 47
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 70,
@@ -10064,6 +12118,28 @@
         "poison-fang",
         "psychic"
       ],
+      "kit": [
+        "supersonic",
+        "u-turn",
+        "silver-wind",
+        "signal-beam"
+      ],
+      "learnLevels": {
+        "air-slash": 0,
+        "tackle": 1,
+        "disable": 1,
+        "quiver-dance": 1,
+        "confusion": 11,
+        "poison-powder": 13,
+        "psybeam": 17,
+        "stun-spore": 23,
+        "bug-buzz": 25,
+        "sleep-powder": 29,
+        "leech-life": 35,
+        "zen-headbutt": 37,
+        "poison-fang": 41,
+        "psychic": 47
+      },
       "evoStage": 1,
       "lineBase": {
         "hp": 70,
@@ -10148,6 +12224,16 @@
         "string-shot",
         "bug-bite"
       ],
+      "kit": [
+        "poison-sting",
+        "twineedle",
+        "toxic-spikes",
+        "poison-jab"
+      ],
+      "learnLevels": {
+        "string-shot": 1,
+        "bug-bite": 9
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -10228,6 +12314,16 @@
         "string-shot",
         "bug-bite"
       ],
+      "kit": [
+        "poison-sting",
+        "twineedle",
+        "toxic-spikes",
+        "poison-jab"
+      ],
+      "learnLevels": {
+        "string-shot": 1,
+        "bug-bite": 9
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -10308,6 +12404,16 @@
         "string-shot",
         "bug-bite"
       ],
+      "kit": [
+        "poison-sting",
+        "twineedle",
+        "toxic-spikes",
+        "poison-jab"
+      ],
+      "learnLevels": {
+        "string-shot": 1,
+        "bug-bite": 9
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -10388,6 +12494,16 @@
         "string-shot",
         "bug-bite"
       ],
+      "kit": [
+        "poison-sting",
+        "twineedle",
+        "toxic-spikes",
+        "poison-jab"
+      ],
+      "learnLevels": {
+        "string-shot": 1,
+        "bug-bite": 9
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 65,
@@ -10471,6 +12587,19 @@
         "cross-poison",
         "air-slash"
       ],
+      "kit": [
+        "leech-life",
+        "wing-attack",
+        "poison-fang",
+        "air-cutter"
+      ],
+      "learnLevels": {
+        "gust": 1,
+        "hypnosis": 6,
+        "bite": 11,
+        "cross-poison": 25,
+        "air-slash": 34
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -10554,6 +12683,19 @@
         "cross-poison",
         "air-slash"
       ],
+      "kit": [
+        "leech-life",
+        "wing-attack",
+        "poison-fang",
+        "air-cutter"
+      ],
+      "learnLevels": {
+        "gust": 1,
+        "hypnosis": 6,
+        "bite": 11,
+        "cross-poison": 25,
+        "air-slash": 34
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -10637,6 +12779,19 @@
         "cross-poison",
         "air-slash"
       ],
+      "kit": [
+        "leech-life",
+        "wing-attack",
+        "poison-fang",
+        "air-cutter"
+      ],
+      "learnLevels": {
+        "gust": 1,
+        "hypnosis": 6,
+        "bite": 11,
+        "cross-poison": 25,
+        "air-slash": 34
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
@@ -10720,6 +12875,19 @@
         "cross-poison",
         "air-slash"
       ],
+      "kit": [
+        "leech-life",
+        "wing-attack",
+        "poison-fang",
+        "air-cutter"
+      ],
+      "learnLevels": {
+        "gust": 1,
+        "hypnosis": 6,
+        "bite": 11,
+        "cross-poison": 25,
+        "air-slash": 34
+      },
       "evoStage": 0,
       "lineBase": {
         "hp": 75,
