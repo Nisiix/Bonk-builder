@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import OverlayButton from '../../src/ui/components/OverlayButton.vue'
-import { loadOverlayState, overlayPhases, overlayStorageKey, phaseEntries, remaining } from '../../src/ui/overlay'
+import { UNION_MOVE_LEVEL, loadOverlayState, overlayPhases, overlayStorageKey, phaseEntries, progressText, remaining, unionReadiness } from '../../src/ui/overlay'
 import { makeNames } from '../../src/ui/names'
 import type { BuildPhase } from '../../src/engine/phases'
 import type { Build } from '../../src/engine/types'
@@ -25,12 +25,26 @@ const phases = [
 ]
 
 describe('voci dell\'overlay', () => {
-  it('una fase dà mosse, Unioni, strumenti con le copie, Reliquie e vitamine', () => {
-    const e = phaseEntries(phases[2], names)
+  it('una fase dà mosse e vitamine con il livello, Unioni con le ★, strumenti con le copie e Reliquie', () => {
+    const e = phaseEntries({ ...phases[2], fusionStars: { 'razor-leaf+solar-beam': 2 } }, names)
     expect(e.map(x => [x.id, x.need])).toEqual([
-      ['move:razor-leaf', 1], ['move:solar-beam', 1], ['union:razor-leaf+solar-beam', 1], ['item:muscle-band', 2], ['relic:lucky-coin', 1], ['vitamin:protein', 1],
+      ['move:razor-leaf', UNION_MOVE_LEVEL], ['move:solar-beam', UNION_MOVE_LEVEL], ['union:razor-leaf+solar-beam', 2],
+      ['item:muscle-band', 2], ['relic:lucky-coin', 1], ['vitamin:protein', 2],
     ])
     expect(e.find(x => x.kind === 'union')!.label).toBe(names.union('razor-leaf+solar-beam'))
+    expect(e.find(x => x.id === 'move:razor-leaf')!.forUnion).toBe(true)
+    expect(progressText(e[0], { 'move:razor-leaf': 3 })).toBe(`Liv. 3/${UNION_MOVE_LEVEL}`)
+    expect(progressText(e[3], { 'item:muscle-band': 1 })).toBe('1/2')
+  })
+  it('le mosse di un\'Unione che arriva dopo lo dicono già nelle fasi prima', () => {
+    const list = overlayPhases(phases, build, names)
+    expect(list[1].entries.find(x => x.id === 'move:solar-beam')).toMatchObject({ need: 1, unionLater: true })
+    expect(list[2].entries.find(x => x.id === 'move:solar-beam')).toMatchObject({ need: UNION_MOVE_LEVEL, forUnion: true })
+  })
+  it('l\'Unione è pronta solo con le due mosse al livello massimo', () => {
+    const u = phaseEntries(phases[2], names).find(x => x.kind === 'union')!
+    expect(unionReadiness(u, { 'move:razor-leaf': UNION_MOVE_LEVEL, 'move:solar-beam': 5 })).toEqual({ levels: [UNION_MOVE_LEVEL, 5], ready: false })
+    expect(unionReadiness(u, { 'move:razor-leaf': UNION_MOVE_LEVEL, 'move:solar-beam': UNION_MOVE_LEVEL }).ready).toBe(true)
   })
   it('senza fasi c\'è la sola build finale', () => {
     const list = overlayPhases([], build, names)
@@ -51,7 +65,7 @@ afterEach(() => { w?.unmount(); w = null; document.body.innerHTML = ''; vi.useRe
 
 const buttons = () => [...document.body.querySelectorAll('button')]
 const button = (text: string) => buttons().find(b => b.textContent?.trim() === text)!
-const entry = (label: string) => buttons().find(b => b.classList.contains('bo__entry') && b.textContent?.includes(label))
+const entry = (label: string) => buttons().find(b => b.classList.contains('bo__entry') && b.querySelector('.bo__name')?.textContent?.trim() === label)
 const tick = async () => { vi.advanceTimersByTime(800); await flushPromises() }
 
 describe('overlay della build', () => {
@@ -83,14 +97,18 @@ describe('overlay della build', () => {
 
     button('Metà').click()
     await flushPromises()
-    // la mossa presa a inizio partita non torna; le voci di inizio partita non prese spariscono
-    expect(entry(leaf)).toBeFalsy()
+    // la mossa torna con il livello raggiunto e quello consigliato; le voci di inizio partita non prese spariscono
+    expect(entry(leaf)!.textContent).toContain('Liv. 1/2')
     expect(entry(names.item('oran-berry'))).toBeFalsy()
+    expect(entry(names.move('solar-beam'))!.textContent).toContain(`servirà Liv. ${UNION_MOVE_LEVEL}`)
+    entry(leaf)!.click()
+    await tick()
+    expect(entry(leaf)).toBeFalsy()
     const band = names.item('muscle-band')
-    expect(entry(band)!.textContent).toContain('×2')
+    expect(entry(band)!.textContent).toContain('0/2')
     entry(band)!.click()
     await tick()
-    expect(entry(band)!.textContent).toContain('×1')
+    expect(entry(band)!.textContent).toContain('1/2')
     entry(band)!.click()
     await tick()
     expect(entry(band)).toBeFalsy()
@@ -109,6 +127,28 @@ describe('overlay della build', () => {
     button('Ricomincia').click(); await flushPromises()
     expect(entry(leaf)).toBeTruthy()
     expect(loadOverlayState(overlayStorageKey(build, 'KO')).got).toEqual({})
+  })
+
+  it('la mossa registra il livello, «−» lo abbassa, e l\'Unione dice quando le mosse bastano', async () => {
+    await open()
+    button('Fine').click(); await flushPromises()
+    const leaf = names.move('razor-leaf')
+    const beam = names.move('solar-beam')
+    const union = names.union('razor-leaf+solar-beam')
+    expect(entry(leaf)!.textContent).toContain(`Liv. 0/${UNION_MOVE_LEVEL}`)
+    expect(entry(leaf)!.textContent).toContain(`Per l'Unione: Liv. ${UNION_MOVE_LEVEL}`)
+    for (let i = 0; i < 3; i++) entry(leaf)!.click()
+    await tick()
+    expect(entry(leaf)!.textContent).toContain(`Liv. 3/${UNION_MOVE_LEVEL}`)
+    ;(document.body.querySelector(`[aria-label="${leaf}: togli uno"]`) as HTMLButtonElement).click()
+    await flushPromises()
+    expect(entry(leaf)!.textContent).toContain(`Liv. 2/${UNION_MOVE_LEVEL}`)
+    expect(entry(union)!.textContent).toContain(`${leaf} 2/${UNION_MOVE_LEVEL} · ${beam} 0/${UNION_MOVE_LEVEL}`)
+    for (let i = 0; i < UNION_MOVE_LEVEL; i++) { entry(leaf)?.click(); entry(beam)?.click() }
+    await tick()
+    expect(entry(leaf)).toBeFalsy()
+    expect(entry(union)!.textContent).toContain('Macchina di Bill')
+    expect(entry(union)!.classList.contains('is-ready')).toBe(true)
   })
 
   it('si chiude con ×', async () => {

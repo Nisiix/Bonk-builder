@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { KIND_ORDER, KIND_TITLE, remaining } from '../overlay'
+import { KIND_ORDER, KIND_TITLE, UNION_MOVE_LEVEL, progressText, remaining, unionReadiness } from '../overlay'
 import type { OverlayEntry, OverlayPhase } from '../overlay'
 
 /**
- * Contenuto dell'overlay: fasi in alto, voci da ottenere della fase scelta. Un tocco segna una voce (o una copia
- * di uno strumento): diventa verde e, quando è completa, sparisce. Lo stato vive nel genitore (`got`, `phase`).
+ * Contenuto dell'overlay: fasi in alto, voci da ottenere della fase scelta con il livello, le ★ o le copie
+ * consigliate. Un tocco segna un livello, una ★ o una copia; «−» ne toglie uno. La voce lampeggia in verde e,
+ * quando arriva al consigliato, sparisce. Le Unioni dicono se le due mosse bastano per la Macchina di Bill.
+ * Lo stato vive nel genitore (`got`, `phase`).
  */
 const props = defineProps<{ title: string; phases: OverlayPhase[]; got: Record<string, number>; phase: number; note?: string }>()
-const emit = defineEmits<{ mark: [id: string]; undo: []; reset: []; phase: [i: number]; close: [] }>()
+const emit = defineEmits<{ mark: [id: string]; unmark: [id: string]; undo: []; reset: []; phase: [i: number]; close: [] }>()
 
 const FADE_MS = 700
 const current = computed(() => props.phases[Math.min(props.phase, props.phases.length - 1)])
@@ -41,6 +43,28 @@ function tap(e: OverlayEntry) {
     later(() => { fading.value = without(fading.value, e.id) })
   }
 }
+
+const nameOf = (id: string) => current.value?.entries.find(x => x.id === id)?.label ?? ''
+/** Riga sotto la voce: a cosa serve il livello, o se l'Unione si può fare. */
+function hint(e: OverlayEntry): string {
+  if (e.kind === 'move' && e.forUnion) return `Per l'Unione: Liv. ${UNION_MOVE_LEVEL}`
+  if (e.kind === 'move' && e.unionLater) return `Unione in una fase dopo: servirà Liv. ${UNION_MOVE_LEVEL}`
+  if (e.kind === 'union' && (props.got[e.id] ?? 0) === 0) {
+    const r = unionReadiness(e, props.got)
+    if (r.ready) return 'Mosse pronte: fai l\'Unione alla Macchina di Bill'
+    return `Mosse a Liv. ${UNION_MOVE_LEVEL}: ` + (e.parts ?? []).map((id, i) => `${nameOf(id) || id.slice(5)} ${r.levels[i]}/${UNION_MOVE_LEVEL}`).join(' · ')
+  }
+  return ''
+}
+const ready = (e: OverlayEntry) => e.kind === 'union' && unionReadiness(e, props.got).ready
+const pressLabel = (e: OverlayEntry) => {
+  const r = remaining(e, props.got)
+  if (r <= 0) return `${e.label}: ottenuto`
+  if (e.kind === 'move' || e.kind === 'vitamin') return `${e.label}: ${progressText(e, props.got)}, segna un livello`
+  if (e.kind === 'item') return `${e.label}: ${progressText(e, props.got)}, segna una copia`
+  if (e.kind === 'union' && e.need > 1) return `${e.label}: ${progressText(e, props.got)}, segna una stella`
+  return `${e.label}: segna come ottenuto`
+}
 </script>
 
 <template>
@@ -60,17 +84,21 @@ function tap(e: OverlayEntry) {
     <section v-for="g in groups" :key="g.kind" class="bo__group">
       <h3 class="bo__kind">{{ g.title }}</h3>
       <ul class="bo__list">
-        <li v-for="e in g.entries" :key="e.id">
+        <li v-for="e in g.entries" :key="e.id" class="bo__row">
           <button
             type="button" class="bo__entry"
-            :class="{ 'is-done': remaining(e, got) === 0, 'is-flash': flash.has(e.id) }"
-            :aria-label="remaining(e, got) > 1 ? `${e.label}: preso uno, ne restano ${remaining(e, got) - 1}` : `${e.label}: ottenuto`"
-            @click="tap(e)"
+            :class="{ 'is-done': remaining(e, got) === 0, 'is-flash': flash.has(e.id), 'is-ready': ready(e) }"
+            :aria-label="pressLabel(e)" @click="tap(e)"
           >
-            <span>{{ e.label }}</span>
-            <span v-if="e.need > 1 && remaining(e, got) > 0" class="bo__count">×{{ remaining(e, got) }}</span>
+            <span class="bo__name">{{ e.label }}</span>
+            <span v-if="progressText(e, got) && remaining(e, got) > 0" class="bo__count">{{ progressText(e, got) }}</span>
             <span v-if="remaining(e, got) === 0" class="bo__check" aria-hidden="true">✓</span>
+            <small v-if="hint(e)" class="bo__hint">{{ hint(e) }}</small>
           </button>
+          <button
+            v-if="(got[e.id] ?? 0) > 0 && remaining(e, got) > 0" type="button" class="bo__minus"
+            :aria-label="`${e.label}: togli uno`" title="Togli uno" @click="emit('unmark', e.id)"
+          >−</button>
         </li>
       </ul>
     </section>
@@ -93,8 +121,9 @@ function tap(e: OverlayEntry) {
 .bo__group { display: grid; gap: 4px; }
 .bo__kind { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--ink-soft); }
 .bo__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.bo__row { display: flex; gap: 4px; }
 .bo__entry {
-  width: 100%; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  flex: 1; min-width: 0; min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; padding: 6px 10px;
   border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink);
   font: inherit; font-size: var(--fs-sm); font-weight: 700; text-align: left; cursor: pointer;
   transition: background-color .2s, color .2s, opacity .5s;
@@ -102,7 +131,13 @@ function tap(e: OverlayEntry) {
 .bo__entry:hover { border-color: var(--line); }
 .bo__entry.is-flash, .bo__entry.is-done { background: var(--good); border-color: var(--good); color: #fff; }
 .bo__entry.is-done { opacity: .85; }
-.bo__count { margin-left: auto; padding: 1px 6px; border-radius: var(--r-xs); background: var(--ink); color: var(--on-strong); font-size: var(--fs-xs); }
+.bo__name { flex: 1; min-width: 0; }
+.bo__hint { flex-basis: 100%; font-size: var(--fs-xs); font-weight: 400; color: var(--ink-soft); }
+.bo__entry.is-flash .bo__hint, .bo__entry.is-done .bo__hint { color: inherit; }
+.bo__entry.is-ready:not(.is-flash) { border-color: var(--good); box-shadow: inset 4px 0 0 var(--good); }
+.bo__minus { width: 40px; flex: none; border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font-size: 18px; font-weight: 700; cursor: pointer; }
+.bo__minus:hover { border-color: var(--line); }
+.bo__count { margin-left: auto; white-space: nowrap; padding: 1px 6px; border-radius: var(--r-xs); background: var(--ink); color: var(--on-strong); font-size: var(--fs-xs); }
 .bo__check { margin-left: auto; }
 .bo__foot { display: flex; justify-content: space-between; gap: 8px; }
 .bo__foot .link-btn { min-height: 36px; padding: 4px 0; font-size: var(--fs-xs); }

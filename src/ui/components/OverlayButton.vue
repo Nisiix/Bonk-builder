@@ -37,12 +37,19 @@ const undo = () => {
   if (n > 0) state.got[id] = n
   else delete state.got[id]
 }
+const unmark = (id: string) => {
+  const n = (state.got[id] ?? 0) - 1
+  if (n > 0) state.got[id] = n
+  else delete state.got[id]
+  const i = history.lastIndexOf(id)
+  if (i >= 0) history.splice(i, 1)
+}
 const reset = () => { state.got = {}; history.length = 0 }
 const setPhase = (i: number) => { state.phase = i }
 
 const overlayProps = (note?: string) => ({
   title: title.value, phases: list.value, got: state.got, phase: Math.min(state.phase, list.value.length - 1), note,
-  onMark: mark, onUndo: undo, onReset: reset, onPhase: setPhase, onClose: close,
+  onMark: mark, onUnmark: unmark, onUndo: undo, onReset: reset, onPhase: setPhase, onClose: close,
 })
 
 // —— finestra sempre in primo piano (Document Picture-in-Picture)

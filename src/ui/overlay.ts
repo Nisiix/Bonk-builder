@@ -1,48 +1,91 @@
 /**
  * Overlay della build: per la fase scelta, la lista di mosse, Unioni, strumenti, Reliquie e vitamine da ottenere
- * nel gioco. Ogni tocco segna una voce (o una copia di uno strumento) come ottenuta; le voci complete spariscono.
- * Le voci ottenute restano tali anche cambiando fase: la nuova fase mostra solo ciò che le manca.
+ * nel gioco, con il livello o le copie consigliate. Ogni tocco segna un livello (mosse, vitamine), una ★ (Unioni)
+ * o una copia (strumenti): la voce che arriva al consigliato sparisce. Livelli e copie restano anche cambiando fase:
+ * la nuova fase mostra solo ciò che le manca. Le Unioni dicono se le due mosse sono al livello per la Macchina di Bill.
  */
+import { MOVE_LEVEL } from '../engine/stats'
 import type { BuildPhase } from '../engine/phases'
 import type { Build } from '../engine/types'
 import type { Names } from './names'
 
 export type OverlayKind = 'move' | 'union' | 'item' | 'relic' | 'vitamin'
-export interface OverlayEntry { id: string; kind: OverlayKind; label: string; need: number }
+export interface OverlayEntry {
+  id: string; kind: OverlayKind; label: string
+  /** Livello, ★ o copie consigliate per la fase (1 per le Reliquie). */
+  need: number
+  /** Mosse: la mossa entra in un'Unione della fase (serve al livello massimo). */
+  forUnion?: boolean
+  /** Mosse: l'Unione con questa mossa arriva in una fase dopo. */
+  unionLater?: boolean
+  /** Unioni: id delle due mosse. */
+  parts?: [string, string]
+}
 export interface OverlayPhase { key: string; label: string; entries: OverlayEntry[] }
+
+/** Livello delle mosse per l'Unione: la Macchina di Bill la propone solo con le due mosse al massimo. */
+export const UNION_MOVE_LEVEL = MOVE_LEVEL
 
 export const KIND_TITLE: Record<OverlayKind, string> = {
   move: 'Mosse', union: 'Unioni', item: 'Strumenti', relic: 'Reliquie', vitamin: 'Vitamine',
 }
 export const KIND_ORDER: readonly OverlayKind[] = ['move', 'union', 'item', 'relic', 'vitamin']
 
-type PhaseLike = Pick<BuildPhase, 'moves' | 'unions' | 'items' | 'relics' | 'vitamins'>
+type PhaseLike = Pick<BuildPhase, 'moves' | 'unions' | 'items' | 'relics' | 'vitamins'> & { fusionStars?: Record<string, number> }
 
-/** Voci di una fase: solo i nomi; per gli strumenti anche le copie da prendere. */
+/** Voci di una fase con il livello, le ★ o le copie consigliate. */
 export function phaseEntries(p: PhaseLike, names: Names): OverlayEntry[] {
   const out: OverlayEntry[] = []
-  for (const m of p.moves) out.push({ id: `move:${m.key}`, kind: 'move', label: names.move(m.key), need: 1 })
+  const inUnion = new Set(p.unions.flat())
+  for (const m of p.moves) {
+    const forUnion = inUnion.has(m.key)
+    const need = Math.max(1, forUnion ? Math.max(m.level, UNION_MOVE_LEVEL) : m.level)
+    out.push({ id: `move:${m.key}`, kind: 'move', label: names.move(m.key), need, ...(forUnion ? { forUnion } : {}) })
+  }
   for (const u of p.unions) {
     const k = `${u[0]}+${u[1]}`
-    out.push({ id: `union:${k}`, kind: 'union', label: names.union(k), need: 1 })
+    out.push({ id: `union:${k}`, kind: 'union', label: names.union(k), need: Math.max(1, p.fusionStars?.[k] ?? 1), parts: [`move:${u[0]}`, `move:${u[1]}`] })
   }
   for (const [k, n] of Object.entries(p.items)) if (n > 0) out.push({ id: `item:${k}`, kind: 'item', label: names.item(k), need: n })
   for (const k of p.relics) out.push({ id: `relic:${k}`, kind: 'relic', label: names.relic(k), need: 1 })
-  for (const [k, n] of Object.entries(p.vitamins)) if (n > 0) out.push({ id: `vitamin:${k}`, kind: 'vitamin', label: names.vitamin(k), need: 1 })
+  for (const [k, n] of Object.entries(p.vitamins)) if (n > 0) out.push({ id: `vitamin:${k}`, kind: 'vitamin', label: names.vitamin(k), need: n })
   return out
 }
 
 /** Fasi dell'overlay: quelle del piano, o la sola build finale se il piano non ha fasi. */
 export function overlayPhases(phases: (PhaseLike & { key: string; label: string })[], build: Build, names: Names): OverlayPhase[] {
-  if (phases.length) return phases.map(p => ({ key: p.key, label: p.label, entries: phaseEntries(p, names) }))
-  const moves = build.moves.map(key => ({ key, level: 0 }))
+  if (phases.length) {
+    return phases.map((p, i) => {
+      const later = new Set(phases.slice(i + 1).flatMap(q => q.unions.flat()).map(k => `move:${k}`))
+      const entries = phaseEntries(p, names).map(e => (e.kind === 'move' && !e.forUnion && later.has(e.id) ? { ...e, unionLater: true } : e))
+      return { key: p.key, label: p.label, entries }
+    })
+  }
+  const moves = build.moves.map(key => ({ key, level: build.moveLevels?.[key] ?? MOVE_LEVEL }))
   return [{ key: 'fine', label: 'Build finale', entries: phaseEntries({ ...build, moves }, names) }]
 }
 
-/** Copie ancora da ottenere di una voce. */
+/** Livelli delle due mosse di un'Unione e se bastano per la Macchina di Bill. */
+export function unionReadiness(e: OverlayEntry, got: Record<string, number>) {
+  const levels = (e.parts ?? []).map(id => got[id] ?? 0)
+  return { levels, ready: levels.length === 2 && levels.every(l => l >= UNION_MOVE_LEVEL) }
+}
+
+/** Testo del progresso di una voce: livello, ★ o copie raggiunte sul consigliato. */
+export function progressText(e: OverlayEntry, got: Record<string, number>): string {
+  const n = got[e.id] ?? 0
+  switch (e.kind) {
+    case 'move': case 'vitamin': return `Liv. ${n}/${e.need}`
+    case 'union': return e.need > 1 ? `★ ${n}/${e.need}` : ''
+    case 'item': return e.need > 1 ? `${n}/${e.need}` : ''
+    default: return ''
+  }
+}
+
+/** Livelli, ★ o copie ancora da ottenere di una voce. */
 export const remaining = (e: OverlayEntry, got: Record<string, number>) => Math.max(0, e.need - (got[e.id] ?? 0))
 
-/** Stato salvato dell'overlay: voci ottenute (id → copie) e fase scelta. */
+/** Stato salvato dell'overlay: livelli, ★ e copie raggiunte (id → numero) e fase scelta. */
 export interface OverlayState { got: Record<string, number>; phase: number }
 
 /** Chiave di salvataggio: una per Pokémon, modalità, mappa e difficoltà. */
