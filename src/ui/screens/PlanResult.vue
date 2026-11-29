@@ -179,8 +179,9 @@ const summary = (b: Build) => {
         </p>
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
         <div class="actions">
-          <PillButton color="primary" @click="store.useAsCurrent()">Usa nel Consigliere</PillButton>
+          <PillButton color="primary" @click="store.useAsCurrent()">Consigliere</PillButton>
           <PillButton color="quiet" @click="store.go('pickMode')">Cambia modalità o mappa</PillButton>
+          <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
         </div>
       </section>
 
@@ -210,10 +211,6 @@ const summary = (b: Build) => {
           </ul>
           <p v-for="n in ph.notes" :key="n" class="hint">{{ n }}</p>
         </section>
-      </Panel>
-
-      <Panel title="Codice per il gioco">
-        <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
       </Panel>
 
       <details class="panel plan-order">

@@ -30,7 +30,7 @@ code { font-family: ui-monospace, 'Cascadia Mono', monospace; font-size: .9em; b
 .brand__name { font-size: var(--fs-lg); font-weight: 700; margin: 0; letter-spacing: -.02em; }
 .brand__sub { margin: 0; font-size: var(--fs-xs); opacity: .92; }
 .top-nav {
-  display: grid; grid-template-columns: repeat(4, auto); gap: 4px; padding: 4px;
+  display: grid; grid-template-columns: repeat(3, auto); gap: 4px; padding: 4px;
   background: var(--shell-well); border-radius: var(--r-md);
 }
 .top-nav__btn {
@@ -41,7 +41,7 @@ code { font-family: ui-monospace, 'Cascadia Mono', monospace; font-size: .9em; b
 .top-nav__btn[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
 .top-nav__btn:focus-visible { outline: 3px solid var(--surface); outline-offset: 2px; }
 @media (max-width: 560px) {
-  .top-nav { width: 100%; grid-template-columns: repeat(4, 1fr); }
+  .top-nav { width: 100%; grid-template-columns: repeat(3, 1fr); }
   .top-nav__btn { padding: 6px 2px; font-family: var(--font-body); font-weight: 700; font-size: var(--fs-sm); }
 }
 

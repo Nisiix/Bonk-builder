@@ -295,13 +295,13 @@ describe('risultato', () => {
     expect(t).toContain('Foglielama + Rayo Solar ·ES (bonus dell\'Unione non valutato)')
   })
 
-  it('le alternative sono chiuse e "Usa nel Consigliere" copia la build', async () => {
+  it('le alternative sono chiuse e "Consigliere" copia la build', async () => {
     const { wrapper: w, store } = await showPlan(base)
     expect(base.alternatives.length).toBeGreaterThan(0)
     const details = w.find('details.alternatives')
     expect(details.exists()).toBe(true)
     expect(details.attributes('open')).toBeUndefined()
-    await byText(w, 'button', 'Usa nel Consigliere').trigger('click')
+    await byText(w, 'button', 'Consigliere').trigger('click')
     expect(store.state.currentBuild).toEqual(base.build)
     expect(store.state.currentBuild).not.toBe(base.build)
     expect(store.state.screen).toBe('advisor')
@@ -522,10 +522,11 @@ describe('dati e info', () => {
     expect(t).toContain('consenso')
   })
 
-  it('la navigazione in alto porta a Consigliere e Info', async () => {
+  it('la navigazione in alto porta a Classifica e Info, senza il Consigliere', async () => {
     const { wrapper: w, store } = setup()
-    await byText(w, '.top-nav button', 'Consigliere').trigger('click')
-    expect(store.state.screen).toBe('advisor')
+    expect(w.findAll('.top-nav button').map(b => b.text())).toEqual(['Piano', 'Classifica', 'Info'])
+    await byText(w, '.top-nav button', 'Classifica').trigger('click')
+    expect(store.state.screen).toBe('ranking')
     await byText(w, '.top-nav button', 'Info').trigger('click')
     expect(store.state.screen).toBe('about')
     await byText(w, '.top-nav button', 'Piano').trigger('click')

@@ -120,7 +120,7 @@ const vitamins = computed(() => Object.entries(build.value?.vitamins ?? {}).filt
 <template>
   <div class="screen-stack advisor">
     <Panel v-if="!build" title="Nessuna build attuale">
-      <p>Calcola un piano e premi «Usa nel Consigliere», oppure parti da una build vuota.</p>
+      <p>Calcola un piano e premi «Consigliere», oppure parti da una build vuota.</p>
       <div class="actions">
         <PillButton v-if="s.monKey" color="primary" @click="store.startEmptyBuild()">
           Build vuota con {{ names.mon(s.monKey) }}
