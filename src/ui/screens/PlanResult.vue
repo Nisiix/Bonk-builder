@@ -12,6 +12,8 @@ import type { Store } from '../../store'
 import { formatIt } from '../format'
 import type { Names } from '../names'
 import BuildCards from '../components/BuildCards.vue'
+import GameCode from '../components/GameCode.vue'
+import { gameIds } from '../../gameIds'
 import MapGuide from '../components/MapGuide.vue'
 import StatSheet from '../components/StatSheet.vue'
 import Contribution from '../components/Contribution.vue'
@@ -208,6 +210,10 @@ const summary = (b: Build) => {
           </ul>
           <p v-for="n in ph.notes" :key="n" class="hint">{{ n }}</p>
         </section>
+      </Panel>
+
+      <Panel title="Codice per il gioco">
+        <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
       </Panel>
 
       <details class="panel plan-order">

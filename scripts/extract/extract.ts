@@ -1,7 +1,7 @@
 /**
  * npm run extract: scarica i bundle (una volta per versione), li carica nel browser, riconosce
  * i dati per forma, li normalizza nei tipi del motore, li valida e scrive:
- *   data/game-data.json, tests/golden/stats.json, tests/golden/fusion.json, docs/reference/armor.txt
+ *   data/game-data.json, data/game-ids.json, tests/golden/stats.json, tests/golden/fusion.json, docs/reference/armor.txt
  * docs/reference/armor.txt riceve solo una descrizione in prosa della formula, mai codice del gioco: se la
  * formula non si riconosce, i frammenti candidati restano nella cache (.cache/<versione>/armor-candidates.txt).
  */
@@ -23,6 +23,7 @@ import { generateGolden } from './golden'
 import { findDirector, type DirectorResult } from './director'
 import { findDifficulties, type DifficultyResult } from './difficulty'
 import { findRunModes, type ModesResult } from './run-modes'
+import { writeGameIds } from './game-ids'
 
 type Obj = Record<string, unknown>
 
@@ -963,6 +964,8 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
     const armor = planArmorOutput(dir, version)
 
     writeJson(join(root, 'data/game-data.json'), ex.data)
+    // id numerici per il codice build del gioco (Build → Importa codice): non toccano game-data né la classifica
+    writeGameIds(root, dir, ex.data)
     writeJson(join(root, 'tests/golden/stats.json'), golden.stats)
     writeJson(join(root, 'tests/golden/fusion.json'), golden.fusion)
     if (armor.doc) {
