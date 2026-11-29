@@ -327,13 +327,16 @@ function addItems(s: PState, keys: string[]): PState {
   return { ...s, items }
 }
 
+/** Opzioni delle fasi: mosse offerte (LearnOpts) e `hypno: false` per fasi senza mosse da dimenticare (più rapide). */
+export interface PhaseOpts extends LearnOpts { hypno?: boolean }
+
 /**
  * Fasi della build `final` per la modalità `objective`: Inizio e Metà partita scelte dentro la build finale con i
  * budget delle zone 1 e 2, più la Fine partita (la build finale). `slots`: slot delle mosse; `itemsCap`: copie di
  * strumenti al più. `reached`: livello a fine zona 3 del percorso (null se la stima non ci arriva). Vuoto senza
  * mappa o senza simulazione.
  */
-export function planPhases(data: GameData, final: Build, objective: Objective, slots: number, itemsCap: number, opts: LearnOpts = {}): { phases: BuildPhase[]; reached: number | null; builds: Build[] } {
+export function planPhases(data: GameData, final: Build, objective: Objective, slots: number, itemsCap: number, opts: PhaseOpts = {}): { phases: BuildPhase[]; reached: number | null; builds: Build[] } {
   const none = { phases: [], reached: null, builds: [] }
   const mon = data.mons.find(m => m.key === final.monKey)
   if (!mon || !final.map) return none
@@ -386,7 +389,7 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
   }
   // Hypno: una mossa in più per fase, dimenticata nella zona dopo (una per zona)
   const forget: [string | undefined, string | undefined] = [undefined, undefined]
-  {
+  if (opts.hypno !== false) {
     const f0 = formAt(data, mon, B0.level).key, f1 = formAt(data, mon, B1.level).key
     const v0 = (s: PState) => value(ctx, toBuild(final, s, B0.level, f0, 1), 0), v1 = (s: PState) => value(ctx, toBuild(final, s, B1.level, f1, 2), 1)
     // Metà: dimenticata nella zona 3; le scelte spese mancano alla build finale, che non si rifà: serve margine

@@ -104,5 +104,20 @@ describe('Hypno: una fase con una mossa che la build dopo non ha', () => {
     // ogni mossa di ogni fase è offerta al livello della fase
     const u = lineUnlocks(d3, late, { fullLeague: false })
     for (const p of phases.slice(0, 2)) for (const m of p.moves) expect(u.get(m.key)!).toBeLessThanOrEqual(p.level)
+    // senza Hypno (ordine delle candidate dell'ottimizzatore): nessuna mossa da dimenticare
+    const plain = planPhases(d3, final, 'damage', 3, 6, { fullLeague: false, hypno: false }).phases
+    expect(plain.every(p => !p.hypno && !p.notes.some(n => n.includes('da Hypno')))).toBe(true)
+  })
+})
+
+describe('ricerca con la Lega ridotta (leagueSearch: \'fast\', Round 14)', () => {
+  test('build valida con le mosse offerte al livello, anche in Sopravvivenza', () => {
+    const map = fixtureData.maps![0]!.key
+    for (const objective of ['damage', 'survival'] as const) {
+      const r = optimize(data, { monKey: 'seme', objective, level: 12, fourthSlot: false, map, beamWidth: 8, profile: 'fast', leagueSearch: 'fast' })
+      const offered = new Set(learnableAt(data, seed, 12))
+      expect(r.build.moves.length).toBeGreaterThan(0)
+      expect(r.build.moves.every(k => offered.has(k))).toBe(true)
+    }
   })
 })

@@ -45,6 +45,12 @@ export interface OptimizeRequest {
    * (learn.ts). Assente = true (come labMax, il caso del giocatore che ha sbloccato tutto).
    */
   fullLeague?: boolean
+  /**
+   * Ricerca con le mosse della Lega: 'full' (predefinita) a fascio pieno come quella con le sole mosse proprie;
+   * 'fast' a fascio ridotto (LEAGUE_BEAM_DIVISOR) e, in KO e Sopravvivenza, col profilo rapido. 'fast' costa circa
+   * come prima della Lega ma perde le build della Lega che solo la ricerca piena trova (vedi leagueReq).
+   */
+  leagueSearch?: 'full' | 'fast'
 }
 
 export interface PlanStep { order: number; kind: 'move' | 'union' | 'item' | 'relic' | 'vitamin'; key: string; why: string }
@@ -908,28 +914,32 @@ interface Phased { r: SearchResult; phases: BuildPhase[]; reached: number | null
  */
 function phasedPick(data: GameData, req: OptimizeRequest, slots: number, r: SearchResult): Phased {
   // profilo rapido (vaglio delle classifiche): solo la build migliore della ricerca
-  const all = req.profile === 'fast' ? [r.build] : dedupeBuilds([r.build, ...r.candidates, ...r.alternatives.map(a => a.build)])
-  const scored = all.map(b => {
-    const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, leagueOpts(req))
+  // le prime candidate (alternate tra le due ricerche) e le alternative
+  const all = req.profile === 'fast' ? [r.build] : dedupeBuilds([r.build, ...r.candidates.slice(0, PHASED_CANDIDATES), ...r.alternatives.map(a => a.build)])
+  // con più candidate l'ordine si fa con le fasi senza Hypno (la parte più cara delle fasi); la vincitrice si rifà con Hypno
+  const quick = all.length > 1
+  const plan = (b: Build, hypno: boolean) => {
+    const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, { ...leagueOpts(req), hypno })
     // Sopravvivenza: le fasi seguono il ritmo della partita dei KO; se quella partita si ferma prima della zona 3
     // (un guardiano che la build dell'endless non batte) le fasi non dicono nulla dell'endless: build finale da subito
     const valid = ph.builds.length === 3 && (req.objective !== 'survival' || ph.phases.slice(0, 2).every(p => p.survives))
     const run = valid ? phasedRun(b, ph.builds.slice(0, 2), data, req.objective) : null
     return { b, ph, run }
-  })
-  if (!scored[0]!.run) { const ph = scored[0]!.ph; return { r, phases: ph.phases, reached: ph.reached } }
+  }
+  const withHypno = (x: ReturnType<typeof plan>) => { if (!quick) return x; const y = plan(x.b, true); return y.run || !x.run ? y : x }
+  const scored = all.map(b => plan(b, !quick))
+  if (!scored[0]!.run) { const ph = withHypno(scored[0]!).ph; return { r, phases: ph.phases, reached: ph.reached } }
   const total = (x: typeof scored[number]) => x.run ? x.run.total : -Infinity
   const ranked = scored.filter(x => x.run).sort((a, b) => total(b) - total(a))
-  let win = ranked[0]!
+  let win = withHypno(ranked[0]!)
   let advice = r.blessings
   if (win.b !== r.build) {
     // le benedizioni scelte per la build vincitrice (le candidate hanno quelle della ricerca)
     const ch = blessingsFor(data, win.b, req.objective)
     if (ch) {
       const b = withBlessings(win.b, ch.zones)
-      const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, leagueOpts(req))
-      const run = ph.builds.length === 3 ? phasedRun(b, ph.builds.slice(0, 2), data, req.objective) : null
-      if (run) { win = { b, ph, run }; advice = ch.advice }
+      const x = plan(b, true)
+      if (x.run) { win = x; advice = ch.advice }
     }
   }
   const score = withPhasedRun(win.b === r.build ? r.score : evaluate(win.b, data, req.objective), win.run!)
@@ -1041,9 +1051,22 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
 
 /** Build complete candidate del piano dello Speedrun (le prime). */
 export const SPEED_CANDIDATES = 6
+/**
+ * Candidate provate a fasi (KO e Sopravvivenza), oltre alla build e alle alternative della ricerca: le prime delle
+ * due ricerche (Lega e sole mosse proprie, alternate, vedi optimizeAt), quante prima della Lega. Lo Speedrun prova
+ * tutte le candidate (il piano decide molto).
+ */
+export const PHASED_CANDIDATES = SPEED_CANDIDATES + 1
 const dedupeBuilds = (bs: Build[]): Build[] => {
   const seen = new Set<string>()
   return bs.filter(b => { const k = JSON.stringify(b); if (seen.has(k)) return false; seen.add(k); return true })
+}
+
+/** Elementi alternati di due elenchi (a0, b0, a1, b1, …), poi il resto del più lungo. */
+const interleave = <T>(a: readonly T[], b: readonly T[]): T[] => {
+  const out: T[] = []
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { if (i < a.length) out.push(a[i]!); if (i < b.length) out.push(b[i]!) }
+  return out
 }
 
 /** Opzioni delle mosse offerte (Lega) della richiesta. */
@@ -1061,27 +1084,48 @@ export const LEVEL_PASSES = 3
 /** Risultato di una ricerca: con le migliori build complete distinte (candidati del piano dello Speedrun). */
 type SearchResult = Omit<OptimizeResult, 'phases' | 'levelBasis' | 'mapAdvice'> & { candidates: Build[] }
 
+/** Larghezza del fascio della richiesta. */
+const beamOf = (req: Pick<OptimizeRequest, 'beamWidth' | 'profile'>): number =>
+  Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : req.profile === 'fast' ? FAST_BEAM_WIDTH : DEFAULT_BEAM_WIDTH
+
+/**
+ * Ricerca con la Lega con `leagueSearch: 'fast'` (scelta del motore, Round 14): fascio della richiesta diviso per
+ * LEAGUE_BEAM_DIVISOR; in KO e Sopravvivenza anche col profilo rapido (meno candidati, nessun ricompletamento né
+ * scambi). Sul banco (Feraligatr, Machamp, Alakazam, Slowbro nella foresta) Feraligatr resta uguale in KO e
+ * Sopravvivenza, ma Alakazam e Slowbro perdono in KO le build della Lega (fino a −0,55 di punteggio). Predefinita
+ * 'full': la richiesta così com'è.
+ */
+export const LEAGUE_BEAM_DIVISOR = 4
+const leagueReq = (req: OptimizeRequest): OptimizeRequest => (req.leagueSearch !== 'fast' ? req : {
+  ...req, beamWidth: Math.max(1, Math.ceil(beamOf(req) / LEAGUE_BEAM_DIVISOR)), ...(req.objective === 'speed' ? {} : { profile: 'fast' as const }),
+})
+
 /** Ottimizzazione a un livello dato; `seed`: benedizioni da cui parte la ricerca (quelle della ricerca prima). */
 function optimizeAt(data: GameData, req: OptimizeRequest, seed?: BlessingZone[]): SearchResult {
   // con la Lega le mosse sono molte di più e la ricerca golosa può perdere le Unioni del Pokémon (che valgono solo
   // in coppia): si cerca anche con le sole mosse del Pokémon e vince il punteggio; l'altra build resta candidata
   let own = false
-  let first = search(data, req, KO_DEATH, seed)
+  let first: SearchResult
+  // richiesta delle ricerche guida: quella della ricerca vincente (con leagueSearch 'fast' la Lega è ridotta)
+  let guideReq = req
   if (req.fullLeague !== false && hasLeague(data, req)) {
+    first = search(data, leagueReq(req), KO_DEATH, seed)
     const alt = search(data, req, KO_DEATH, seed, true)
     const better = alt.score.total > first.score.total
     const [win, lose] = better ? [alt, first] : [first, alt]
-    first = { ...win, candidates: dedupeBuilds([...win.candidates, lose.build, ...lose.candidates]).slice(0, 2 * SPEED_CANDIDATES) }
+    // candidate alternate tra le due ricerche (le prime di ognuna vanno alle fasi, vedi PHASED_CANDIDATES)
+    first = { ...win, candidates: dedupeBuilds(interleave(win.candidates, [lose.build, ...lose.candidates])).slice(0, 2 * SPEED_CANDIDATES) }
     own = better
-  }
+    if (!better) guideReq = leagueReq(req)
+  } else first = search(data, req, KO_DEATH, seed)
   if (req.objective === 'survival' || first.score.completed === undefined || req.profile === 'fast') return first
   // KO e Speedrun: il personaggio deve sopravvivere, ma le fasi golose vedono soprattutto build incomplete che
   // muoiono (lo scudo di una Reliquia e i ★ arrivano per ultimi), e col punteggio vero la ricerca le ordina male
   // (per lo Speedrun sceglieva strumenti che salvano una build a metà invece di quelli della build completa). Si
   // cerca anche senza penalità per la morte e, se si muore ancora, pesando di più quanto si resiste; vince il
   // punteggio vero.
-  const runs = [first, search(data, req, KO_SEARCH_KILLS, seed, own)]
-  if (runs.every(r => r.score.completed === false)) runs.push(search(data, req, KO_SEARCH_SURVIVE, seed, own))
+  const runs = [first, search(data, guideReq, KO_SEARCH_KILLS, seed, own)]
+  if (runs.every(r => r.score.completed === false)) runs.push(search(data, guideReq, KO_SEARCH_SURVIVE, seed, own))
   return runs.reduce((a, b) => (b.score.total > a.score.total ? b : a))
 }
 
@@ -1099,7 +1143,7 @@ function hasLeague(data: GameData, req: OptimizeRequest): boolean {
 function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSeed?: BlessingZone[], ownOnly = false): SearchResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
-  const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : req.profile === 'fast' ? FAST_BEAM_WIDTH : DEFAULT_BEAM_WIDTH
+  const width = beamOf(req)
   // mosse che il gioco offre fino al livello della build (kit per posizione, learnset per livello, Lega)
   const league = leagueOnly(data, mon, leagueOpts(req))
   let learnable = learnableAt(data, mon, req.level, leagueOpts(req)).filter(k => !ownOnly || !league.has(k))
