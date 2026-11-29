@@ -13,6 +13,7 @@ import { formatIt } from '../format'
 import type { Names } from '../names'
 import BuildCards from '../components/BuildCards.vue'
 import GameCode from '../components/GameCode.vue'
+import OverlayButton from '../components/OverlayButton.vue'
 import Modal from '../components/Modal.vue'
 import { gameIds } from '../../gameIds'
 import MapGuide from '../components/MapGuide.vue'
@@ -30,6 +31,9 @@ const s = props.store.state
 // Un piano si mostra solo con l'obiettivo con cui è stato calcolato.
 const plan = computed(() => (s.lastResult && s.planObjective ? { result: s.lastResult, objective: s.planObjective } : null))
 const result = computed(() => plan.value?.result ?? null)
+/** Fasi per l'overlay della build, con etichette brevi. */
+const OVERLAY_LABEL: Record<BuildPhase['key'], string> = { inizio: 'Inizio', meta: 'Metà', fine: 'Fine' }
+const overlayPhaseList = computed(() => (result.value?.phases ?? []).map(p => ({ ...p, label: OVERLAY_LABEL[p.key] })))
 const objective = computed(() => plan.value?.objective ?? s.objective)
 
 /** Le etichette delle vitamine del motore usano la chiave della statistica: qui il nome italiano. */
@@ -191,6 +195,7 @@ const summary = (b: Build) => {
           <PillButton color="primary" @click="store.useAsCurrent()">Consigliere</PillButton>
           <PillButton color="quiet" @click="store.go('pickMode')">Cambia modalità o mappa</PillButton>
           <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
+          <OverlayButton :build="result.build" :phases="overlayPhaseList" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
         </div>
       </section>
 
