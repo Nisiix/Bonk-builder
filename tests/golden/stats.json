@@ -352,7 +352,11 @@
         "spa": 60,
         "spd": 80,
         "spe": 50
-      }
+      },
+      "evoFrom": "marill",
+      "evoLevels": [
+        36
+      ]
     },
     "level": 0,
     "out": {
@@ -444,7 +448,11 @@
         "spa": 60,
         "spd": 80,
         "spe": 50
-      }
+      },
+      "evoFrom": "marill",
+      "evoLevels": [
+        36
+      ]
     },
     "level": 10,
     "out": {
@@ -536,7 +544,11 @@
         "spa": 60,
         "spd": 80,
         "spe": 50
-      }
+      },
+      "evoFrom": "marill",
+      "evoLevels": [
+        36
+      ]
     },
     "level": 25,
     "out": {
@@ -628,7 +640,11 @@
         "spa": 60,
         "spd": 80,
         "spe": 50
-      }
+      },
+      "evoFrom": "marill",
+      "evoLevels": [
+        36
+      ]
     },
     "level": 40,
     "out": {
@@ -719,7 +735,12 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "metapod",
+      "evoLevels": [
+        8,
+        36
+      ]
     },
     "level": 0,
     "out": {
@@ -810,7 +831,12 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "metapod",
+      "evoLevels": [
+        8,
+        36
+      ]
     },
     "level": 10,
     "out": {
@@ -901,7 +927,12 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "metapod",
+      "evoLevels": [
+        8,
+        36
+      ]
     },
     "level": 25,
     "out": {
@@ -992,7 +1023,12 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "metapod",
+      "evoLevels": [
+        8,
+        36
+      ]
     },
     "level": 40,
     "out": {
@@ -1082,7 +1118,12 @@
         "spa": 95,
         "spd": 90,
         "spe": 60
-      }
+      },
+      "evoFrom": "clefairy",
+      "evoLevels": [
+        20,
+        38
+      ]
     },
     "level": 0,
     "out": {
@@ -1172,7 +1213,12 @@
         "spa": 95,
         "spd": 90,
         "spe": 60
-      }
+      },
+      "evoFrom": "clefairy",
+      "evoLevels": [
+        20,
+        38
+      ]
     },
     "level": 10,
     "out": {
@@ -1262,7 +1308,12 @@
         "spa": 95,
         "spd": 90,
         "spe": 60
-      }
+      },
+      "evoFrom": "clefairy",
+      "evoLevels": [
+        20,
+        38
+      ]
     },
     "level": 25,
     "out": {
@@ -1352,7 +1403,12 @@
         "spa": 95,
         "spd": 90,
         "spe": 60
-      }
+      },
+      "evoFrom": "clefairy",
+      "evoLevels": [
+        20,
+        38
+      ]
     },
     "level": 40,
     "out": {
@@ -1807,7 +1863,12 @@
         "spa": 100,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "dragonair",
+      "evoLevels": [
+        30,
+        50
+      ]
     },
     "level": 0,
     "out": {
@@ -1902,7 +1963,12 @@
         "spa": 100,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "dragonair",
+      "evoLevels": [
+        30,
+        50
+      ]
     },
     "level": 10,
     "out": {
@@ -1997,7 +2063,12 @@
         "spa": 100,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "dragonair",
+      "evoLevels": [
+        30,
+        50
+      ]
     },
     "level": 25,
     "out": {
@@ -2092,7 +2163,12 @@
         "spa": 100,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "dragonair",
+      "evoLevels": [
+        30,
+        50
+      ]
     },
     "level": 40,
     "out": {
@@ -2537,7 +2613,11 @@
         "spa": 115,
         "spd": 90,
         "spe": 55
-      }
+      },
+      "evoFrom": "mareep",
+      "evoLevels": [
+        23
+      ]
     },
     "level": 0,
     "out": {
@@ -2626,7 +2706,11 @@
         "spa": 115,
         "spd": 90,
         "spe": 55
-      }
+      },
+      "evoFrom": "mareep",
+      "evoLevels": [
+        23
+      ]
     },
     "level": 10,
     "out": {
@@ -2715,7 +2799,11 @@
         "spa": 115,
         "spd": 90,
         "spe": 55
-      }
+      },
+      "evoFrom": "mareep",
+      "evoLevels": [
+        23
+      ]
     },
     "level": 25,
     "out": {
@@ -2804,7 +2892,11 @@
         "spa": 115,
         "spd": 90,
         "spe": 55
-      }
+      },
+      "evoFrom": "mareep",
+      "evoLevels": [
+        23
+      ]
     },
     "level": 40,
     "out": {
@@ -2892,7 +2984,11 @@
         "spa": 110,
         "spd": 90,
         "spe": 50
-      }
+      },
+      "evoFrom": "oddish",
+      "evoLevels": [
+        29
+      ]
     },
     "level": 0,
     "out": {
@@ -2980,7 +3076,11 @@
         "spa": 110,
         "spd": 90,
         "spe": 50
-      }
+      },
+      "evoFrom": "oddish",
+      "evoLevels": [
+        29
+      ]
     },
     "level": 10,
     "out": {
@@ -3068,7 +3168,11 @@
         "spa": 110,
         "spd": 90,
         "spe": 50
-      }
+      },
+      "evoFrom": "oddish",
+      "evoLevels": [
+        29
+      ]
     },
     "level": 25,
     "out": {
@@ -3156,7 +3260,11 @@
         "spa": 110,
         "spd": 90,
         "spe": 50
-      }
+      },
+      "evoFrom": "oddish",
+      "evoLevels": [
+        29
+      ]
     },
     "level": 40,
     "out": {
@@ -3247,7 +3355,11 @@
         "spa": 60,
         "spd": 100,
         "spe": 81
-      }
+      },
+      "evoFrom": "magikarp",
+      "evoLevels": [
+        40
+      ]
     },
     "level": 0,
     "out": {
@@ -3338,7 +3450,11 @@
         "spa": 60,
         "spd": 100,
         "spe": 81
-      }
+      },
+      "evoFrom": "magikarp",
+      "evoLevels": [
+        40
+      ]
     },
     "level": 10,
     "out": {
@@ -3429,7 +3545,11 @@
         "spa": 60,
         "spd": 100,
         "spe": 81
-      }
+      },
+      "evoFrom": "magikarp",
+      "evoLevels": [
+        40
+      ]
     },
     "level": 25,
     "out": {
@@ -3520,7 +3640,11 @@
         "spa": 60,
         "spd": 100,
         "spe": 81
-      }
+      },
+      "evoFrom": "magikarp",
+      "evoLevels": [
+        40
+      ]
     },
     "level": 40,
     "out": {
@@ -3980,7 +4104,12 @@
         "spa": 55,
         "spd": 95,
         "spe": 110
-      }
+      },
+      "evoFrom": "skiploom",
+      "evoLevels": [
+        26,
+        38
+      ]
     },
     "level": 0,
     "out": {
@@ -4072,7 +4201,12 @@
         "spa": 55,
         "spd": 95,
         "spe": 110
-      }
+      },
+      "evoFrom": "skiploom",
+      "evoLevels": [
+        26,
+        38
+      ]
     },
     "level": 10,
     "out": {
@@ -4164,7 +4298,12 @@
         "spa": 55,
         "spd": 95,
         "spe": 110
-      }
+      },
+      "evoFrom": "skiploom",
+      "evoLevels": [
+        26,
+        38
+      ]
     },
     "level": 25,
     "out": {
@@ -4256,7 +4395,12 @@
         "spa": 55,
         "spd": 95,
         "spe": 110
-      }
+      },
+      "evoFrom": "skiploom",
+      "evoLevels": [
+        26,
+        38
+      ]
     },
     "level": 40,
     "out": {
@@ -4344,7 +4488,11 @@
         "spa": 50,
         "spd": 50,
         "spe": 75
-      }
+      },
+      "evoFrom": "krabby",
+      "evoLevels": [
+        39
+      ]
     },
     "level": 0,
     "out": {
@@ -4432,7 +4580,11 @@
         "spa": 50,
         "spd": 50,
         "spe": 75
-      }
+      },
+      "evoFrom": "krabby",
+      "evoLevels": [
+        39
+      ]
     },
     "level": 10,
     "out": {
@@ -4520,7 +4672,11 @@
         "spa": 50,
         "spd": 50,
         "spe": 75
-      }
+      },
+      "evoFrom": "krabby",
+      "evoLevels": [
+        39
+      ]
     },
     "level": 25,
     "out": {
@@ -4608,7 +4764,11 @@
         "spa": 50,
         "spd": 50,
         "spe": 75
-      }
+      },
+      "evoFrom": "krabby",
+      "evoLevels": [
+        39
+      ]
     },
     "level": 40,
     "out": {
@@ -5047,7 +5207,11 @@
         "spa": 120,
         "spd": 70,
         "spe": 70
-      }
+      },
+      "evoFrom": "magnemite",
+      "evoLevels": [
+        40
+      ]
     },
     "level": 0,
     "out": {
@@ -5138,7 +5302,11 @@
         "spa": 120,
         "spd": 70,
         "spe": 70
-      }
+      },
+      "evoFrom": "magnemite",
+      "evoLevels": [
+        40
+      ]
     },
     "level": 10,
     "out": {
@@ -5229,7 +5397,11 @@
         "spa": 120,
         "spd": 70,
         "spe": 70
-      }
+      },
+      "evoFrom": "magnemite",
+      "evoLevels": [
+        40
+      ]
     },
     "level": 25,
     "out": {
@@ -5320,7 +5492,11 @@
         "spa": 120,
         "spd": 70,
         "spe": 70
-      }
+      },
+      "evoFrom": "magnemite",
+      "evoLevels": [
+        40
+      ]
     },
     "level": 40,
     "out": {
@@ -5398,7 +5574,11 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "caterpie",
+      "evoLevels": [
+        8
+      ]
     },
     "level": 0,
     "out": {
@@ -5476,7 +5656,11 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "caterpie",
+      "evoLevels": [
+        8
+      ]
     },
     "level": 10,
     "out": {
@@ -5554,7 +5738,11 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "caterpie",
+      "evoLevels": [
+        8
+      ]
     },
     "level": 25,
     "out": {
@@ -5632,7 +5820,11 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "caterpie",
+      "evoLevels": [
+        8
+      ]
     },
     "level": 40,
     "out": {
@@ -6053,7 +6245,11 @@
         "spa": 105,
         "spd": 75,
         "spe": 45
-      }
+      },
+      "evoFrom": "remoraid",
+      "evoLevels": [
+        37
+      ]
     },
     "level": 0,
     "out": {
@@ -6138,7 +6334,11 @@
         "spa": 105,
         "spd": 75,
         "spe": 45
-      }
+      },
+      "evoFrom": "remoraid",
+      "evoLevels": [
+        37
+      ]
     },
     "level": 10,
     "out": {
@@ -6223,7 +6423,11 @@
         "spa": 105,
         "spd": 75,
         "spe": 45
-      }
+      },
+      "evoFrom": "remoraid",
+      "evoLevels": [
+        37
+      ]
     },
     "level": 25,
     "out": {
@@ -6308,7 +6512,11 @@
         "spa": 105,
         "spd": 75,
         "spe": 45
-      }
+      },
+      "evoFrom": "remoraid",
+      "evoLevels": [
+        37
+      ]
     },
     "level": 40,
     "out": {
@@ -7764,7 +7972,11 @@
         "spa": 65,
         "spd": 80,
         "spe": 68
-      }
+      },
+      "evoFrom": "goldeen",
+      "evoLevels": [
+        42
+      ]
     },
     "level": 0,
     "out": {
@@ -7852,7 +8064,11 @@
         "spa": 65,
         "spd": 80,
         "spe": 68
-      }
+      },
+      "evoFrom": "goldeen",
+      "evoLevels": [
+        42
+      ]
     },
     "level": 10,
     "out": {
@@ -7940,7 +8156,11 @@
         "spa": 65,
         "spd": 80,
         "spe": 68
-      }
+      },
+      "evoFrom": "goldeen",
+      "evoLevels": [
+        42
+      ]
     },
     "level": 25,
     "out": {
@@ -8028,7 +8248,11 @@
         "spa": 65,
         "spd": 80,
         "spe": 68
-      }
+      },
+      "evoFrom": "goldeen",
+      "evoLevels": [
+        42
+      ]
     },
     "level": 40,
     "out": {
@@ -9194,7 +9418,11 @@
         "spa": 80,
         "spd": 105,
         "spe": 40
-      }
+      },
+      "evoFrom": "togepi",
+      "evoLevels": [
+        36
+      ]
     },
     "level": 0,
     "out": {
@@ -9280,7 +9508,11 @@
         "spa": 80,
         "spd": 105,
         "spe": 40
-      }
+      },
+      "evoFrom": "togepi",
+      "evoLevels": [
+        36
+      ]
     },
     "level": 10,
     "out": {
@@ -9366,7 +9598,11 @@
         "spa": 80,
         "spd": 105,
         "spe": 40
-      }
+      },
+      "evoFrom": "togepi",
+      "evoLevels": [
+        36
+      ]
     },
     "level": 25,
     "out": {
@@ -9452,7 +9688,11 @@
         "spa": 80,
         "spd": 105,
         "spe": 40
-      }
+      },
+      "evoFrom": "togepi",
+      "evoLevels": [
+        36
+      ]
     },
     "level": 40,
     "out": {
@@ -9544,7 +9784,11 @@
         "spa": 90,
         "spd": 75,
         "spe": 90
-      }
+      },
+      "evoFrom": "venonat",
+      "evoLevels": [
+        41
+      ]
     },
     "level": 0,
     "out": {
@@ -9636,7 +9880,11 @@
         "spa": 90,
         "spd": 75,
         "spe": 90
-      }
+      },
+      "evoFrom": "venonat",
+      "evoLevels": [
+        41
+      ]
     },
     "level": 10,
     "out": {
@@ -9728,7 +9976,11 @@
         "spa": 90,
         "spd": 75,
         "spe": 90
-      }
+      },
+      "evoFrom": "venonat",
+      "evoLevels": [
+        41
+      ]
     },
     "level": 25,
     "out": {
@@ -9820,7 +10072,11 @@
         "spa": 90,
         "spd": 75,
         "spe": 90
-      }
+      },
+      "evoFrom": "venonat",
+      "evoLevels": [
+        41
+      ]
     },
     "level": 40,
     "out": {

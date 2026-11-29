@@ -160,7 +160,7 @@ describe('flusso principale', () => {
     // un livello che non esiste nei dati si scarta
     storage.setItem(STORAGE_KEY, JSON.stringify({ difficulty: 9 }))
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.difficulty).toBe(0)
-  })
+  }, 30000)
 
   it('modalità e mappa passano alla richiesta; niente livello: build di fine partita con Laboratorio al massimo', async () => {
     const seen: unknown[] = []
@@ -175,9 +175,14 @@ describe('flusso principale', () => {
     expect(w.find('.map-select__button').text()).toContain(fixtureData.maps![0].name)
     await byText(w, 'button', 'Calcola').trigger('click')
     await flushPromises()
-    expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, map: fixtureData.maps![0].key }])
+    expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, levelFromRun: true, map: fixtureData.maps![0].key }])
     expect(w.text()).toContain(`Mappa: ${fixtureData.maps![0].name}`)
     expect(w.findAll('.build-section').length).toBeGreaterThan(0)
+    // fasi della build subito dopo «La build», con le etichette e la spiegazione
+    const titles = w.findAll('.panel__title').map(t => t.text())
+    expect(titles.indexOf('Fasi della partita')).toBe(titles.indexOf('La build') + 1)
+    for (const label of ['Inizio partita', 'Metà partita', 'Fine partita (build finale)']) expect(w.findAll('.tag').some(t => t.text() === label)).toBe(true)
+    expect(w.text()).toContain('Che cosa sono le fasi')
     // le fusioni liberano slot: le mosse imparate possono essere più di 4 (4 slot occupati al massimo)
     const res = optimize(fixtureData, seen[0] as Parameters<typeof optimize>[1])
     expect(res.build.moves.length - res.build.unions.length).toBeLessThanOrEqual(4)

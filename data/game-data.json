@@ -1,6 +1,6 @@
 {
   "version": "v0.10.42",
-  "extractedAt": "2026-11-28T21:36:00.044Z",
+  "extractedAt": "2026-11-28T23:38:27.836Z",
   "mons": [
     {
       "key": "bulbasaur",
@@ -82,7 +82,11 @@
         "spa": 100,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "bulbasaur",
+      "evoLevels": [
+        24
+      ]
     },
     {
       "key": "venusaur",
@@ -125,7 +129,12 @@
         "spa": 100,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "ivysaur",
+      "evoLevels": [
+        24,
+        41
+      ]
     },
     {
       "key": "charmander",
@@ -201,7 +210,11 @@
         "spa": 109,
         "spd": 85,
         "spe": 100
-      }
+      },
+      "evoFrom": "charmander",
+      "evoLevels": [
+        24
+      ]
     },
     {
       "key": "charizard",
@@ -243,7 +256,12 @@
         "spa": 109,
         "spd": 85,
         "spe": 100
-      }
+      },
+      "evoFrom": "charmeleon",
+      "evoLevels": [
+        24,
+        44
+      ]
     },
     {
       "key": "squirtle",
@@ -319,7 +337,11 @@
         "spa": 85,
         "spd": 105,
         "spe": 78
-      }
+      },
+      "evoFrom": "squirtle",
+      "evoLevels": [
+        24
+      ]
     },
     {
       "key": "blastoise",
@@ -358,7 +380,12 @@
         "spa": 85,
         "spd": 105,
         "spe": 78
-      }
+      },
+      "evoFrom": "wartortle",
+      "evoLevels": [
+        24,
+        44
+      ]
     },
     {
       "key": "caterpie",
@@ -422,7 +449,11 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "caterpie",
+      "evoLevels": [
+        8
+      ]
     },
     {
       "key": "butterfree",
@@ -467,7 +498,12 @@
         "spa": 90,
         "spd": 80,
         "spe": 70
-      }
+      },
+      "evoFrom": "metapod",
+      "evoLevels": [
+        8,
+        36
+      ]
     },
     {
       "key": "weedle",
@@ -535,7 +571,11 @@
         "spa": 45,
         "spd": 80,
         "spe": 75
-      }
+      },
+      "evoFrom": "weedle",
+      "evoLevels": [
+        8
+      ]
     },
     {
       "key": "beedrill",
@@ -577,7 +617,12 @@
         "spa": 45,
         "spd": 80,
         "spe": 75
-      }
+      },
+      "evoFrom": "kakuna",
+      "evoLevels": [
+        8,
+        36
+      ]
     },
     {
       "key": "pidgey",
@@ -657,7 +702,11 @@
         "spa": 70,
         "spd": 70,
         "spe": 101
-      }
+      },
+      "evoFrom": "pidgey",
+      "evoLevels": [
+        26
+      ]
     },
     {
       "key": "pidgeot",
@@ -697,7 +746,12 @@
         "spa": 70,
         "spd": 70,
         "spe": 101
-      }
+      },
+      "evoFrom": "pidgeotto",
+      "evoLevels": [
+        26,
+        44
+      ]
     },
     {
       "key": "rattata",
@@ -777,7 +831,11 @@
         "spa": 50,
         "spd": 70,
         "spe": 97
-      }
+      },
+      "evoFrom": "rattata",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "spearow",
@@ -852,7 +910,11 @@
         "spa": 61,
         "spd": 61,
         "spe": 100
-      }
+      },
+      "evoFrom": "spearow",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "ekans",
@@ -938,7 +1000,11 @@
         "spa": 65,
         "spd": 79,
         "spe": 80
-      }
+      },
+      "evoFrom": "ekans",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "pikachu",
@@ -982,7 +1048,11 @@
         "spa": 90,
         "spd": 80,
         "spe": 110
-      }
+      },
+      "evoFrom": "pichu",
+      "evoLevels": [
+        20
+      ]
     },
     {
       "key": "raichu",
@@ -1027,7 +1097,12 @@
         "spa": 90,
         "spd": 80,
         "spe": 110
-      }
+      },
+      "evoFrom": "pikachu",
+      "evoLevels": [
+        20,
+        38
+      ]
     },
     {
       "key": "sandshrew",
@@ -1114,7 +1189,11 @@
         "spa": 45,
         "spd": 55,
         "spe": 65
-      }
+      },
+      "evoFrom": "sandshrew",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "nidoran-f",
@@ -1190,7 +1269,11 @@
         "spa": 75,
         "spd": 85,
         "spe": 76
-      }
+      },
+      "evoFrom": "nidoran-f",
+      "evoLevels": [
+        24
+      ]
     },
     {
       "key": "nidoqueen",
@@ -1230,7 +1313,12 @@
         "spa": 75,
         "spd": 85,
         "spe": 76
-      }
+      },
+      "evoFrom": "nidorina",
+      "evoLevels": [
+        24,
+        42
+      ]
     },
     {
       "key": "nidoran-m",
@@ -1306,7 +1394,11 @@
         "spa": 85,
         "spd": 75,
         "spe": 85
-      }
+      },
+      "evoFrom": "nidoran-m",
+      "evoLevels": [
+        24
+      ]
     },
     {
       "key": "nidoking",
@@ -1347,7 +1439,12 @@
         "spa": 85,
         "spd": 75,
         "spe": 85
-      }
+      },
+      "evoFrom": "nidorino",
+      "evoLevels": [
+        24,
+        42
+      ]
     },
     {
       "key": "clefairy",
@@ -1391,7 +1488,11 @@
         "spa": 95,
         "spd": 90,
         "spe": 60
-      }
+      },
+      "evoFrom": "cleffa",
+      "evoLevels": [
+        20
+      ]
     },
     {
       "key": "clefable",
@@ -1435,7 +1536,12 @@
         "spa": 95,
         "spd": 90,
         "spe": 60
-      }
+      },
+      "evoFrom": "clefairy",
+      "evoLevels": [
+        20,
+        38
+      ]
     },
     {
       "key": "vulpix",
@@ -1517,7 +1623,11 @@
         "spa": 81,
         "spd": 100,
         "spe": 100
-      }
+      },
+      "evoFrom": "vulpix",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "jigglypuff",
@@ -1562,7 +1672,11 @@
         "spa": 85,
         "spd": 50,
         "spe": 45
-      }
+      },
+      "evoFrom": "igglybuff",
+      "evoLevels": [
+        20
+      ]
     },
     {
       "key": "wigglytuff",
@@ -1608,7 +1722,12 @@
         "spa": 85,
         "spd": 50,
         "spe": 45
-      }
+      },
+      "evoFrom": "jigglypuff",
+      "evoLevels": [
+        20,
+        38
+      ]
     },
     {
       "key": "zubat",
@@ -1682,7 +1801,11 @@
         "spa": 65,
         "spd": 75,
         "spe": 90
-      }
+      },
+      "evoFrom": "zubat",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "oddish",
@@ -1766,7 +1889,11 @@
         "spa": 110,
         "spd": 90,
         "spe": 50
-      }
+      },
+      "evoFrom": "oddish",
+      "evoLevels": [
+        29
+      ]
     },
     {
       "key": "vileplume",
@@ -1808,7 +1935,12 @@
         "spa": 110,
         "spd": 90,
         "spe": 50
-      }
+      },
+      "evoFrom": "gloom",
+      "evoLevels": [
+        29,
+        42
+      ]
     },
     {
       "key": "paras",
@@ -1880,7 +2012,11 @@
         "spa": 60,
         "spd": 80,
         "spe": 30
-      }
+      },
+      "evoFrom": "paras",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "venonat",
@@ -1970,7 +2106,11 @@
         "spa": 90,
         "spd": 75,
         "spe": 90
-      }
+      },
+      "evoFrom": "venonat",
+      "evoLevels": [
+        41
+      ]
     },
     {
       "key": "diglett",
@@ -2052,7 +2192,11 @@
         "spa": 50,
         "spd": 70,
         "spe": 120
-      }
+      },
+      "evoFrom": "diglett",
+      "evoLevels": [
+        38
+      ]
     },
     {
       "key": "meowth",
@@ -2129,7 +2273,11 @@
         "spa": 65,
         "spd": 65,
         "spe": 115
-      }
+      },
+      "evoFrom": "meowth",
+      "evoLevels": [
+        39
+      ]
     },
     {
       "key": "psyduck",
@@ -2207,7 +2355,11 @@
         "spa": 95,
         "spd": 80,
         "spe": 85
-      }
+      },
+      "evoFrom": "psyduck",
+      "evoLevels": [
+        42
+      ]
     },
     {
       "key": "mankey",
@@ -2290,7 +2442,11 @@
         "spa": 60,
         "spd": 70,
         "spe": 95
-      }
+      },
+      "evoFrom": "mankey",
+      "evoLevels": [
+        39
+      ]
     },
     {
       "key": "growlithe",
@@ -2372,7 +2528,11 @@
         "spa": 100,
         "spd": 80,
         "spe": 95
-      }
+      },
+      "evoFrom": "growlithe",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "poliwag",
@@ -2452,7 +2612,11 @@
         "spa": 70,
         "spd": 90,
         "spe": 70
-      }
+      },
+      "evoFrom": "poliwag",
+      "evoLevels": [
+        30
+      ]
     },
     {
       "key": "poliwrath",
@@ -2494,7 +2658,12 @@
         "spa": 70,
         "spd": 90,
         "spe": 70
-      }
+      },
+      "evoFrom": "poliwhirl",
+      "evoLevels": [
+        30,
+        42
+      ]
     },
     {
       "key": "abra",
@@ -2560,7 +2729,11 @@
         "spa": 135,
         "spd": 95,
         "spe": 120
-      }
+      },
+      "evoFrom": "abra",
+      "evoLevels": [
+        24
+      ]
     },
     {
       "key": "alakazam",
@@ -2595,7 +2768,12 @@
         "spa": 135,
         "spd": 95,
         "spe": 120
-      }
+      },
+      "evoFrom": "kadabra",
+      "evoLevels": [
+        24,
+        42
+      ]
     },
     {
       "key": "machop",
@@ -2673,7 +2851,11 @@
         "spa": 65,
         "spd": 85,
         "spe": 55
-      }
+      },
+      "evoFrom": "machop",
+      "evoLevels": [
+        30
+      ]
     },
     {
       "key": "machamp",
@@ -2713,7 +2895,12 @@
         "spa": 65,
         "spd": 85,
         "spe": 55
-      }
+      },
+      "evoFrom": "machoke",
+      "evoLevels": [
+        30,
+        42
+      ]
     },
     {
       "key": "bellsprout",
@@ -2797,7 +2984,11 @@
         "spa": 100,
         "spd": 70,
         "spe": 70
-      }
+      },
+      "evoFrom": "bellsprout",
+      "evoLevels": [
+        29
+      ]
     },
     {
       "key": "victreebel",
@@ -2841,7 +3032,12 @@
         "spa": 100,
         "spd": 70,
         "spe": 70
-      }
+      },
+      "evoFrom": "weepinbell",
+      "evoLevels": [
+        29,
+        42
+      ]
     },
     {
       "key": "tentacool",
@@ -2933,7 +3129,11 @@
         "spa": 80,
         "spd": 120,
         "spe": 100
-      }
+      },
+      "evoFrom": "tentacool",
+      "evoLevels": [
+        40
+      ]
     },
     {
       "key": "geodude",
@@ -3019,7 +3219,11 @@
         "spa": 55,
         "spd": 65,
         "spe": 45
-      }
+      },
+      "evoFrom": "geodude",
+      "evoLevels": [
+        30
+      ]
     },
     {
       "key": "golem",
@@ -3063,7 +3267,12 @@
         "spa": 55,
         "spd": 65,
         "spe": 45
-      }
+      },
+      "evoFrom": "graveler",
+      "evoLevels": [
+        30,
+        42
+      ]
     },
     {
       "key": "ponyta",
@@ -3141,7 +3350,11 @@
         "spa": 80,
         "spd": 80,
         "spe": 105
-      }
+      },
+      "evoFrom": "ponyta",
+      "evoLevels": [
+        46
+      ]
     },
     {
       "key": "slowpoke",
@@ -3225,7 +3438,11 @@
         "spa": 100,
         "spd": 80,
         "spe": 30
-      }
+      },
+      "evoFrom": "slowpoke",
+      "evoLevels": [
+        44
+      ]
     },
     {
       "key": "magnemite",
@@ -3313,7 +3530,11 @@
         "spa": 120,
         "spd": 70,
         "spe": 70
-      }
+      },
+      "evoFrom": "magnemite",
+      "evoLevels": [
+        40
+      ]
     },
     {
       "key": "farfetchd",
@@ -3436,7 +3657,11 @@
         "spa": 60,
         "spd": 60,
         "spe": 110
-      }
+      },
+      "evoFrom": "doduo",
+      "evoLevels": [
+        41
+      ]
     },
     {
       "key": "seel",
@@ -3523,7 +3748,11 @@
         "spa": 70,
         "spd": 95,
         "spe": 70
-      }
+      },
+      "evoFrom": "seel",
+      "evoLevels": [
+        42
+      ]
     },
     {
       "key": "grimer",
@@ -3605,7 +3834,11 @@
         "spa": 65,
         "spd": 100,
         "spe": 50
-      }
+      },
+      "evoFrom": "grimer",
+      "evoLevels": [
+        45
+      ]
     },
     {
       "key": "shellder",
@@ -3690,7 +3923,11 @@
         "spa": 85,
         "spd": 45,
         "spe": 70
-      }
+      },
+      "evoFrom": "shellder",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "gastly",
@@ -3771,7 +4008,11 @@
         "spa": 130,
         "spd": 75,
         "spe": 110
-      }
+      },
+      "evoFrom": "gastly",
+      "evoLevels": [
+        30
+      ]
     },
     {
       "key": "gengar",
@@ -3813,7 +4054,12 @@
         "spa": 130,
         "spd": 75,
         "spe": 110
-      }
+      },
+      "evoFrom": "haunter",
+      "evoLevels": [
+        30,
+        42
+      ]
     },
     {
       "key": "onix",
@@ -3936,7 +4182,11 @@
         "spa": 73,
         "spd": 115,
         "spe": 67
-      }
+      },
+      "evoFrom": "drowzee",
+      "evoLevels": [
+        38
+      ]
     },
     {
       "key": "krabby",
@@ -4018,7 +4268,11 @@
         "spa": 50,
         "spd": 50,
         "spe": 75
-      }
+      },
+      "evoFrom": "krabby",
+      "evoLevels": [
+        39
+      ]
     },
     {
       "key": "voltorb",
@@ -4108,7 +4362,11 @@
         "spa": 80,
         "spd": 80,
         "spe": 150
-      }
+      },
+      "evoFrom": "voltorb",
+      "evoLevels": [
+        40
+      ]
     },
     {
       "key": "exeggcute",
@@ -4195,7 +4453,11 @@
         "spa": 125,
         "spd": 75,
         "spe": 55
-      }
+      },
+      "evoFrom": "exeggcute",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "cubone",
@@ -4275,7 +4537,11 @@
         "spa": 50,
         "spd": 80,
         "spe": 45
-      }
+      },
+      "evoFrom": "cubone",
+      "evoLevels": [
+        39
+      ]
     },
     {
       "key": "hitmonlee",
@@ -4319,7 +4585,11 @@
         "spa": 35,
         "spd": 110,
         "spe": 87
-      }
+      },
+      "evoFrom": "tyrogue",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "hitmonchan",
@@ -4362,7 +4632,11 @@
         "spa": 35,
         "spd": 110,
         "spe": 76
-      }
+      },
+      "evoFrom": "tyrogue",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "lickitung",
@@ -4479,7 +4753,11 @@
         "spa": 85,
         "spd": 70,
         "spe": 60
-      }
+      },
+      "evoFrom": "koffing",
+      "evoLevels": [
+        43
+      ]
     },
     {
       "key": "rhyhorn",
@@ -4566,7 +4844,11 @@
         "spa": 45,
         "spd": 45,
         "spe": 40
-      }
+      },
+      "evoFrom": "rhyhorn",
+      "evoLevels": [
+        47
+      ]
     },
     {
       "key": "chansey",
@@ -4771,7 +5053,11 @@
         "spa": 95,
         "spd": 45,
         "spe": 85
-      }
+      },
+      "evoFrom": "horsea",
+      "evoLevels": [
+        41
+      ]
     },
     {
       "key": "goldeen",
@@ -4855,7 +5141,11 @@
         "spa": 65,
         "spd": 80,
         "spe": 68
-      }
+      },
+      "evoFrom": "goldeen",
+      "evoLevels": [
+        42
+      ]
     },
     {
       "key": "staryu",
@@ -4942,7 +5232,11 @@
         "spa": 100,
         "spd": 85,
         "spe": 115
-      }
+      },
+      "evoFrom": "staryu",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "mr-mime",
@@ -5064,7 +5358,11 @@
         "spa": 115,
         "spd": 95,
         "spe": 95
-      }
+      },
+      "evoFrom": "smoochum",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "electabuzz",
@@ -5108,7 +5406,11 @@
         "spa": 95,
         "spd": 85,
         "spe": 105
-      }
+      },
+      "evoFrom": "elekid",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "magmar",
@@ -5150,7 +5452,11 @@
         "spa": 100,
         "spd": 85,
         "spe": 93
-      }
+      },
+      "evoFrom": "magby",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "pinsir",
@@ -5307,7 +5613,11 @@
         "spa": 60,
         "spd": 100,
         "spe": 81
-      }
+      },
+      "evoFrom": "magikarp",
+      "evoLevels": [
+        40
+      ]
     },
     {
       "key": "lapras",
@@ -5465,7 +5775,11 @@
         "spa": 110,
         "spd": 95,
         "spe": 65
-      }
+      },
+      "evoFrom": "eevee",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "jolteon",
@@ -5511,7 +5825,11 @@
         "spa": 110,
         "spd": 95,
         "spe": 130
-      }
+      },
+      "evoFrom": "eevee",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "flareon",
@@ -5556,7 +5874,11 @@
         "spa": 95,
         "spd": 110,
         "spe": 65
-      }
+      },
+      "evoFrom": "eevee",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "porygon",
@@ -5680,7 +6002,11 @@
         "spa": 115,
         "spd": 70,
         "spe": 55
-      }
+      },
+      "evoFrom": "omanyte",
+      "evoLevels": [
+        40
+      ]
     },
     {
       "key": "kabuto",
@@ -5765,7 +6091,11 @@
         "spa": 65,
         "spd": 70,
         "spe": 80
-      }
+      },
+      "evoFrom": "kabuto",
+      "evoLevels": [
+        40
+      ]
     },
     {
       "key": "aerodactyl",
@@ -6076,7 +6406,11 @@
         "spa": 100,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "dratini",
+      "evoLevels": [
+        30
+      ]
     },
     {
       "key": "dragonite",
@@ -6125,7 +6459,12 @@
         "spa": 100,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "dragonair",
+      "evoLevels": [
+        30,
+        50
+      ]
     },
     {
       "key": "mewtwo",
@@ -6284,7 +6623,11 @@
         "spa": 83,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "chikorita",
+      "evoLevels": [
+        24
+      ]
     },
     {
       "key": "meganium",
@@ -6327,7 +6670,12 @@
         "spa": 83,
         "spd": 100,
         "spe": 80
-      }
+      },
+      "evoFrom": "bayleef",
+      "evoLevels": [
+        24,
+        41
+      ]
     },
     {
       "key": "cyndaquil",
@@ -6415,7 +6763,11 @@
         "spa": 109,
         "spd": 85,
         "spe": 100
-      }
+      },
+      "evoFrom": "cyndaquil",
+      "evoLevels": [
+        22
+      ]
     },
     {
       "key": "typhlosion",
@@ -6460,7 +6812,12 @@
         "spa": 109,
         "spd": 85,
         "spe": 100
-      }
+      },
+      "evoFrom": "quilava",
+      "evoLevels": [
+        22,
+        44
+      ]
     },
     {
       "key": "totodile",
@@ -6546,7 +6903,11 @@
         "spa": 79,
         "spd": 83,
         "spe": 78
-      }
+      },
+      "evoFrom": "totodile",
+      "evoLevels": [
+        26
+      ]
     },
     {
       "key": "feraligatr",
@@ -6590,7 +6951,12 @@
         "spa": 79,
         "spd": 83,
         "spe": 78
-      }
+      },
+      "evoFrom": "croconaw",
+      "evoLevels": [
+        26,
+        40
+      ]
     },
     {
       "key": "sentret",
@@ -6666,7 +7032,11 @@
         "spa": 45,
         "spd": 55,
         "spe": 90
-      }
+      },
+      "evoFrom": "sentret",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "hoothoot",
@@ -6752,7 +7122,11 @@
         "spa": 86,
         "spd": 96,
         "spe": 70
-      }
+      },
+      "evoFrom": "hoothoot",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "ledyba",
@@ -6834,7 +7208,11 @@
         "spa": 55,
         "spd": 110,
         "spe": 85
-      }
+      },
+      "evoFrom": "ledyba",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "spinarak",
@@ -6928,7 +7306,11 @@
         "spa": 60,
         "spd": 70,
         "spe": 40
-      }
+      },
+      "evoFrom": "spinarak",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "crobat",
@@ -7056,7 +7438,11 @@
         "spa": 76,
         "spd": 76,
         "spe": 67
-      }
+      },
+      "evoFrom": "chinchou",
+      "evoLevels": [
+        38
+      ]
     },
     {
       "key": "pichu",
@@ -7243,7 +7629,11 @@
         "spa": 80,
         "spd": 105,
         "spe": 40
-      }
+      },
+      "evoFrom": "togepi",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "natu",
@@ -7321,7 +7711,11 @@
         "spa": 95,
         "spd": 70,
         "spe": 95
-      }
+      },
+      "evoFrom": "natu",
+      "evoLevels": [
+        37
+      ]
     },
     {
       "key": "mareep",
@@ -7407,7 +7801,11 @@
         "spa": 115,
         "spd": 90,
         "spe": 55
-      }
+      },
+      "evoFrom": "mareep",
+      "evoLevels": [
+        23
+      ]
     },
     {
       "key": "ampharos",
@@ -7454,7 +7852,12 @@
         "spa": 115,
         "spd": 90,
         "spe": 55
-      }
+      },
+      "evoFrom": "flaaffy",
+      "evoLevels": [
+        23,
+        40
+      ]
     },
     {
       "key": "bellossom",
@@ -7588,7 +7991,11 @@
         "spa": 60,
         "spd": 80,
         "spe": 50
-      }
+      },
+      "evoFrom": "marill",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "sudowoodo",
@@ -7766,7 +8173,11 @@
         "spa": 55,
         "spd": 95,
         "spe": 110
-      }
+      },
+      "evoFrom": "hoppip",
+      "evoLevels": [
+        26
+      ]
     },
     {
       "key": "jumpluff",
@@ -7812,7 +8223,12 @@
         "spa": 55,
         "spd": 95,
         "spe": 110
-      }
+      },
+      "evoFrom": "skiploom",
+      "evoLevels": [
+        26,
+        38
+      ]
     },
     {
       "key": "aipom",
@@ -7942,7 +8358,11 @@
         "spa": 105,
         "spd": 85,
         "spe": 30
-      }
+      },
+      "evoFrom": "sunkern",
+      "evoLevels": [
+        30
+      ]
     },
     {
       "key": "yanma",
@@ -8066,7 +8486,11 @@
         "spa": 65,
         "spd": 65,
         "spe": 35
-      }
+      },
+      "evoFrom": "wooper",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "espeon",
@@ -8471,7 +8895,11 @@
         "spa": 60,
         "spd": 60,
         "spe": 40
-      }
+      },
+      "evoFrom": "pineco",
+      "evoLevels": [
+        41
+      ]
     },
     {
       "key": "dunsparce",
@@ -8681,7 +9109,11 @@
         "spa": 60,
         "spd": 60,
         "spe": 45
-      }
+      },
+      "evoFrom": "snubbull",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "qwilfish",
@@ -8981,7 +9413,11 @@
         "spa": 75,
         "spd": 75,
         "spe": 55
-      }
+      },
+      "evoFrom": "teddiursa",
+      "evoLevels": [
+        40
+      ]
     },
     {
       "key": "slugma",
@@ -9069,7 +9505,11 @@
         "spa": 90,
         "spd": 80,
         "spe": 30
-      }
+      },
+      "evoFrom": "slugma",
+      "evoLevels": [
+        45
+      ]
     },
     {
       "key": "swinub",
@@ -9154,7 +9594,11 @@
         "spa": 60,
         "spd": 60,
         "spe": 50
-      }
+      },
+      "evoFrom": "swinub",
+      "evoLevels": [
+        42
+      ]
     },
     {
       "key": "corsola",
@@ -9270,7 +9714,11 @@
         "spa": 105,
         "spd": 75,
         "spe": 45
-      }
+      },
+      "evoFrom": "remoraid",
+      "evoLevels": [
+        37
+      ]
     },
     {
       "key": "delibird",
@@ -9475,7 +9923,11 @@
         "spa": 110,
         "spd": 80,
         "spe": 95
-      }
+      },
+      "evoFrom": "houndour",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "kingdra",
@@ -9611,7 +10063,11 @@
         "spa": 60,
         "spd": 60,
         "spe": 50
-      }
+      },
+      "evoFrom": "phanpy",
+      "evoLevels": [
+        37
+      ]
     },
     {
       "key": "porygon2",
@@ -9800,7 +10256,11 @@
         "spa": 35,
         "spd": 110,
         "spe": 70
-      }
+      },
+      "evoFrom": "tyrogue",
+      "evoLevels": [
+        36
+      ]
     },
     {
       "key": "smoochum",
@@ -10236,7 +10696,11 @@
         "spa": 95,
         "spd": 100,
         "spe": 61
-      }
+      },
+      "evoFrom": "larvitar",
+      "evoLevels": [
+        30
+      ]
     },
     {
       "key": "tyranitar",
@@ -10285,7 +10749,12 @@
         "spa": 95,
         "spd": 100,
         "spe": 61
-      }
+      },
+      "evoFrom": "pupitar",
+      "evoLevels": [
+        30,
+        50
+      ]
     },
     {
       "key": "lugia",

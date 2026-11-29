@@ -345,6 +345,8 @@ export interface PressureInput {
    * guardiano sconfitto (`boss`): per la stima dell'economia.
    */
   onKills?: (kos: number, xpEach: number, boss: boolean) => void
+  /** Chiamata a fine zona della partita classica dei KO (dopo il guardiano), con i secondi giocati nella zona (senza la lotta). */
+  onZone?: (zone: number, secs: number) => void
 }
 
 export interface PressureResult {
@@ -642,6 +644,7 @@ export function simulateKos(data: GameData, tab: PressureTable, input: PressureI
     // lotta col guardiano: se non regge i suoi colpi nemmeno andandoci prima, la partita finisce lì (i KO fatti contano)
     if (!r.dead && g && survivesBoss(data, tab, g, zone.secs, input, r.hp + rescueBudget(r, input.rt, input.stats.maxHp)) === false) { r.dead = true; r.min = 0 }
     if (!r.dead && g?.xp) input.onKills?.(1, g.xp, true)
+    if (!r.dead) input.onZone?.(z, zone.secs)
     // la zona dopo (e il santuario) si apre con nuovi nemici; i PS restano (gioco)
     newZone(r)
   }

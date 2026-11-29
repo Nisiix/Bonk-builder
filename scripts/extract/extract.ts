@@ -383,6 +383,48 @@ function lineBases(species: Obj[], maxDex: number | null, johto: Set<number>): M
   return out
 }
 
+/**
+ * Evoluzioni nella partita, come il gioco: la linea segue le evoluzioni delle specie (id ≤ maxDex, senza le forme
+ * di Johto); il livello del passo r (da 0) è quello del roster della forma base se lo fissa (evoLevels[r], o
+ * evoLevel per il primo passo e per le linee che si ramificano), altrimenti dal livello di evoluzione della specie
+ * a (assente: 20 dalla forma base, 34 dopo): round(8 + a) tra 16 e 30 se la forma evolve ancora, altrimenti
+ * round(22 + 0,6 a) tra 36 e 50; ogni passo almeno un livello dopo il precedente.
+ */
+function evoLines(species: Obj[], maxDex: number | null, johto: Set<number>, roster: Map<number, Obj>): Map<number, { from?: number; levels: number[] }> {
+  const inDex = (id: unknown) => typeof id === 'number' && id > 0 && (maxDex === null || id <= maxDex)
+  const byId = new Map(species.filter(s => isObj(s) && inDex(s.id)).map(s => [s.id as number, s]))
+  const kids = new Map<number, number[]>()
+  for (const s of byId.values()) {
+    const from = s.evoFrom
+    if (from == null || !inDex(from) || !byId.has(from as number) || johto.has(s.id as number)) continue
+    kids.set(from as number, [...(kids.get(from as number) ?? []), s.id as number])
+  }
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined)
+  const stepLevel = (parent: Obj, child: Obj) => {
+    const a = num(child.evoLevel) ?? (parent.evoStage === 0 ? 20 : 34)
+    return kids.get(child.id as number)?.length ? Math.max(16, Math.min(30, Math.round(8 + a))) : Math.max(36, Math.min(50, Math.round(22 + a * 0.6)))
+  }
+  const out = new Map<number, { from?: number; levels: number[] }>()
+  for (const s of byId.values()) {
+    const chain: Obj[] = [s]
+    for (let x = s; ;) {
+      const p = byId.get(x.evoFrom as number)
+      if (!p || chain.includes(p) || johto.has(x.id as number) || !kids.get(p.id as number)?.includes(x.id as number)) break
+      chain.unshift(p); x = p
+    }
+    const root = roster.get(chain[0]!.id as number)
+    const fixed = Array.isArray(root?.evoLevels) ? (root!.evoLevels as unknown[]) : []
+    const levels: number[] = []
+    for (let r = 1; r < chain.length; r++) {
+      const own = num(fixed[r - 1]) ?? ((r === 1 || root?.branch) && num(root?.evoLevel) !== undefined ? num(root?.evoLevel) : undefined)
+      const lv = own ?? (root?.branch ? 36 : stepLevel(chain[r - 1]!, chain[r]!))
+      levels.push(Math.max(lv, (levels[levels.length - 1] ?? 1) + 1))
+    }
+    out.set(s.id as number, { ...(chain.length > 1 ? { from: chain[chain.length - 2]!.id as number } : {}), levels })
+  }
+  return out
+}
+
 /** Mod per specie: tabella esportata (id → mods, forse `rain`) e regole "passiva + specie" lette come testo. */
 function normSpeciesExtras(raw: Map<number, Obj> | null, rules: PassiveSpeciesRule[], keyById: Map<number, string>, w: Warnings): SpeciesExtra[] {
   const out: SpeciesExtra[] = []
@@ -616,6 +658,15 @@ export function extractGameData(
     const id = c.mons.get(m.key)?.id
     const lb = typeof id === 'number' ? lines.get(id) : undefined
     if (lb) m.lineBase = lb
+  }
+  // Livelli di evoluzione nella partita (gioco: roster, poi livello della specie con la formula di runEvolution)
+  const evo = evoLines((d.species ?? []).filter(isObj), c.maxDex, new Set(c.forms ?? []), c.roster)
+  for (const m of allMons) {
+    const id = c.mons.get(m.key)?.id
+    const e = typeof id === 'number' ? evo.get(id) : undefined
+    const from = e?.from !== undefined ? keyById.get(e.from) : undefined
+    if (from) m.evoFrom = from
+    if (e?.levels.length && from) m.evoLevels = e.levels
   }
   if (allMons.length && !allMons.some(m => m.lineBase)) w.add('statistiche della linea evolutiva non calcolabili (pokemon.json mancante?): uso le statistiche della specie')
   const maps = normMaps(c.maps, d.species, allMons, w)

@@ -180,7 +180,7 @@ export const NEUTRAL_STATS: Readonly<Partial<Record<StatKey, string>>> = {
   projSpeed: 'velocità dei proiettili',
 }
 /** Statistiche di economia: aiutano a completare la build prima (oro → Poké Ball, esperienza → livelli). */
-export const ECONOMY_STATS: Readonly<Partial<Record<StatKey, string>>> = { gold: 'Pokédólares', xpGain: 'esperienza' }
+export const ECONOMY_STATS: Readonly<Partial<Record<StatKey, string>>> = { gold: 'Pokédollari', xpGain: 'esperienza' }
 /** La fortuna conta anche nell'economia (Poké Ball più economiche): voce di economia in più. */
 const LUCK_ECONOMY = 'fortuna: Poké Ball più economiche'
 export const NEUTRAL_PREFIX = 'nessun effetto in combattimento'

@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest'
 import { RUNTIME_EFFECTS } from '../../data/runtime-effects'
 import { ECONOMY_PREFIX, NEUTRAL_PREFIX, collectEffects, expectedRarity, luckRarityBonus, statReasons } from '../../src/engine/effects'
-import { chestCost, chestCurve, chestsAffordable, economyWarnings, levelFromXp, xpToNext } from '../../src/engine/economy'
+import { categoryLines, chestCost, chestCurve, chestsAffordable, economyWarnings, levelFromXp, xpToNext } from '../../src/engine/economy'
 import { evaluate } from '../../src/engine/objectives'
 import { dynMul } from '../../src/engine/runtime'
 import type { Dyn } from '../../src/engine/runtime'
@@ -45,7 +45,7 @@ describe('categorie delle etichette', () => {
   test('statistiche: neutre, di economia, valutate e non valutate', () => {
     expect(statReasons([{ stat: 'pickupRange', add: 1 }]).neutral).toBe(`${NEUTRAL_PREFIX}: raggio di raccolta`)
     expect(statReasons([{ stat: 'pickupRange', add: 1 }]).unmodeled).toBeNull()
-    expect(statReasons([{ stat: 'gold', mul: 1.2 }]).economy).toBe(`${ECONOMY_PREFIX} (Pokédólares)`)
+    expect(statReasons([{ stat: 'gold', mul: 1.2 }]).economy).toBe(`${ECONOMY_PREFIX} (Pokédollari)`)
     expect(statReasons([{ stat: 'xpGain', mul: 1.2 }]).economy).toContain('esperienza')
     // fortuna: valutata (rarità attesa) e anche di economia (Poké Ball)
     expect(statReasons([{ stat: 'luck', add: 5 }]).unmodeled).toBeNull()
@@ -61,6 +61,16 @@ describe('categorie delle etichette', () => {
     expect(r.economy.map(u => u.source).sort()).toEqual(['amulet-coin', 'c-coin', 'c-coin'])
     expect(r.unmodeled.map(u => u.source)).toEqual(['soda-pop'])
     expect(r.unmodeled[0]!.reason).toMatch(/scivolata/)
+  })
+  test('righe della UI: nome e dettagli, senza ripetere la categoria (è nel titolo)', () => {
+    const lines = categoryLines([
+      { source: 'a', reason: `${ECONOMY_PREFIX} (esperienza, Pokédollari)` },
+      { source: 'b', reason: `${NEUTRAL_PREFIX}: raggio di raccolta` },
+      { source: 'c', reason: `${ECONOMY_PREFIX}: Poké Ball più economiche` },
+      { source: 'c', reason: `${ECONOMY_PREFIX} (Pokédollari)` },
+    ], k => k.toUpperCase())
+    expect(lines).toEqual(['A (esperienza, Pokédollari)', 'B (raggio di raccolta)', 'C (Poké Ball più economiche; Pokédollari)'])
+    expect(lines.join(' ')).not.toContain('economia')
   })
   test('il punteggio espone neutri ed economia separati', () => {
     const e = ev({ items: { honey: 1, 'amulet-coin': 1 } })
@@ -143,8 +153,10 @@ describe('economia', () => {
     const a = ev({ items: { 'amulet-coin': 1 } }).econ!, b = ev({}).econ!
     expect(a.gold).toBeGreaterThan(b.gold)
     expect(a.bought).toBeGreaterThanOrEqual(b.bought)
-    expect(economyWarnings({ gold: 0, bought: 0, free: 2, itemsNeeded: 6, level: 50, completed: true })[0]).toMatch(/Poké Ball/)
-    expect(economyWarnings({ gold: 0, bought: 10, free: 12, itemsNeeded: 6, level: 20, completed: true })[0]).toMatch(/Livello/)
-    expect(economyWarnings({ gold: 0, bought: 10, free: 12, itemsNeeded: 6, level: 50, completed: true })).toEqual([])
+    expect(economyWarnings({ gold: 0, bought: 0, free: 2, itemsNeeded: 6, level: 50, completed: true, zones: [] })[0]).toMatch(/Poké Ball/)
+    expect(economyWarnings({ gold: 0, bought: 10, free: 12, itemsNeeded: 6, level: 20, completed: true, zones: [] })[0]).toMatch(/Livello/)
+    expect(economyWarnings({ gold: 0, bought: 10, free: 12, itemsNeeded: 6, level: 50, completed: true, zones: [] })).toEqual([])
+    // il livello di confronto è quello della build (dalla partita stimata per i KO)
+    expect(economyWarnings({ gold: 0, bought: 10, free: 12, itemsNeeded: 6, level: 50, completed: true, zones: [] }, 60)[0]).toMatch(/sotto il 60/)
   })
 })

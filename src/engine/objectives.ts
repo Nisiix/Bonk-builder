@@ -14,7 +14,8 @@ import {
   difficultyOf, endlessTable, pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
 } from './pressure'
 import type { PressureInput, PressureResult } from './pressure'
-import { economyEstimate } from './economy'
+import { economyEstimate, economyParts } from './economy'
+import type { EconomyParts } from './economy'
 import type { EconomyEstimate } from './economy'
 import { MOVE_LEVEL } from './stats'
 import type { Build, FusionDef, GameData, MoveDef, Objective, StatBlock } from './types'
@@ -357,8 +358,8 @@ export const KO_DEATH: DeathGuide = { penalty: DEATH_PENALTY, weight: 1 }
  *   si perde solo il premio (simulateKos la dà per completata).
  * - Sopravvivenza (classifica della modalità senza fine): ln(secondi sopravvissuti).
  * - Speedrun: −ln(secondi della corsa); se si muore, DEATH_PENALTY in meno più ln(frazione di corsa sopravvissuta).
- * Sempre + RUN_TIEBREAK × margine. `guide` (solo KO) cambia penalità e peso della frazione sopravvissuta delle
- * corse in cui si muore: serve solo a guidare la ricerca dell'ottimizzatore, il punteggio mostrato usa KO_DEATH.
+ * Sempre + RUN_TIEBREAK × margine. `guide` (KO e Speedrun) cambia penalità e peso della frazione sopravvissuta
+ * delle corse in cui si muore: serve solo a guidare la ricerca dell'ottimizzatore, il punteggio mostrato usa KO_DEATH.
  */
 export function runScore(r: PressureResult, objective: Objective, classicSec: number, guide: DeathGuide = KO_DEATH): number {
   const ln = (x: number) => Math.log(Math.max(x, 1e-6))
@@ -369,7 +370,7 @@ export function runScore(r: PressureResult, objective: Objective, classicSec: nu
     return (r.completed ? kos : kos - guide.penalty + guide.weight * ln(Math.min(1, r.survivedSec / classicSec))) + tie
   }
   const run = Number.isFinite(r.runSec) ? r.runSec! : 1e9
-  return (r.completed ? -ln(run) : -ln(run) - DEATH_PENALTY + ln(r.survivedSec / run)) + tie
+  return (r.completed ? -ln(run) : -ln(run) - guide.penalty + guide.weight * ln(r.survivedSec / run)) + tie
 }
 
 /**
@@ -487,6 +488,12 @@ export function evaluate(build: Build, data: GameData, objective: Objective): Sc
 export function economyOf(build: Build, data: GameData, objective: Objective): EconomyEstimate | null {
   const c = compute(build, data, objective)
   return c.input && build.map ? economyEstimate(build, data, c.input, c.input.stats as StatBlock) : null
+}
+
+/** Punteggio della modalità e zone della partita dei KO con la build (fasi della build, vedi phases.ts). */
+export function phaseProbe(build: Build, data: GameData, objective: Objective): { total: number; econ: EconomyParts | null } {
+  const c = compute(build, data, objective)
+  return { total: c.total, econ: c.input && build.map ? economyParts(build, data, c.input, c.input.stats as StatBlock) : null }
 }
 
 /** Effetti raccolti della build (in cache con le statistiche). */

@@ -8,6 +8,13 @@ export interface Mon { key: string; name: string; types: [PkType] | [PkType, PkT
    * la linea si ramifica; le evoluzioni di Johto sono forme a parte e non contano). Assente = `base`.
    */
   lineBase?: BaseStats
+  /** Pre-evoluzione nella linea della partita (chiave), se c'è. */
+  evoFrom?: string
+  /**
+   * Livelli a cui la linea evolve nella partita fino a questa forma (uno per evoluzione, dalla forma base): dal
+   * roster del gioco se li fissa, altrimenti dalla formula del gioco sul livello di evoluzione della specie.
+   */
+  evoLevels?: number[]
 }
 export type MoveClass = 'physical'|'special';
 export interface MoveDef { key: string; name: string; type: PkType; type2?: PkType; cls: MoveClass; arch: 'strike'|'lob'|'wave'|'fusion'|'weather'|'buff'|'barrage'|'meteor'|'vortex'|'boomerang'|'cone'|'dash'|'nova'|'spin'|'bolt'|'homing'|'aura'|'beam'|'smite'|'drain'|'orbit'|'chain'|'random'|'orb'|'trail'|'trap'; dmg: number; cd: number; count: number; area: number; speed: number; dur: number; pierce: number; status: string|null; statusChance: number; drain: number; critBonus: number; flinch: number; power: number

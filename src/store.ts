@@ -83,6 +83,9 @@ const scoreSchema = z.object({
   economy: z.array(z.object({ source: z.string(), reason: z.string() })).default([]),
   econ: z.object({
     gold: z.number(), bought: z.number(), free: z.number(), itemsNeeded: z.number(), level: z.number(), completed: z.boolean(),
+    zones: z.array(z.object({
+      zone: z.number(), endSec: z.number(), kills: z.number(), gold: z.number(), bought: z.number(), free: z.number(), level: z.number(),
+    })).default([]),
   }).optional(),
   estimated: z.boolean(),
   estimatedSources: z.array(z.string()),
@@ -103,6 +106,15 @@ const resultSchema = z.object({
   alternatives: z.array(z.object({ build: buildSchema, score: scoreSchema })),
   // Obbligatorio: un piano salvato senza l'elenco degli esclusi sembrerebbe completo, quindi si scarta.
   excluded: z.array(z.object({ source: z.string(), reason: z.string() })),
+  // Fasi della build e livello usato (piani salvati prima del Round 8: senza fasi, livello dato).
+  phases: z.array(z.object({
+    key: z.enum(['inizio', 'meta', 'fine']), untilSec: z.number(), level: z.number(), monKey: z.string(),
+    moves: z.array(z.object({ key: z.string(), level: z.number() })), unions: z.array(z.tuple([z.string(), z.string()])),
+    fusionStars: z.record(z.string(), z.number()), items: z.record(z.string(), z.number()), relics: z.array(z.string()),
+    vitamins: z.record(z.string(), z.number()), economy: z.array(z.string()), balls: z.number(), survives: z.boolean(),
+    notes: z.array(z.string()),
+  })).default([]),
+  levelBasis: z.object({ requested: z.number(), used: z.number(), reached: z.number().nullable(), fromRun: z.boolean() }).optional(),
 })
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
@@ -214,6 +226,8 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       // Build di fine partita: Pokémon cresciuto, Laboratorio al massimo (quindi anche la 4ª mossa).
       const req: OptimizeRequest = {
         monKey: state.monKey, objective: state.objective, level: ENDGAME_LEVEL, fourthSlot: true, labMax: true,
+        // KO: livello dalla partita stimata (punto fisso con le bajas della build), ENDGAME_LEVEL fa da partenza
+        levelFromRun: true,
         ...(state.map ? { map: state.map } : {}),
         // la modalità senza fine del gioco è sempre a difficoltà Normale
         ...(state.difficulty && state.objective !== 'survival' ? { difficulty: state.difficulty } : {}),

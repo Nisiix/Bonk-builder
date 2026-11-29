@@ -1,6 +1,6 @@
 /**
  * Stima dell'economia di una partita classica con la build (numeri del gioco dai bundle, parafrasati):
- * - oro: ogni baja aggiunge 0,2 × Pokédólares × peso del nemico (le monete cadono a unità intere);
+ * - oro: ogni baja aggiunge 0,2 × Pokédollari × peso del nemico (le monete cadono a unità intere);
  * - Poké Ball del mapa: prezzo = round(18 × q(comprate) × (1 − min(0,25, fortuna / 400)) × (1 − min(0,4, 0,08 ×
  *   Pepita Grande)) × Reliquie), con q(n) = (1,22^n + t(n) / 30) × 1,12^max(0, n − 12) e t(n) = 35 n, +300 (n − 10)
  *   oltre 10, +550 (n − 20) oltre 20, +1200 (n − 30) oltre 30, +2400 (n − 30) oltre 40, +4500 (n − 30) oltre 50;
@@ -14,9 +14,10 @@
  * rocce d'oro, eventi, negozio di Meowth, caramelle di Alfa ed eventi, e la grandezza del mapa (il gioco scala
  * il numero di Poké Ball con l'area del mapa: qui area 1).
  */
-import { pressureTable, simulateKos, CLASSIC_ZONES, DEFAULT_TIER } from './pressure'
+import { bossFightSeconds, pressureTable, simulateKos, CLASSIC_ZONES, DEFAULT_TIER } from './pressure'
 import type { PressureInput } from './pressure'
 import { ENDGAME_LEVEL } from './stats'
+import { ECONOMY_PREFIX, NEUTRAL_PREFIX } from './effects'
 import type { Build, GameData, StatBlock } from './types'
 
 export const GOLD_PER_KILL = 0.2
@@ -27,8 +28,21 @@ export const FREE_CHESTS_PER_ZONE = 3
 export const ELITE_CHESTS_PER_ZONE = 1
 export const DOWSING_CHESTS = 2
 
+/** Stato a fine zona (dopo il guardiano), cumulato dall'inizio della partita. */
+export interface ZoneEconomy {
+  /** Zona (0 = prima). */
+  zone: number
+  /** Secondi dall'inizio della partita: zone giocate più le lotte coi guardiani. */
+  endSec: number
+  kills: number
+  gold: number
+  /** Poké Ball aperte fin qui: comprate e gratis. */
+  bought: number; free: number
+  level: number
+}
+
 export interface EconomyEstimate {
-  /** Pokédólares guadagnati con le bajas. */
+  /** Pokédollari guadagnati con le bajas. */
   gold: number
   /** Poké Ball comprate con quell'oro e gratis (Super Ball e prima élite). */
   bought: number; free: number
@@ -38,6 +52,8 @@ export interface EconomyEstimate {
   level: number
   /** La partita della stima finisce viva. */
   completed: boolean
+  /** Stato a fine di ogni zona giocata (al più CLASSIC_ZONES; meno se si muore prima del guardiano). */
+  zones: ZoneEconomy[]
 }
 
 /** Moltiplicatore del prezzo per Poké Ball comprate (gioco). */
@@ -58,13 +74,7 @@ export function chestCost(n: number, luck: number, nuggets: number, relicMul = 1
 
 /** Poké Ball comprabili con `gold` (al più `available`). */
 export function chestsAffordable(gold: number, luck: number, nuggets: number, relicMul: number, available: number): number {
-  let n = 0, spent = 0
-  while (n < available) {
-    const c = chestCost(n, luck, nuggets, relicMul)
-    if (spent + c > gold) break
-    spent += c; n++
-  }
-  return n
+  return chestsAffordableFrom(0, gold, luck, nuggets, relicMul, available).count
 }
 
 /** Esperienza per salire dal livello `L` (gioco). */
@@ -77,56 +87,127 @@ export function levelFromXp(xp: number): number {
   return L
 }
 
-/** Stima dell'economia della partita classica della build (null senza mappa o tabella). */
-export function economyEstimate(build: Build, data: GameData, input: PressureInput, s: StatBlock): EconomyEstimate | null {
+/**
+ * Una zona della partita giocata con una build: secondi (zona e lotta col guardiano), bajas, oro ed esperienza
+ * (già × esperienza della build × difficoltà) della zona, e i parametri della build per i prezzi delle Poké Ball.
+ */
+export interface ZonePart {
+  zone: number; secs: number; kills: number; gold: number; xp: number
+  luck: number; nuggets: number; clover: number; dowsing: number
+}
+
+/** Zone giocate con la build (fino al terzo guardiano) e totali, anche della zona in cui si muore. */
+export interface EconomyParts { parts: ZonePart[]; kills: number; gold: number; xp: number; completed: boolean }
+
+/** Simulazione dei KO con la build, zona per zona (null senza mappa o tabella). */
+export function economyParts(build: Build, data: GameData, input: PressureInput, s: StatBlock): EconomyParts | null {
   if (!build.map) return null
   const tab = pressureTable(data, build.map, build.difficulty ?? DEFAULT_TIER)
   if (!tab) return null
   // solo le 3 zone (fino al terzo guardiano): oltre, nel santuario e nella Prórroga, la build è già fatta
-  let kills = 0, xp = 0, guardians = 0
+  let kills = 0, xp = 0, guardians = 0, k0 = 0, x0 = 0
+  const goldMul = GOLD_PER_KILL * Math.max(0, s.gold)
+  const xpMul = Math.max(0, s.xpGain) * tab.diff.xpMult
+  const params = {
+    luck: s.luck, nuggets: build.items['big-nugget'] ?? 0, dowsing: Math.max(0, build.items['dowsing-machine'] ?? 0),
+    clover: build.relics.includes('u-clover') ? 1 - (data.relics.find(r => r.key === 'u-clover')?.params.chest ?? 0) : 1,
+  }
+  const parts: ZonePart[] = []
   const res = simulateKos(data, tab, {
     ...input,
     onKills: (k, each, boss) => { if (guardians >= CLASSIC_ZONES) return; kills += boss ? 0 : k; xp += k * each; if (boss) guardians++ },
+    onZone: (z, secs) => {
+      const g = tab.guardians?.[z]
+      const fight = g ? bossFightSeconds(data, g, tab.tier, input.stats.difficulty, input.meterDps ?? 0, input.bossDps ?? 0) : 0
+      parts.push({ zone: z, secs: secs + (Number.isFinite(fight) ? fight : 0), kills: kills - k0, gold: (kills - k0) * goldMul, xp: (xp - x0) * xpMul, ...params })
+      k0 = kills; x0 = xp
+    },
   })
-  const gold = kills * GOLD_PER_KILL * Math.max(0, s.gold)
-  const totalXp = xp * Math.max(0, s.xpGain) * tab.diff.xpMult
-  const dowsing = Math.max(0, build.items['dowsing-machine'] ?? 0)
-  const available = CLASSIC_ZONES * CHESTS_PER_ZONE + DOWSING_CHESTS * dowsing * (CLASSIC_ZONES - 1)
-  const clover = build.relics.includes('u-clover') ? 1 - (data.relics.find(r => r.key === 'u-clover')?.params.chest ?? 0) : 1
-  const bought = chestsAffordable(gold, s.luck, build.items['big-nugget'] ?? 0, clover, available)
-  return {
-    gold, bought, free: CLASSIC_ZONES * (FREE_CHESTS_PER_ZONE + ELITE_CHESTS_PER_ZONE),
-    itemsNeeded: Object.values(build.items).reduce((a, c) => a + Math.max(0, c), 0),
-    level: levelFromXp(totalXp), completed: res.completed,
-  }
-}
-
-/** Avvisi dell'economia per il piano (italiano); vuoto se la partita stimata basta. */
-export function economyWarnings(e: EconomyEstimate): string[] {
-  const out: string[] = []
-  const balls = e.bought + e.free
-  if (e.itemsNeeded > balls) out.push(`La build ha ${e.itemsNeeded} strumenti, ma la partita stimata apre circa ${balls} Poké Ball (${e.bought} comprate, ${e.free} gratis): mancano strumenti, servono oro, fortuna o altre fonti (negozio, eventi).`)
-  if (e.level < ENDGAME_LEVEL) out.push(`Livello stimato a fine partita ${e.level}, sotto il ${ENDGAME_LEVEL} usato per la build: meno scelte di livello e meno crescita.`)
-  return out
+  return { parts, kills, gold: kills * goldMul, xp: xp * xpMul, completed: res.completed }
 }
 
 /**
- * Righe delle categorie neutra e di economia per la UI: «nome (motivo)», senza doppioni. `name` traduce la
- * sorgente (chiave) nel nome mostrato.
+ * Stato a fine di ogni zona da zone giocate anche con build diverse (una per zona, in ordine). Le Poké Ball di una
+ * zona si comprano solo in quella zona (14, più 2 per Zahorí dalla zona dopo), con l'oro avanzato e quello della
+ * zona; il prezzo sale con tutte quelle comprate nella partita.
+ */
+export function foldZones(parts: ZonePart[]): ZoneEconomy[] {
+  let t = 0, kills = 0, gold = 0, xp = 0, bought = 0, spent = 0
+  return parts.map(p => {
+    t += p.secs; kills += p.kills; gold += p.gold; xp += p.xp
+    const here = CHESTS_PER_ZONE + (p.zone > 0 ? DOWSING_CHESTS * p.dowsing : 0)
+    const n = chestsAffordableFrom(bought, gold - spent, p.luck, p.nuggets, p.clover, here)
+    spent += n.spent; bought += n.count
+    return { zone: p.zone, endSec: t, kills, gold, bought, free: (p.zone + 1) * (FREE_CHESTS_PER_ZONE + ELITE_CHESTS_PER_ZONE), level: levelFromXp(xp) }
+  })
+}
+
+/** Stima dell'economia della partita classica della build (null senza mappa o tabella), zona per zona (foldZones). */
+export function economyEstimate(build: Build, data: GameData, input: PressureInput, s: StatBlock): EconomyEstimate | null {
+  const e = economyParts(build, data, input, s)
+  if (!e) return null
+  const zones = foldZones(e.parts)
+  const last = zones[zones.length - 1]
+  // morte prima di un guardiano: l'oro della zona incompleta conta, e le sue Poké Ball gratis si aprono
+  const reached = Math.min(CLASSIC_ZONES, zones.length + (e.completed || e.kills <= (last?.kills ?? 0) ? 0 : 1))
+  return {
+    gold: e.gold, bought: last?.bought ?? 0, free: reached * (FREE_CHESTS_PER_ZONE + ELITE_CHESTS_PER_ZONE),
+    itemsNeeded: Object.values(build.items).reduce((a, c) => a + Math.max(0, c), 0),
+    level: levelFromXp(e.xp), completed: e.completed, zones,
+  }
+}
+
+/** Poké Ball comprabili dopo averne comprate `already`, con `gold` (al più `available`), e oro speso. */
+export function chestsAffordableFrom(already: number, gold: number, luck: number, nuggets: number, relicMul: number, available: number): { count: number; spent: number } {
+  let n = 0, spent = 0
+  while (n < available) {
+    const c = chestCost(already + n, luck, nuggets, relicMul)
+    if (spent + c > gold) break
+    spent += c; n++
+  }
+  return { count: n, spent }
+}
+
+/** Avvisi dell'economia per il piano (italiano), per una build al livello `buildLevel`; vuoto se la partita stimata basta. */
+export function economyWarnings(e: EconomyEstimate, buildLevel: number = ENDGAME_LEVEL): string[] {
+  const out: string[] = []
+  const balls = e.bought + e.free
+  if (e.itemsNeeded > balls) out.push(`La build ha ${e.itemsNeeded} strumenti, ma la partita stimata apre circa ${balls} Poké Ball (${e.bought} comprate, ${e.free} gratis): mancano strumenti, servono oro, fortuna o altre fonti (negozio, eventi).`)
+  if (e.level < buildLevel) out.push(`Livello stimato a fine partita ${e.level}, sotto il ${buildLevel} usato per la build: meno scelte di livello e meno crescita.`)
+  return out
+}
+
+/** Motivo senza il nome della categoria («economia: …», «nessun effetto in combattimento: …»), già nel titolo del riquadro. */
+export function categoryDetail(reason: string): string {
+  for (const p of [ECONOMY_PREFIX, NEUTRAL_PREFIX]) {
+    if (!reason.startsWith(p)) continue
+    const rest = reason.slice(p.length).trim()
+    if (rest.startsWith(':')) return rest.slice(1).trim()
+    if (rest.startsWith('(') && rest.endsWith(')')) return rest.slice(1, -1).trim()
+    return rest
+  }
+  return reason
+}
+
+/**
+ * Righe delle categorie neutra e di economia per la UI: «nome (dettagli)», una per sorgente, senza ripetere la
+ * categoria (è nel titolo). `name` traduce la sorgente (chiave) nel nome mostrato.
  */
 export function categoryLines(entries: { source: string; reason: string }[], name: (source: string) => string): string[] {
-  const out: string[] = []
+  const by = new Map<string, string[]>()
   for (const u of entries) {
-    const line = `${name(u.source)} (${u.reason})`
-    if (!out.includes(line)) out.push(line)
+    const list = by.get(u.source) ?? []
+    const d = categoryDetail(u.reason)
+    if (d && !list.includes(d)) list.push(d)
+    by.set(u.source, list)
   }
-  return out
+  return [...by].map(([src, ds]) => (ds.length ? `${name(src)} (${ds.join('; ')})` : name(src)))
 }
 
 /** Righe della scheda per la stima dell'economia (italiano). */
 export function economyRows(e: EconomyEstimate): { label: string; value: string }[] {
   return [
     { label: 'Poké Ball aperte (stima)', value: `${e.bought + e.free} (${e.bought} comprate con ${Math.round(e.gold).toLocaleString('it-IT')} ₽, ${e.free} gratis) per ${e.itemsNeeded} strumenti` },
-    { label: 'Livello raggiunto (stima)', value: `${e.level} (raccogliendo tutta l'esperienza delle bajas)` },
+    { label: 'Livello raggiunto (stima)', value: `${e.level} (raccogliendo tutta l'esperienza dei nemici sconfitti)` },
   ]
 }

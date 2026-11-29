@@ -87,12 +87,14 @@ export function growthStage(level: number, evoStage = 0, pendingEvo = false): nu
 }
 
 /**
- * Livello usato per la build di fine partita: quello tipico alla fine di una partita classica (3 zone).
- * Nei bundle non c'è un tetto di livello né l'esperienza di una partita: c'è solo la curva (esperienza per
- * livello = round(8 + 5,5 L + L^1,8), cioè circa 15.000 in tutto fino al 40 e 27.000 fino al 50) e le sfide
- * (giornaliera "livello 22", settimanale "livello 30", trofei "livello 30" e "livello 50" con la ricompensa
- * più alta). Senza un dato migliore si usa 40 (decisione del progetto). Conta per la crescita (Madurez a 24 e
- * 44) e per le scelte di livello disponibili (una per livello).
+ * Livello della build di fine partita per Speedrun e Sopravvivenza, e punto di partenza dei KO. Curva del gioco:
+ * esperienza per livello = round(8 + 5,5 L + L^1,8), nessun tetto di livello nella partita classica (la modalità
+ * senza fine moltiplica l'esperienza richiesta con la sua curva). Con l'esperienza dei nemici del gioco (Round 8,
+ * vedi economy.ts) una build che sconfigge tutto e resta in ogni zona fino allo sciame finale arriva molto più in
+ * alto (circa Nv. 38 già a fine zona 1 col Laboratorio al massimo): per i KO, che giocano proprio così, il livello
+ * viene dalla partita stimata (punto fisso, vedi optimize con levelFromRun). Lo Speedrun non resta nelle zone e la
+ * Sopravvivenza ha la sua curva: lì resta 40 (decisione del progetto). Conta per la crescita (Madurez a 24 e 44) e
+ * per le scelte di livello disponibili (una per livello).
  */
 export const ENDGAME_LEVEL = 40
 

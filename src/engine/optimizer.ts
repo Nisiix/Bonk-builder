@@ -3,6 +3,8 @@ import type { Unmodeled } from './effects'
 import { KO_DEATH, MAX_UNIONS, evaluate, moveLevelOf, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { DeathGuide, ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
+import { planPhases } from './phases'
+import type { BuildPhase } from './phases'
 import { MOVE_LEVEL } from './stats'
 import type { Build, GameData, ItemDef, Objective, RelicDef, VitaminDef } from './types'
 
@@ -20,6 +22,11 @@ export interface OptimizeRequest {
   /** Strumenti già posseduti: entrano nella build con almeno 1 copia ciascuno e non vengono mai tolti. */
   ownedItems?: string[]
   beamWidth?: number
+  /**
+   * KO: il livello della build finale è quello raggiunto a fine zona 3 dal percorso delle fasi (punto fisso con le
+   * bajas della build stessa, vedi optimize) invece di `level`, che fa da punto di partenza.
+   */
+  levelFromRun?: boolean
 }
 
 export interface PlanStep { order: number; kind: 'move' | 'union' | 'item' | 'relic' | 'vitamin'; key: string; why: string }
@@ -35,6 +42,10 @@ export interface OptimizeResult {
    * contare. Mai nella build finale; deduplicati, ordinati per sorgente e motivo.
    */
   excluded: Unmodeled[]
+  /** Fasi della build (Inizio, Metà, Fine partita), vedi phases.ts; vuoto senza mappa. */
+  phases: BuildPhase[]
+  /** Livello della build finale: dato nella richiesta o dal punto fisso dei KO (levelFromRun). */
+  levelBasis: { requested: number; used: number; reached: number | null; fromRun: boolean }
 }
 
 /**
@@ -161,6 +172,9 @@ interface Ctx {
   guide: DeathGuide
   /** Candidati esclusi perché non valutabili (vedi OptimizeResult.excluded), per chiave sorgente+motivo. */
   excluded: Map<string, Unmodeled>
+  /** Strumenti e Reliquie passati dalla potatura in qualche completamento: candidati degli scambi (polish). */
+  itemPool: Set<string>
+  relicPool: Set<string>
 }
 
 const cmp = (a: State, b: State): number =>
@@ -373,6 +387,7 @@ function complete(ctx: Ctx, seeds: State[], width: number): State[] {
   // Strumenti, per rarità decrescente: per ogni strumento, 0..k copie aggiunte.
   const items = rank(ctx, beam, data.items, (s, it) => addItem(s, it, 1), ITEM_CANDIDATES)
     .sort((a, b) => (b.rarity - a.rarity) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  for (const it of items) ctx.itemPool.add(it.key)
   for (const it of items) {
     const pool = seed(beam)
     for (const p of beam) for (let n = 1; ; n++) {
@@ -385,6 +400,7 @@ function complete(ctx: Ctx, seeds: State[], width: number): State[] {
 
   // Reliquie: fino a MAX_RELICS distinte, una per giro (tenere il genitore = fermarsi).
   const relics = rank(ctx, beam, data.relics, addRelic, RELIC_CANDIDATES)
+  for (const r of relics) ctx.relicPool.add(r.key)
   for (let round = 0; round < MAX_RELICS; round++) {
     const pool = seed(beam)
     for (const p of beam) for (const r of relics) { const d = addRelic(p, r); if (d) offer(ctx, pool, d) }
@@ -527,6 +543,80 @@ function refine(ctx: Ctx, s: State): State {
   return cur
 }
 
+/** Stati con chiave distinta (il primo di ciascuna), nell'ordine dato. */
+function dedupe(xs: State[]): State[] {
+  const seen = new Set<string>()
+  return xs.filter(s => (seen.has(s.key) ? false : (seen.add(s.key), true)))
+}
+
+/** Strutture ricompletate in reseed. */
+export const RESEED_TOP = 2
+
+/**
+ * Ricompletamento: nelle fasi di strumenti e Reliquie le scelte di livello sono ancora provvisorie (★1, nessuna
+ * vitamina), quindi una build incompleta che muore fa sembrare migliori gli strumenti che la salvano più di quelli
+ * che servono alla build completa. Qui si riparte dalle migliori build complete (insiemi di mosse diversi) con le
+ * loro scelte di livello, senza strumenti né Reliquie (tranne quelli posseduti), e si rifanno le fasi.
+ */
+function reseed(ctx: Ctx, finals: State[], width: number, owned: string[]): State[] {
+  const seen = new Set<string>()
+  const seeds: State[] = []
+  for (const s of finals) {
+    const ms = s.moves.join(',') + '|' + s.unions.map(u => u.join('+')).join(',')
+    if (seen.has(ms)) continue
+    seen.add(ms)
+    const d: Draft = { ...s, items: Object.fromEntries(owned.map(k => [k, 1])), copies: owned.length, relics: [] }
+    seeds.push(finish(ctx, d, keyOf(d)))
+    if (seeds.length === RESEED_TOP) break
+  }
+  return seeds.length ? complete(ctx, seeds.sort(cmp), width) : []
+}
+
+/** Build complete con gli scambi di polish (le prime). */
+export const POLISH_TOP = 2
+/** Passate massime degli scambi di polish. */
+export const POLISH_PASSES = 4
+
+/**
+ * Scambi locali su una build completa (scelte di livello fisse): una copia di uno strumento al posto di un'altra
+ * (o in uno slot libero), una Reliquia al posto di un'altra, tra i candidati passati dalla potatura; si tiene lo
+ * scambio migliore finché il punteggio sale. Gli strumenti posseduti restano con almeno una copia.
+ */
+function polish(ctx: Ctx, s: State, owned: string[]): State {
+  const items = [...ctx.itemPool].map(k => ctx.data.items.find(i => i.key === k)!).filter(Boolean)
+  const relics = [...ctx.relicPool]
+  const keep = new Set(owned)
+  let cur = s
+  for (let pass = 0; pass < POLISH_PASSES; pass++) {
+    let best: State | null = null
+    const tryD = (d: Draft) => { const st = finish(ctx, d, keyOf(d)); if (st.score > (best ? best.score : cur.score + EPS)) best = st }
+    const outs: (string | null)[] = [...Object.keys(cur.items).filter(k => cur.items[k]! > (keep.has(k) ? 1 : 0)), ...(cur.copies < MAX_ITEM_COPIES ? [null] : [])]
+    for (const out of outs) {
+      const base: Draft = out ? { ...cur, items: dropCopy(cur.items, out), copies: cur.copies - 1 } : cur
+      for (const it of items) {
+        if (it.key === out) continue
+        const d = addItem(base as State, it, 1)
+        if (d) tryD(d)
+      }
+    }
+    for (const out of cur.relics) {
+      for (const r of relics) {
+        if (cur.relics.includes(r)) continue
+        tryD({ ...cur, relics: cur.relics.filter(x => x !== out).concat(r).sort() })
+      }
+    }
+    if (cur.relics.length < MAX_RELICS) for (const r of relics) if (!cur.relics.includes(r)) tryD({ ...cur, relics: insertSorted(cur.relics, r) })
+    if (!best) break
+    cur = best
+  }
+  return cur
+}
+
+const dropCopy = (items: Record<string, number>, k: string): Record<string, number> => {
+  const { [k]: n = 0, ...rest } = items
+  return n > 1 ? { ...rest, [k]: n - 1 } : rest
+}
+
 /** Blocchi di livelli di mossa provati insieme in allocate (più il resto fino al massimo). */
 export const MOVE_BULK = [1, 2, 4]
 
@@ -606,21 +696,50 @@ function planSteps(data: GameData, build: Build, score: ScoreBreakdown, objectiv
  * stati secondo scoreTotal; pareggi risolti con meno elementi, poi chiave canonica (deterministico).
  */
 export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
+  const slots = (req.fourthSlot || req.labMax) ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS
+  const phasesOf = (r: SearchResult) => planPhases(data, r.build, req.objective, slots, MAX_ITEM_COPIES)
+  let r = optimizeAt(data, req)
+  let ph = phasesOf(r)
+  const fromRun = !!req.levelFromRun && req.objective === 'damage' && ph.reached !== null
+  if (fromRun) {
+    // Punto fisso del livello (KO): la build al livello L deve arrivare al livello L a fine zona 3 con le sue fasi.
+    // Si ricerca al livello raggiunto (al più LEVEL_PASSES volte): una build più forte fa più KO, quindi il
+    // livello raggiunto resta di solito ≥ quello usato; sotto, si ricerca al livello più basso.
+    // Se il livello raggiunto è più alto ma la build non usa già tutte le scelte di livello, altri livelli non
+    // cambierebbero le scelte: ci si ferma (il livello usato resta raggiungibile).
+    for (let pass = 0; pass < LEVEL_PASSES && ph.reached !== null && ph.reached !== r.build.level; pass++) {
+      if (pass > 0 && ph.reached > r.build.level && buildPicks(r.build) < levelUps(r.build.level)) break
+      r = optimizeAt(data, { ...req, level: ph.reached })
+      ph = phasesOf(r)
+    }
+  }
+  return { ...r, phases: ph.phases, levelBasis: { requested: req.level, used: r.build.level, reached: ph.reached, fromRun } }
+}
+
+/** Ricerche in più col livello raggiunto (punto fisso dei KO, vedi optimize). */
+export const LEVEL_PASSES = 3
+
+type SearchResult = Omit<OptimizeResult, 'phases' | 'levelBasis'>
+
+/** Ottimizzazione a un livello dato. */
+function optimizeAt(data: GameData, req: OptimizeRequest): SearchResult {
   const first = search(data, req, KO_DEATH)
-  if (req.objective !== 'damage' || first.score.completed === undefined) return first
-  // KO: il personaggio deve sopravvivere, ma le fasi golose vedono soprattutto build incomplete che muoiono (lo
-  // scudo di una Reliquia arriva per ultimo), e col punteggio vero la ricerca le ordina male. Si cerca anche coi
-  // soli KO (senza penalità) e, se si muore ancora, pesando di più quanto si resiste; vince il punteggio vero.
+  if (req.objective === 'survival' || first.score.completed === undefined) return first
+  // KO e Speedrun: il personaggio deve sopravvivere, ma le fasi golose vedono soprattutto build incomplete che
+  // muoiono (lo scudo di una Reliquia e i ★ arrivano per ultimi), e col punteggio vero la ricerca le ordina male
+  // (per lo Speedrun sceglieva strumenti che salvano una build a metà invece di quelli della build completa). Si
+  // cerca anche senza penalità per la morte e, se si muore ancora, pesando di più quanto si resiste; vince il
+  // punteggio vero.
   const runs = [first, search(data, req, KO_SEARCH_KILLS)]
   if (runs.every(r => r.score.completed === false)) runs.push(search(data, req, KO_SEARCH_SURVIVE))
   return runs.reduce((a, b) => (b.score.total > a.score.total ? b : a))
 }
 
-/** Ricerche KO in più (scelte del motore, solo per la ricerca): soli KO, oppure molto peso a quanto si resiste. */
+/** Ricerche in più di KO e Speedrun (scelte del motore, solo per la ricerca): senza penalità per la morte, oppure molto peso a quanto si resiste. */
 export const KO_SEARCH_KILLS: DeathGuide = { penalty: 0, weight: 0 }
 export const KO_SEARCH_SURVIVE: DeathGuide = { penalty: KO_DEATH.penalty, weight: 5 }
 
-function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): OptimizeResult {
+function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): SearchResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
   const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : DEFAULT_BEAM_WIDTH
@@ -629,6 +748,7 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Optimi
   const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
   const ctx: Ctx = {
     data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map(),
+    itemPool: new Set(), relicPool: new Set(),
     // la modalità senza fine del gioco è sempre a difficoltà Normale: la Sopravvivenza non porta un livello
     difficulty: req.objective === 'survival' ? undefined : req.difficulty,
     vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable, guide,
@@ -713,11 +833,17 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Optimi
     groups.get(ms)!.push(s)
   }
   const altWidth = Math.max(1, Math.ceil(width / ALT_WIDTH_DIVISOR))
-  const done = [...final, ...[...groups.values()].flatMap(g => complete(ctx, g, altWidth))].sort(cmp)
-  // Rifinitura delle migliori build: spostare scelte di livello da un elemento a un altro (vedi refine).
+  const first = [...final, ...[...groups.values()].flatMap(g => complete(ctx, g, altWidth))].sort(cmp)
+  // Ricompletamento dalle migliori strutture trovate (vedi reseed), poi scambi di strumenti e Reliquie (polish).
+  const again = reseed(ctx, first, altWidth, owned)
+  const done = dedupe([...first, ...again].sort(cmp))
+  // Rifinitura delle migliori build: spostare scelte di livello da un elemento a un altro (vedi refine); le
+  // migliori del primo completamento anche dopo gli scambi, e le migliori ricompletate.
   const refined = new Map<string, State>()
-  for (const s of done.slice(0, REFINE_TOP)) { const r = refine(ctx, s); refined.set(r.key, r) }
-  const all = [...refined.values(), ...done.slice(REFINE_TOP).filter(s => !refined.has(s.key))].sort(cmp)
+  const keep = (r: State) => { if (!refined.has(r.key)) refined.set(r.key, r) }
+  for (const s of first.slice(0, REFINE_TOP)) keep(refine(ctx, s))
+  for (const s of [...first.slice(0, POLISH_TOP), ...again.slice(0, POLISH_TOP)]) keep(refine(ctx, polish(ctx, s, owned)))
+  const all = [...refined.values(), ...done.filter(s => !refined.has(s.key))].sort(cmp)
   const best = all[0]
   const build = toBuild(ctx, best)
   const score = evaluate(build, data, req.objective)
