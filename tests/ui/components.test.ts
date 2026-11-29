@@ -95,13 +95,13 @@ describe('ScoreBars', () => {
   })
   const axes = { dps: 120, ehp: 900, clear: 3 }
   const cases: ['survival' | 'speed' | 'damage', string][] = [
-    // Speedrun: ondate (Danno alle ondate; i capi si adattano al DPS); KO: Pulizia; Sopravvivenza: PS effettivi.
-    ['survival', 'Resistenza'], ['speed', 'DPS sui boss'], ['damage', 'Danno alle ondate'],
+    // solo DPS e resistenza (niente danno alle ondate della simulazione): KO evidenzia la resistenza, il peso più alto dei due
+    ['survival', 'Resistenza'], ['speed', 'DPS sui boss'], ['damage', 'Resistenza'],
   ]
   it.each(cases)('obiettivo %s evidenzia %s', (objective, label) => {
     const w = mount(ScoreBars, { props: { axes, objective } })
     const bars = w.findAll('.score-bar')
-    expect(bars.map(b => b.find('.score-bar__name').text())).toEqual(['DPS sui boss', 'Resistenza', 'Danno alle ondate'])
+    expect(bars.map(b => b.find('.score-bar__name').text())).toEqual(['DPS sui boss', 'Resistenza'])
     const main = w.findAll('.score-bar--main')
     expect(main).toHaveLength(1)
     expect(main[0].text()).toContain(label)
@@ -150,9 +150,13 @@ describe('Contribution', () => {
 describe('StatSheet', () => {
   const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: {}, relics: [], vitamins: {} }
   const axes = { dps: 10, ehp: 200, clear: 30 }
-  it('mostra KO, tempo di sopravvivenza (minuti) e partita completata dalla simulazione', () => {
+  it('mostra tempo di sopravvivenza (minuti) e partita completata, senza KO né danno alle ondate', () => {
     const w = mount(StatSheet, { props: { build, data: fixtureData, objective: 'damage' as const, axes, run: { kos: 12345.4, survivedSec: 750, completed: false } } })
-    expect(w.text()).toContain('KO stimati12.345')
+    expect(w.text()).not.toContain('KO stimati')
+    expect(w.text()).not.toContain('12.345')
+    expect(w.text()).not.toContain('Danno alle ondate')
+    expect(w.text()).toContain('Danni al secondo sui boss10')
+    expect(w.text()).toContain('Resistenza (PS effettivi)200')
     expect(w.text()).toContain('Tempo di sopravvivenza12,5 min')
     expect(w.text()).toContain('Partita completataNo')
   })

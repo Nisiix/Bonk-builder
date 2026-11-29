@@ -24,7 +24,6 @@ const rows = computed(() => {
     { group: 'Stime del motore', items: [
       { label: 'Danni al secondo sui boss', value: n0(props.axes.dps) },
       { label: 'Resistenza (PS effettivi)', value: n0(props.axes.ehp) },
-      { label: 'Danno alle ondate (DPS × area)', value: n0(props.axes.clear) },
     ] },
   ]
   const run = props.run
@@ -34,7 +33,6 @@ const rows = computed(() => {
       // modalità senza fine: si gioca finché si sopravvive, nessuna partita da completare
       out[0]!.items.push({ label: 'Tempo di sopravvivenza (senza fine)', value: `${run.completed ? 'oltre ' : ''}${min(run.survivedSec)}` })
     } else {
-      out[0]!.items.push({ label: 'KO stimati', value: n0(run.kos) })
       if (props.objective === 'speed' && run.runSec !== undefined) {
         const sp = run.speed
         out[0]!.items.push({ label: sp ? 'Durata della corsa (farm, tragitti e lotte)' : 'Durata della corsa (lotte con i boss)', value: min(run.runSec) })

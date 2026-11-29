@@ -81,11 +81,9 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
             <span v-if="e.level !== undefined">Nv. {{ e.level }}</span>
             <span>DPS sui boss {{ n0(e.axes.dps) }}</span>
             <span>Resistenza {{ n0(e.axes.ehp) }}</span>
-            <span>Danno alle ondate {{ n0(e.axes.clear) }}</span>
-            <span v-if="objective === 'damage' && e.kos !== undefined">KO {{ n0(e.kos) }}</span>
-            <span v-else-if="objective === 'survival' && e.survivedSec !== undefined">{{ e.completed ? 'Oltre' : 'Sopravvive' }} {{ formatIt(e.survivedSec / 60, 1) }} min</span>
+            <span v-if="objective === 'survival' && e.survivedSec !== undefined">{{ e.completed ? 'Oltre' : 'Sopravvive' }} {{ formatIt(e.survivedSec / 60, 1) }} min</span>
             <span v-else-if="objective === 'speed' && e.completed && e.runSec !== undefined">Vittoria in {{ formatIt(e.runSec / 60, 1) }} min</span>
-            <span v-else-if="e.survivedSec !== undefined">{{ e.completed ? 'Completata' : `Muore a ${formatIt(e.survivedSec / 60, 1)} min` }}</span>
+            <span v-else-if="objective === 'speed' && e.survivedSec !== undefined">{{ e.completed ? 'Completata' : `Muore a ${formatIt(e.survivedSec / 60, 1)} min` }}</span>
             <span v-if="e.unmodeled">{{ e.unmodeled }} effetti non valutati</span>
           </div>
           <PillButton

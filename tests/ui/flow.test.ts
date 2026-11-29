@@ -719,7 +719,7 @@ describe('classifica', () => {
     expect(parseRankings({ nulla: 1 }, fixtureData)).toBeNull()
   })
 
-  it('classifica con la simulazione delle ondate: KO in modalità KO, tempo altrove (campi facoltativi)', async () => {
+  it('classifica con la simulazione delle ondate: niente KO né danno alle ondate, tempo in Sopravvivenza e Speedrun (campi facoltativi)', async () => {
     const withRun = {
       ...raw,
       maps: { [map]: { 0: {
@@ -733,7 +733,11 @@ describe('classifica', () => {
     const { wrapper: w } = setup({ rankings: parsed })
     await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
     await byText(w, '.segmented__btn', 'KO').trigger('click')
-    expect(w.find('.rank-card').text()).toContain('KO 12.345')
+    // solo valori generali della build: i KO e il danno alle ondate della simulazione non si mostrano
+    expect(w.find('.rank-card').text()).not.toContain('12.345')
+    expect(w.find('.rank-card').text()).not.toContain('Danno alle ondate')
+    expect(w.find('.rank-card').text()).not.toContain('Completata')
+    expect(w.find('.rank-card').text()).toContain('DPS sui boss 1000')
     await byText(w, '.segmented__btn', 'Sopravvivenza').trigger('click')
     expect(w.find('.rank-card').text()).toContain('Sopravvive 25,0 min')
     await byText(w, '.segmented__btn', 'Speedrun').trigger('click')

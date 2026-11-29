@@ -42,7 +42,7 @@ export const PRESSURE_UNMODELED: readonly string[] = [
 /** Senza i colpi dei boss nei dati. */
 export const BOSS_DAMAGE_UNMODELED = 'danno dei boss non valutato'
 /** Con i colpi dei boss: cosa resta fuori dal controllo della lotta. */
-export const BOSS_HITS_UNMODELED = 'danno dei boss: lotta coi guardiani nel tempo, un colpo ogni 2,8 s (il più forte del moveset comune; ne arriva una parte fissa, scelta del motore); colpi delle meccaniche proprie di alcune specie, attacchi del leggendario del santuario, pozze, proiettili e Rugidos non valutati'
+export const BOSS_HITS_UNMODELED = 'danno dei boss: colpi delle meccaniche proprie di alcune specie, attacchi del leggendario del santuario, pozze, proiettili e Rugidos non valutati'
 
 /**
  * Lotta con un guardiano nel tempo (vedi fightGuardian): un colpo ogni BOSS_STRIKE_EVERY s per tutta la durata

@@ -6,15 +6,15 @@ import type { Objective } from '../../engine/types'
 
 const props = defineProps<{ axes: ScoreBreakdown['axes']; objective: Objective }>()
 
-type Axis = keyof ScoreBreakdown['axes']
+// Solo i valori generali della build finale (DPS e resistenza), non quelli della simulazione delle ondate.
+type Axis = 'dps' | 'ehp'
 const AXES: { key: Axis; label: string }[] = [
   { key: 'dps', label: 'DPS sui boss' },
   { key: 'ehp', label: 'Resistenza' },
-  { key: 'clear', label: 'Danno alle ondate' },
 ]
 // Gli assi hanno scale diverse: ogni barra è ln(1+x)/ln(1+riferimento), limitata a 0–100%.
 // I riferimenti sono ordini di grandezza indicativi (barra piena), non limiti del gioco.
-const REF: Record<Axis, number> = { dps: 100_000, ehp: 300_000, clear: 300_000 }
+const REF: Record<Axis, number> = { dps: 100_000, ehp: 300_000 }
 
 const main = computed<Axis>(() => {
   const w = OBJECTIVE_WEIGHTS[props.objective]
