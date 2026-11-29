@@ -2,8 +2,8 @@ import { describe, test, expect } from 'vitest'
 import { RUNTIME_EFFECTS } from '../../data/runtime-effects'
 import { ECONOMY_PREFIX, NEUTRAL_PREFIX, collectEffects, expectedRarity, luckRarityBonus, statReasons } from '../../src/engine/effects'
 import { categoryLines, chestCost, chestCurve, chestsAffordable, economyWarnings, levelFromXp, xpToNext } from '../../src/engine/economy'
-import { evaluate } from '../../src/engine/objectives'
-import { dynMul } from '../../src/engine/runtime'
+import { evaluate, pressureInputOf } from '../../src/engine/objectives'
+import { RAGE_MAX, RAGE_SPAN, dynMul } from '../../src/engine/runtime'
 import type { Dyn } from '../../src/engine/runtime'
 import type { Build, GameData, ItemDef, RelicDef } from '../../src/engine/types'
 import { fixtureData } from '../fixtures/game-data.fixture'
@@ -20,6 +20,7 @@ const data: GameData = {
     item('protector', [{ stat: 'thorns', add: 40 }]), item('leaf-stone'), item('berry-juice'), item('electirizer'),
     item('max-revive', [], 1), item('sitrus-berry', [{ stat: 'maxHp', add: 10 }]), item('guard-spec'), item('honey', [{ stat: 'pickupRange', add: 1.5 }]),
     item('amulet-coin', [{ stat: 'gold', mul: 1.2 }]), item('star-piece', [{ stat: 'luck', add: 20 }]), item('metronome'), item('soda-pop'),
+    item('revive'), item('focus-sash', [], 1), item('rainbow-wing', [], 1), item('lum-berry'),
   ],
   relics: [
     ...fixtureData.relics,
@@ -125,11 +126,42 @@ describe('famiglie valutate', () => {
     expect(ev({ items: { 'max-revive': 1 } }, 'survival').survivedSec!).toBeGreaterThan(plain)
   })
   test('moltiplicatori dinamici: Metrónomo pieno senza colpi, quasi nullo colpito di continuo', () => {
-    const d: Dyn = { metronome: 1, claw: null, cell: 0, reaper: 0, amber: null, adrenaline: 0, abyss: null, fast: 0, lure: 0 }
+    const d: Dyn = { metronome: 1, claw: null, cell: 0, reaper: 0, amber: null, adrenaline: 0, abyss: null, fast: 0, lure: 0, rage: false }
     expect(dynMul(d, { lambda: 0, killRate: 0, kills: 0, hpFrac: 1, eliteKills: 0 })).toBeCloseTo(1.4)
     expect(dynMul(d, { lambda: 2, killRate: 0, kills: 0, hpFrac: 1, eliteKills: 0 })).toBeCloseTo(1.01, 2)
     expect(dynMul({ ...d, metronome: 0, reaper: 2 }, { lambda: 0, killRate: 0, kills: 5000, hpFrac: 1, eliteKills: 0 })).toBeCloseTo(1.6)
     expect(dynMul({ ...d, metronome: 0, amber: { above: 0.8, dmg: 0.07 } }, { lambda: 0, killRate: 0, kills: 0, hpFrac: 0.5, eliteKills: 0 })).toBe(1)
+  })
+})
+
+describe('Round 10: Caramelo Furia, salvataggi, Baya Ziuela', () => {
+  const st = (hpFrac: number) => ({ lambda: 0, killRate: 0, kills: 0, hpFrac, eliteKills: 0 })
+  const none: Dyn = { metronome: 0, claw: null, cell: 0, reaper: 0, amber: null, adrenaline: 0, abyss: null, fast: 0, lure: 0, rage: false }
+  test('Caramelo Furia: un solo moltiplicatore dai PS simulati, ×1 a PS pieni, ×1,6 dal 40% in giù', () => {
+    const d: Dyn = { ...none, rage: true }
+    expect([RAGE_MAX, RAGE_SPAN]).toEqual([0.6, 0.6])
+    expect(dynMul(d, st(1))).toBeCloseTo(1, 12)
+    expect(dynMul(d, st(0.7))).toBeCloseTo(1 + 0.6 * 0.3 / 0.6, 12)
+    expect(dynMul(d, st(0.4))).toBeCloseTo(1.6, 12)
+    expect(dynMul(d, st(0.1))).toBeCloseTo(1.6, 12)
+    expect(dynMul(none, st(0.1))).toBe(1)
+    // copie: stesso moltiplicatore (il gioco controlla solo se c'è)
+    const rt = (n: number) => pressureInputOf({ ...base, items: { 'rage-candy-bar': n } }, data, 'damage')!.input.rt!.dyn
+    expect(rt(1).rage).toBe(true)
+    expect(rt(2)).toEqual(rt(1))
+  })
+  test('salvataggi: ordine del gioco, un Revivir per copia (una volta sola), invulnerabilità 2,5 s e 3 s', () => {
+    const rs = pressureInputOf({ ...base, relics: ['l-dragon'], items: { 'max-revive': 1, revive: 2, 'rainbow-wing': 1, 'focus-sash': 1 } }, data, 'survival')!.input.rt!.rescues
+    expect(rs.map(r => r.key)).toEqual(['l-dragon', 'focus-sash', 'rainbow-wing', 'revive', 'revive', 'max-revive'])
+    const rev = rs.filter(r => r.key === 'revive')
+    for (const r of rev) expect([r.iframes, r.cd, r.perZone]).toEqual([2.5, Infinity, false])
+    expect(rs.find(r => r.key === 'max-revive')!.iframes).toBe(3)
+  })
+  test('Baya Ziuela: cura 12% + 4% per copia in più (stima: ogni 30 s)', () => {
+    const heal = (n: number) => pressureInputOf({ ...base, items: n ? { 'lum-berry': n } : {} }, data, 'survival')!.input
+    const h0 = heal(0).heal, maxHp = heal(1).stats.maxHp
+    const per = (heal(1).heal - h0) / (maxHp / 30)
+    expect((heal(3).heal - h0) / (maxHp / 30) / per).toBeCloseTo((0.12 + 0.04 * 2) / 0.12, 9)
   })
 })
 

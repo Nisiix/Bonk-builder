@@ -1,6 +1,6 @@
 import { FUSION_IS_ESTIMATED, FUSION_MAX_STARS } from './combat'
 import type { Unmodeled } from './effects'
-import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, endlessProbe, evaluate, moveLevelOf, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
+import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, endlessProbe, evaluate, moveLevelOf, phasedRun, withPhasedRun, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { DeathGuide, ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
 import { planPhases } from './phases'
@@ -736,11 +736,12 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   const slots = (req.fourthSlot || req.labMax) ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS
   let r = optimizeAt(data, req)
   if (req.objective === 'speed') { const sp = optimizeSpeed(data, req, slots, r); if (sp) return sp }
-  const phasesOf = (r: SearchResult) => planPhases(data, r.build, req.objective, slots, MAX_ITEM_COPIES)
+  // KO e Sopravvivenza: la ricerca ordina con la build finale da subito; tra le migliori vince la partita a fasi
+  let ph = phasedPick(data, req, slots, r)
+  r = ph.r
   // livello raggiunto con la build: a fine zona 3 col percorso delle fasi (KO), alla morte nella modalità senza fine (Sopravvivenza)
-  const reachedOf = (r: SearchResult, ph: ReturnType<typeof phasesOf>) =>
-    req.objective === 'survival' ? endlessProbe(r.build, data)?.level ?? null : ph.reached
-  let ph = phasesOf(r)
+  const reachedOf = (x: SearchResult, p: Phased) =>
+    req.objective === 'survival' ? endlessProbe(x.build, data)?.level ?? null : p.reached
   let reached = reachedOf(r, ph)
   const fromRun = !!req.levelFromRun && req.objective !== 'speed' && reached !== null
   if (fromRun) {
@@ -751,13 +752,53 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
     // cambierebbero le scelte: ci si ferma (il livello usato resta raggiungibile).
     for (let pass = 0; pass < (req.levelPasses ?? LEVEL_PASSES) && reached !== null && reached !== r.build.level; pass++) {
       if (pass > 0 && reached > r.build.level && buildPicks(r.build) < levelUps(r.build.level)) break
-      r = optimizeAt(data, { ...req, level: reached })
-      ph = phasesOf(r)
+      ph = phasedPick(data, req, slots, optimizeAt(data, { ...req, level: reached }))
+      r = ph.r
       reached = reachedOf(r, ph)
     }
   }
   const { candidates: _c, ...out } = r
   return { ...out, phases: ph.phases, levelBasis: { requested: req.level, used: r.build.level, reached, fromRun } }
+}
+
+/** Fasi della build scelta, col risultato aggiornato. */
+interface Phased { r: SearchResult; phases: BuildPhase[]; reached: number | null }
+
+/**
+ * KO e Sopravvivenza: la partita si gioca con le build delle fasi (Inizio in zona 1, Metà in zona 2, Fine dopo;
+ * vedi phasedRun), non con la build finale da subito. La ricerca ordina con la build finale (molto più veloce);
+ * qui le migliori build della ricerca (la prima, le candidate e le alternative) si valutano a fasi e vince la
+ * partita a fasi migliore. Senza fasi (mappa assente) resta il punteggio della ricerca.
+ */
+function phasedPick(data: GameData, req: OptimizeRequest, slots: number, r: SearchResult): Phased {
+  // profilo rapido (vaglio delle classifiche): solo la build migliore della ricerca
+  const all = req.profile === 'fast' ? [r.build] : dedupeBuilds([r.build, ...r.candidates, ...r.alternatives.map(a => a.build)])
+  const scored = all.map(b => {
+    const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES)
+    // Sopravvivenza: le fasi seguono il ritmo della partita dei KO; se quella partita si ferma prima della zona 3
+    // (un guardiano che la build dell'endless non batte) le fasi non dicono nulla dell'endless: build finale da subito
+    const valid = ph.builds.length === 3 && (req.objective !== 'survival' || ph.phases.slice(0, 2).every(p => p.survives))
+    const run = valid ? phasedRun(b, ph.builds.slice(0, 2), data, req.objective) : null
+    return { b, ph, run }
+  })
+  if (!scored[0]!.run) { const ph = scored[0]!.ph; return { r, phases: ph.phases, reached: ph.reached } }
+  const total = (x: typeof scored[number]) => x.run ? x.run.total : -Infinity
+  const ranked = scored.filter(x => x.run).sort((a, b) => total(b) - total(a))
+  const win = ranked[0]!
+  const score = withPhasedRun(win.b === r.build ? r.score : evaluate(win.b, data, req.objective), win.run!)
+  // alternative: le migliori con insiemi di mosse diversi (dal vincitore e tra loro)
+  const seen = new Set([win.b.moves.join(',')])
+  const alternatives: OptimizeResult['alternatives'] = []
+  for (const x of ranked.slice(1)) {
+    if (alternatives.length === 2) break
+    const ms = x.b.moves.join(',')
+    if (seen.has(ms)) continue
+    seen.add(ms)
+    const prev = r.alternatives.find(a => a.build === x.b)
+    alternatives.push({ build: x.b, score: withPhasedRun(prev ? prev.score : evaluate(x.b, data, req.objective), x.run!) })
+  }
+  const steps = win.b === r.build ? r.steps : planSteps(data, win.b, score, req.objective, new Set(req.ownedItems ?? []))
+  return { r: { ...r, build: win.b, score, alternatives, steps }, phases: win.ph.phases, reached: win.ph.reached }
 }
 
 /**
@@ -776,6 +817,13 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
     .flatMap(b => { const p = planOf(b); return p ? [p] : [] })
   let r = first
   let plans = planAll(r)
+  // nessuna corsa vinta tra le migliori della ricerca completa (ordinate con la build completa da subito, che regge
+  // le lotte meglio della build che cresce lungo la corsa): si provano anche quelle del profilo rapido
+  if (!plans.length && req.profile !== 'fast') {
+    const quick = optimizeAt(data, { ...req, profile: 'fast' })
+    const qp = planAll(quick)
+    if (qp.length) { r = quick; plans = qp }
+  }
   let best = { r, plans }
   const top = (ps: SpeedPlan[]) => ps.reduce((a, p) => Math.min(a, p.totalSec), Infinity)
   const tried = new Set([r.build.level])

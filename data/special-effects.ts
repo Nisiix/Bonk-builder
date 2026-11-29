@@ -1,14 +1,6 @@
 import type { SpecialEffect } from '../src/engine/effects'
 import type { PkType } from '../src/engine/types'
 
-/**
- * Valore da verificare con la descrizione dello strumento dopo l'estrazione.
- * Bonus di danno (somma a `damage`) per copia di Rage Candy Bar con PS al 40%: valore PROVVISORIO.
- */
-export const RAGE_CANDY_BAR_DAMAGE_PER_COPY = 0.25
-
-/** PS assunti per gli effetti "PS bassi" (obiettivo KO). */
-export const LOW_HP_ASSUMED_FRACTION = 0.4
 
 /** Hueso Grueso: bonus per copia = min(0,5, armatura / 200) (armatura negativa = 0). */
 export const THICK_CLUB_MAX_BONUS = 0.5
@@ -57,13 +49,9 @@ export const specialEffects: SpecialEffect[] = [
   },
   {
     key: 'rage-candy-bar',
-    // RAGE_CANDY_BAR_DAMAGE_PER_COPY è provvisorio: il guadagno si mostra come "(stima)".
-    estimated: true,
-    // Gioco (relay, danno subito dal giocatore): con lo strumento si riceve ×1,1 danno.
+    // Gioco (relay, danno subito dal giocatore): con lo strumento si riceve ×1,1 danno. Il bonus di danno (un
+    // moltiplicatore a parte, non per copia, dai PS che mancano) è nella simulazione delle ondate (runtime.ts).
     dmgTaken: ITEM_DMG_TAKEN,
-    inapplicable: ctx => (ctx.objective === 'damage' ? undefined : 'dipende dai PS bassi: valutato solo per KO'),
-    // PS assunti al 40% (LOW_HP_ASSUMED_FRACTION).
-    evaluate: ({ copies }) => ({ damage: RAGE_CANDY_BAR_DAMAGE_PER_COPY * copies }),
   },
   {
     // fast-ball: +8% velocità (nei mods); Frenesí valutata nella simulazione (src/engine/runtime.ts); ×1,1 danno subito.

@@ -27,6 +27,7 @@ const PARTS = [
   'function hurt(){this.iframes=0.5,this.flash=1}',
   'if(this.chance(this.stats.evasion)){p.stats.dodges++,this.iframes=0.25}',
   'var y=2,Mx=1000;this.maxEnemies=this.coop?500:Mx;',
+  'let i=this.run.stage===1&&this.run.stageTime<60,c=!i&&R.chance((s+(this.run.player.stats.difficulty-1)*.07+0)*q);',
 ]
 
 /** Oggetto della difficoltà della partita e nomi dei livelli (stessa forma, testo sintetico). */
@@ -40,7 +41,8 @@ describe('direttore delle apparizioni', () => {
     const files = { 'a.js': PARTS.slice(0, 9).join('\n'), 'b.js': PARTS.slice(9).join('\n') }
     const r = findDirector(files)
     expect(r.missing).toEqual([])
-    expect(r.director).toEqual(fixtureData.director)
+    // élite e statistica «difficulty» (numeri inventati, non nella fixture)
+    expect(r.director).toEqual({ ...fixtureData.director, eliteDifficulty: 0.07, eliteSafeSecs: 60 })
     expect(directorDef.safeParse(r.director).success).toBe(true)
     expect(r.sources.hpZone).toBe('a.js')
     expect(r.sources.maxEnemies).toBe('b.js')

@@ -10,7 +10,8 @@
  *   farm, guardiano più duro; il danno dei suoi colpi è quello del direttore in quel momento;
  * - il portale per la zona dopo si apre dove cade il guardiano; nel santuario si entra a 39 unità dall'altare
  *   del leggendario, e non ci sono casse;
- * - le lotte adattano la vita al DPS recente (bossFightSeconds).
+ * - le lotte adattano la vita al DPS recente (bossFightSeconds, contatore limitato dalla vita dei nemici) e i
+ *   guardiani colpiscono nel tempo (fightGuardian).
  *
  * Modello del motore: in ogni zona si sceglie quanto restare (FARM_STEP, …, FARM_MAX s, almeno il tragitto fino
  * all'altare). Con le ondate della simulazione si fanno KO: esperienza (livello, curva del gioco) e oro (Poké Ball
@@ -24,7 +25,7 @@ import { CHESTS_PER_ZONE, DOWSING_CHESTS, ELITE_CHESTS_PER_ZONE, FREE_CHESTS_PER
 import { KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, RUN_TIEBREAK, pressureInputOf, scoreTotal } from './objectives'
 import type { ScoreBreakdown } from './objectives'
 import {
-  CLASSIC_ZONES, DEFAULT_TIER, SPEED_UNMODELED, bossFightSeconds, guardianAt, pressureTable, runClone, runDead, runNewZone, runRebind, runSegment, runStart, runSurvivesBoss,
+  CLASSIC_ZONES, DEFAULT_TIER, SPEED_UNMODELED, guardianAt, guardianSeconds, legendarySeconds, pressureTable, runClone, runDead, runFightGuardian, runNewZone, runRebind, runSegment, runStart,
 } from './pressure'
 import type { PressureInput, PressureTable, RunState } from './pressure'
 import { actions, annotate, formAt, picksOf, stateOf, sum, toBuild, ups } from './phases'
@@ -250,11 +251,10 @@ function zoneFrom(ctx: Ctx, zone: number, run: RunState, econ: Econ, t0: number,
     if (!at || !g) continue
     const fr = runClone(farm)
     runRebind(fr, at.input)
-    if (runSurvivesBoss(data, tab, g, w, at.input, fr) === false) continue
-    const secs = bossFightSeconds(data, g, tab.tier, at.input.stats.difficulty, at.input.meterDps ?? 0, at.input.bossDps ?? 0)
+    const secs = guardianSeconds(data, tab, g, w, at.input)
     if (!Number.isFinite(secs)) continue
-    runSegment(fr, tab, zone, at.input, w, secs, sink(ctx, fe, at.stats))
-    if (runDead(fr)) continue
+    // lotta nel tempo: colpi del guardiano e ondate (vedi fightGuardian)
+    if (!runFightGuardian(data, tab, g, w, at.input, fr, secs, sink(ctx, fe, at.stats))) continue
     fe.xp += (g.xp ?? 0) * Math.max(0, at.stats.xpGain) * tab.diff.xpMult
     // prima del portale: le Poké Ball raggiunte durante la lotta; poi le casse della zona restano lì
     now(ctx, fe, zone, w + secs)
@@ -278,7 +278,7 @@ function sanctuary(ctx: Ctx, e: Econ, legs: SpeedLeg[]): void {
   let walk = 0, fight = 0
   if (ctx.tab.legendary) {
     walk = SANCTUARY_WALK / (PLAYER_SPEED * Math.max(0.1, at.stats.moveSpeed))
-    fight = bossFightSeconds(ctx.data, ctx.tab.legendary, ctx.tab.tier, at.input.stats.difficulty, at.input.meterDps ?? 0, at.input.bossDps ?? 0)
+    fight = legendarySeconds(ctx.data, ctx.tab, at.input)
     if (!Number.isFinite(fight)) return
   }
   const total = end + walk + fight

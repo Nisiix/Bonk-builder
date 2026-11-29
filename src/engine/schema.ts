@@ -114,6 +114,7 @@ export const directorDef = z.strictObject({
   incomeBase: num, incomeLin: num, incomePow: num, incomeExp: num, incomeStage: num, costPerBst: num,
   capBase: num, capLin: num, capQuad: num, capStage: num, maxEnemies: num,
   eliteBase: num, eliteMin: num, eliteStage: num, eliteHp: num, eliteDmg: num,
+  eliteDifficulty: num.optional(), eliteSafeSecs: num.optional(),
   swarmHp: num, swarmDmg: num, swarmIncome: num,
   hitCap: num, hitIframes: num, dodgeIframes: num,
 })
@@ -131,6 +132,7 @@ export const bossFightDef = z.strictObject({
 })
 export const bossStrikeDef = z.strictObject({
   bossDmg: num, hits: z.array(z.array(num).length(3)).min(1), bigFloor: num, strikeTier: nums, floorMitigation: num,
+  evade: num.optional(), wound: nums.optional(), woundHeal: num.optional(),
 })
 export const ENDLESS_KEYS = [
   'clockKnee', 'clockSlope', 'vtKnee', 'vtSlope', 'incomeRamp', 'incomeRampSecs', 'incomeCata', 'incomeApoc', 'cataclysm', 'apocalypse',
@@ -138,7 +140,7 @@ export const ENDLESS_KEYS = [
   'hpKCata', 'hpKApoc', 'hpKApoc2', 'dmgKCata', 'dmgKApoc', 'dmgKApoc2', 'healMin', 'healRate', 'collapse', 'collapseEnd',
   'capMin', 'eliteMax', 'eliteBase', 'eliteMin',
 ] as const
-export const endlessDef = numRecord(ENDLESS_KEYS)
+export const endlessDef = numRecord(ENDLESS_KEYS).extend({ healDecayFloor: num.optional(), healDecayRate: num.optional(), healDecayFrom: num.optional() })
 export const overtimeDef = z.strictObject({
   roundSecs: num, maxRounds: num, mult: nums, rate0: num, rateGrow: num, rateMax: num, amountMax: num, bodies: num,
   weightSecs: num, weightMax: num, hpMul: num, hpPerMin: num, dmgPerMin: num, late: num, lateHp: num, lateDmg: num,

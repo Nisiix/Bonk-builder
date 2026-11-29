@@ -117,7 +117,8 @@ describe('consigliere', () => {
   })
   test('effetto speciale con costante provvisoria: "(stima)"', () => {
     const r = one(b, { kind: 'item', key: 'rage-candy-bar' })
-    expect(r.why).toMatch(/^\+[\d,]+% punteggio KO \(stima\)$/)
+    // Caramelo Furia: bonus dai PS simulati (runtime.ts), segno qualunque (a PS pieni resta il ×1,1 danno subito)
+    expect(r.why).toMatch(/^[+−][\d,]+% punteggio KO \(stima\)$/)
     expect(one(b, { kind: 'item', key: 'muscle-band' }).why).not.toContain('(stima)')
   })
   test('Reliquia con sola passiva non modellata: "non valutato", guadagno nullo', () => {

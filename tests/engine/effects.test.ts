@@ -56,8 +56,9 @@ describe('collectEffects', () => {
     expect(r.mods).toContainEqual({ stat: 'gold', mul: 1.1 })
   })
   test('effetto senza mods e senza special-effect → unmodeled', () => {
-    const r = collectEffects(buildWith({ items: { 'rage-candy-bar': 1 } }), data)
-    expect(r.unmodeled).toContainEqual({ source: 'rage-candy-bar', reason: expect.any(String) })
+    const d = { ...data, items: [...data.items, { key: 'mistero', name: 'x', desc: '', rarity: 1 as const, mods: [], max: 1 }] }
+    const r = collectEffects(buildWith({ items: { mistero: 1 } }), d)
+    expect(r.unmodeled).toContainEqual({ source: 'mistero', reason: expect.any(String) })
   })
   test('reliquia con params non modellata', () => {
     const r = collectEffects(buildWith({ relics: ['ancient-amber'] }), data)
@@ -103,13 +104,17 @@ describe('collectEffects', () => {
     const one = withPlate(500, { items: { 'thick-club': 1 } })
     expect(applyModGroups(one.st, collectEffects(one.b, one.d).groups).physical).toBeCloseTo(one.without.physical * 1.5)
   })
-  test('rage-candy-bar modellato solo per damage', () => {
+  test('rage-candy-bar: nessun mod statico, stima a runtime in ogni modalità, ×1,1 danno subito', () => {
     const b = buildWith({ items: { 'rage-candy-bar': 1 } })
-    const dmg = collectEffects(b, data, 'damage')
-    expect(sources(dmg)).not.toContain('rage-candy-bar')
-    expect(dmg.mods.some(m => m.add !== undefined && m.add > 0)).toBe(true)
-    const surv = collectEffects(b, data, 'survival')
-    expect(surv.unmodeled).toContainEqual({ source: 'rage-candy-bar', reason: 'dipende dai PS bassi: valutato solo per KO' })
+    for (const o of ['damage', 'survival', 'speed'] as const) {
+      const r = collectEffects(b, data, o)
+      expect(sources(r)).not.toContain('rage-candy-bar')
+      expect(r.mods).toEqual(collectEffects(buildWith(), data, o).mods)
+      expect(r.estimatedSources).toContain('rage-candy-bar')
+      expect(r.dmgTaken).toBeCloseTo(1.1)
+    }
+    // un solo moltiplicatore: due copie non cambiano nulla di statico
+    expect(collectEffects(buildWith({ items: { 'rage-candy-bar': 2 } }), data, 'damage').dmgTaken).toBeCloseTo(1.1)
   })
   test('chiavi sconosciute → unmodeled', () => {
     const r = collectEffects(buildWith({ items: { ghost: 1 }, relics: ['nope'] }), data)
@@ -158,8 +163,9 @@ describe('collectEffects', () => {
   test('effetti speciali con costanti provvisorie: sorgente marcata come stima', () => {
     const b = buildWith({ items: { 'rage-candy-bar': 1, 'thick-club': 1 } })
     expect(collectEffects(b, data, 'damage').estimatedSources).toEqual(['rage-candy-bar'])
-    // fuori da KO l'effetto non è valutato: niente stima
-    expect(collectEffects(b, data, 'survival').estimatedSources).toEqual([])
+    // il bonus dipende dai PS simulati: stima anche fuori da KO
+    expect(collectEffects(b, data, 'survival').estimatedSources).toEqual(['rage-candy-bar'])
+    expect(collectEffects(buildWith({ items: { 'thick-club': 1 } }), data, 'damage').estimatedSources).toEqual([])
   })
   test('reliquia senza mods né params: motivo dedicato', () => {
     const r = collectEffects(buildWith({ relics: ['ember-core'] }), data)

@@ -30,6 +30,8 @@ export interface Dyn {
   metronome: number; claw: { kills: number; step: number; max: number } | null; cell: number; reaper: number
   amber: { above: number; dmg: number } | null; adrenaline: number; abyss: { step: number; max: number; secs: number } | null
   fast: number; lure: number
+  /** Caramelo Furia nella build (un solo moltiplicatore, non per copia). */
+  rage: boolean
 }
 /** Effetti che la simulazione delle ondate applica passo per passo (vedi pressure.ts). */
 export interface RtSim {
@@ -86,7 +88,7 @@ const STATUS_OF: Record<string, string> = {
 }
 const PLAIN_STATUSES = ['burn', 'paralysis', 'confusion', 'wet', 'curse', 'healblock', 'charm', 'root'] as const
 const ALL_STATUSES = ['burn', 'poison', 'paralysis', 'frozen', 'sleep', 'confusion', 'wet', 'curse', 'healblock', 'charm', 'root', 'stun'] as const
-const DYN_KEYS = ['metronome', 'cell-battery', 'adrenaline-orb', 'fast-ball', 'lure-ball', 'u-claw'] as const
+const DYN_KEYS = ['metronome', 'cell-battery', 'adrenaline-orb', 'fast-ball', 'lure-ball', 'u-claw', 'rage-candy-bar'] as const
 /** Probabilità di stato per colpo degli strumenti (per copia, × probabilità di stati). */
 const ITEM_PROCS: Record<string, [string, number]> = {
   'flame-orb': ['burn', 0.05], 'toxic-orb': ['poison', 0.06], 'snowball': ['freeze', 0.06], 'grip-claw': ['root', 0.06],
@@ -118,6 +120,8 @@ export function dynMul(d: Dyn, st: DynState): number {
   if (d.abyss) m *= 1 + Math.min(d.abyss.max, d.abyss.step * chain(st.killRate, d.abyss.secs))
   // Rapid Ball (Frenesí): +1 per baja, −6 al secondo, al più 140; ognuno +0,25% (modello a flusso)
   if (d.fast) m *= 1 + 0.0025 * (st.killRate > 6 ? 140 : 0)
+  // Caramelo Furia: più danno con meno PS (dai PS della simulazione), lo stesso con una o più copie
+  if (d.rage) m *= 1 + RAGE_MAX * Math.min(1, Math.max(0, (1 - st.hpFrac) / RAGE_SPAN))
   // Lure Ball: +2% per copia per élite sconfitta nella zona, al più +20%
   if (d.lure) m *= 1 + Math.min(0.2, 0.02 * d.lure * st.eliteKills)
   return m
@@ -139,7 +143,10 @@ function relicParams(data: GameData): Map<string, Record<string, number>> {
   return m
 }
 
-const EMPTY_DYN: Dyn = { metronome: 0, claw: null, cell: 0, reaper: 0, amber: null, adrenaline: 0, abyss: null, fast: 0, lure: 0 }
+const EMPTY_DYN: Dyn = { metronome: 0, claw: null, cell: 0, reaper: 0, amber: null, adrenaline: 0, abyss: null, fast: 0, lure: 0, rage: false }
+/** Caramelo Furia (gioco): danno × (1 + RAGE_MAX × clamp((1 − PS/PS massimi) / RAGE_SPAN, 0, 1)): ×1 a PS pieni, ×1,6 dal 40%. */
+export const RAGE_MAX = 0.6
+export const RAGE_SPAN = 0.6
 
 /**
  * Applica gli effetti a runtime ai totali delle mosse. `s` sono le statistiche finali, `mob`/`boss` i contesti
@@ -333,7 +340,8 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   let heal = 0
   const crimson = relic('r-crimson')
   if (crimson) heal += Math.min(critRate, 1 / (crimson.cd ?? 0.25)) * (crimson.heal ?? 0.01) * s.maxHp * healing
-  if (n('lum-berry')) { heal += 0.12 * s.maxHp / 30 * healing; est('lum-berry') }
+  // Baya Ziuela: ogni 30 s, 12% dei PS + 4% per copia in più
+  if (n('lum-berry')) { heal += (0.12 + 0.04 * (n('lum-berry') - 1)) * s.maxHp / 30 * healing; est('lum-berry') }
   const aegis = relic('r-aegis')
   const shieldHps = aegis ? (aegis.shield ?? 0.12) * s.maxHp / (aegis.every ?? 12) : 0
 
@@ -387,12 +395,14 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   const rescues: Rescue[] = []
   const dragon = relic('l-dragon')
   if (dragon) rescues.push({ key: 'l-dragon', frac: dragon.hp ?? 0.4, flat: 0, iframes: dragon.secs ?? 3, perZone: true, cd: 0 })
-  if (n('rainbow-wing')) rescues.push({ key: 'rainbow-wing', frac: 0.5, flat: 0, iframes: 3, perZone: true, cd: 0 })
+  // ordine del gioco: Dragón, Banda Focus a 1 PS (sash), Cinta Focus, Ala Arcoíris, Revivir, Revivir Máximo
   if (n('focus-sash')) rescues.push({ key: 'focus-sash', frac: 0, flat: 1, iframes: 1.5, perZone: true, cd: 0 })
   // Banda Focus: probabilità 1 − 0,85^copie di restare a 1 PS → PS attesi
   if (n('focus-band')) { rescues.push({ key: 'focus-band', frac: 0, flat: 1 - 0.85 ** n('focus-band'), iframes: 0, perZone: false, cd: 20 }); est('focus-band') }
-  if (n('revive')) rescues.push({ key: 'revive', frac: 0.35, flat: 0, iframes: 0, perZone: false, cd: Infinity })
-  if (n('max-revive')) rescues.push({ key: 'max-revive', frac: 0.6, flat: 0, iframes: 0, perZone: false, cd: Infinity })
+  if (n('rainbow-wing')) rescues.push({ key: 'rainbow-wing', frac: 0.5, flat: 0, iframes: 3, perZone: true, cd: 0 })
+  // Revivir e Revivir Máximo: ogni copia è un uso (lo strumento si consuma), con 2,5 e 3 s di invulnerabilità
+  for (let i = 0; i < n('revive'); i++) rescues.push({ key: 'revive', frac: 0.35, flat: 0, iframes: 2.5, perZone: false, cd: Infinity })
+  for (let i = 0; i < n('max-revive'); i++) rescues.push({ key: 'max-revive', frac: 0.6, flat: 0, iframes: 3, perZone: false, cd: Infinity })
   const lowHp: LowHp[] = []
   const heart = relic('u-heart')
   if (heart) lowHp.push({ key: 'u-heart', below: heart.below ?? 0.35, add: (heart.shield ?? 0.2) * s.maxHp, iframes: 0, cd: heart.cd ?? 40 })
@@ -403,7 +413,7 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   const dyn: Dyn = {
     ...EMPTY_DYN,
     metronome: n('metronome'), cell: n('cell-battery'), reaper: n('reaper-cloth'), adrenaline: n('adrenaline-orb'),
-    fast: n('fast-ball'), lure: n('lure-ball'),
+    fast: n('fast-ball'), lure: n('lure-ball'), rage: n('rage-candy-bar') > 0,
     claw: claw ? { kills: claw.kills ?? 20, step: claw.step ?? 0.03, max: claw.max ?? 0.15 } : null,
     amber: amber ? { above: amber.above ?? 0.8, dmg: amber.dmg ?? 0.07 } : null,
     abyss: abyss ? { step: abyss.step ?? 0.01, max: abyss.max ?? 0.25, secs: abyss.secs ?? 6 } : null,

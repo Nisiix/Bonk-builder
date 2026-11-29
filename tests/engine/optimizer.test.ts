@@ -1,11 +1,12 @@
 import { describe, test, expect } from 'vitest'
 import {
-  VITAMIN_MAX_LEVEL, buildPicks, levelPicks, levelUps, movePicks, optimize, starPicks, vitaminChoices, vitaminSlots,
+  MAX_ITEM_COPIES, MOVE_SLOTS, VITAMIN_MAX_LEVEL, buildPicks, levelPicks, levelUps, movePicks, optimize, starPicks, vitaminChoices, vitaminSlots,
 } from '../../src/engine/optimizer'
 import type { OptimizeRequest } from '../../src/engine/optimizer'
 import { handleMessage } from '../../src/engine/optimizer.worker'
 import type { WorkerState } from '../../src/engine/optimizer.worker'
-import { evaluate } from '../../src/engine/objectives'
+import { evaluate, phasedRun } from '../../src/engine/objectives'
+import { planPhases } from '../../src/engine/phases'
 import type { Build, GameData, Objective } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
 import { makeScaleData } from '../fixtures/scale-data.fixture'
@@ -324,9 +325,9 @@ describe('ottimizzatore', () => {
       expect(s.why).not.toMatch(/%/)
     })
 
-    test('Caramelo Furia fuori da KO: si vede solo il costo (×1,1 danno subito) e il resto non valutato', () => {
-      const reason = surv.score.unmodeled.find(u => u.source === 'rage-candy-bar')!.reason
-      expect(step('item', 'rage-candy-bar').why).toMatch(new RegExp(`^1 copia · già posseduto · −[\\d,]+% punteggio Sopravvivenza · parte non valutata \\(${reason}\\)$`))
+    test('Caramelo Furia fuori da KO: valutato coi PS simulati, marcato "(stima)", nessuna parte non valutata', () => {
+      expect(surv.score.unmodeled.some(u => u.source === 'rage-candy-bar')).toBe(false)
+      expect(step('item', 'rage-candy-bar').why).toMatch(/^1 copia · già posseduto · [+−][\d,]+% punteggio Sopravvivenza \(stima\)$/)
     })
 
     test('Reliquia con passiva parametrica → percentuale della parte modellata + "parte non valutata"', () => {
@@ -354,8 +355,8 @@ describe('ottimizzatore', () => {
     const reasonOf = (res: typeof surv, k: string) => res.excluded.filter(u => u.source === k).map(u => u.reason)
 
     test('strumento condizionale fuori dal suo obiettivo e Reliquie con passiva non modellata', () => {
-      expect(surv.build.items['rage-candy-bar']).toBeUndefined()
-      expect(reasonOf(surv, 'rage-candy-bar')).toEqual(['dipende dai PS bassi: valutato solo per KO'])
+      // Caramelo Furia ora è valutato (PS simulati) in ogni modalità: mai escluso come non valutabile
+      expect(reasonOf(surv, 'rage-candy-bar')).toEqual([])
       expect(surv.build.relics).not.toContain('ember-core')
       expect(reasonOf(surv, 'ember-core')).toEqual(['Reliquia senza effetti noti: non valutata'])
       expect(surv.build.relics).not.toContain('lucky-coin')
@@ -384,12 +385,25 @@ describe('ottimizzatore', () => {
     const dmg = optimize(data, { ...req, ownedItems: ['rage-candy-bar'] })
     expect(dmg.score.estimatedSources).toContain('rage-candy-bar')
     const s = dmg.steps.find(x => x.kind === 'item' && x.key === 'rage-candy-bar')!
-    expect(s.why).toMatch(/^1 copia · già posseduto · \+[\d,]+% punteggio KO \(stima\)$/)
+    expect(s.why).toMatch(/^1 copia · già posseduto · [+−][\d,]+% punteggio KO \(stima\)$/)
     // mosse: "(stima)" solo per il valore atteso dei miglioramenti a caso (estimatedSources)
     for (const x of dmg.steps.filter(y => y.kind === 'move')) expect(x.why.includes('(stima)')).toBe(dmg.score.estimatedSources.includes(x.key))
     const noArch = optimize({ ...data, archetypes: undefined }, { ...req, ownedItems: ['rage-candy-bar'], beamWidth: 20 })
     // senza archetipi restano «(stima)» solo le mosse con stati (coperture attese, runtime.ts)
     for (const x of noArch.steps.filter(y => y.kind === 'move')) expect(x.why.includes('(stima)')).toBe(noArch.score.estimatedSources.includes(x.key))
+  })
+
+  test('KO e Sopravvivenza: il punteggio è quello della partita a fasi della build scelta (Inizio, Metà, Fine)', () => {
+    for (const objective of ['damage', 'survival'] as const) {
+      const q = { ...req, objective, map: 'prato' }
+      const res = optimize(data, q)
+      const ph = planPhases(data, res.build, objective, MOVE_SLOTS, MAX_ITEM_COPIES)
+      const p = phasedRun(res.build, ph.builds.slice(0, 2), data, objective)
+      const valid = objective !== 'survival' || ph.phases.slice(0, 2).every(x => x.survives)
+      if (objective === 'damage') expect(p).not.toBeNull()
+      if (p && valid) expect(res.score.total).toBeCloseTo(p.total, 9)
+      else expect(res.score.total).toBeCloseTo(evaluate(res.build, data, objective).total, 9)
+    }
   })
 
   test('Pokémon sconosciuto: errore chiaro', () => {

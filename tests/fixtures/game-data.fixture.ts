@@ -168,7 +168,7 @@ export const fixtureData: GameData = {
     exhaustAfter: 2, exhaustBase: 3, exhaustSecs: 15,
   },
   bossStrikes: {
-    bossDmg: 2, hits: [[1.2, 0.1, 0.3], [1.6, 0.12, 0.3], [1, 0.05, 0.2]], bigFloor: 0.3, strikeTier: [1, 1.3, 1.5], floorMitigation: 0.4,
+    bossDmg: 2, hits: [[1.2, 0.02, 0.05], [1.6, 0.03, 0.05], [1, 0.01, 0.04]], bigFloor: 0.3, strikeTier: [1, 1.3, 1.5], floorMitigation: 0.4,
   },
   endless: {
     clockKnee: 10, clockSlope: 1.2, vtKnee: 500, vtSlope: 0.5, incomeRamp: 0.5, incomeRampSecs: 3000, incomeCata: 2, incomeApoc: 3,

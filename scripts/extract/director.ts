@@ -74,6 +74,15 @@ const PROBES: Probe[] = [
     },
   },
   {
+    // élite e statistica «difficulty» del giocatore (+ k × (difficulty − 1)); niente élite all'inizio della zona 1
+    keys: ['eliteDifficulty', 'eliteSafeSecs'],
+    find(code) {
+      const safe = re(String.raw`this\.run\.stage===1&&this\.run\.stageTime<${N}[,;]`).exec(code)
+      const k = re(String.raw`\(this\.run\.player\.stats\.difficulty-1\)\*${N}\+`).exec(code)
+      return safe && k ? { eliteDifficulty: Number(k[1]), eliteSafeSecs: Number(safe[1]) } : null
+    },
+  },
+  {
     keys: ['dmgLin'],
     find(code) {
       const m = re(String.raw`return\(1\+${V}\*${N}\)\*${V}\*${V}\*this\.${V}\(${V}\.dmg`).exec(code)

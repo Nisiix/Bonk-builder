@@ -49,6 +49,8 @@ export function finalForms(evo: Evo[], d: GameData): string[] {
 type Row = {
   mon: string; map: string; tier: number; objective: Objective; score: number; axes: RankEntry['axes']; unmodeled: number
   level: number; kos?: number; survivedSec?: number; completed?: boolean; runSec?: number
+  /** Millisecondi del calcolo. */
+  ms?: number
 }
 
 /** Quanti Pokémon per mappa, livello e modalità passano dal vaglio rapido alla ricerca completa (due fasi). */
@@ -80,6 +82,7 @@ export function jobsOf(mon: string, maps: string[], tiers: number[]): Job[] {
  * ricerche in più.
  */
 function runJob(data: GameData, j: Job, fast: boolean, passes: number): Row {
+  const t = performance.now()
   const r = optimize(data, {
     monKey: j.mon, objective: j.objective, level: j.level, fourthSlot: true, labMax: true, map: j.map, levelFromRun: true,
     ...(j.tier ? { difficulty: j.tier } : {}), ...(fast ? { profile: 'fast' as const } : { levelPasses: passes }),
@@ -90,7 +93,13 @@ function runJob(data: GameData, j: Job, fast: boolean, passes: number): Row {
     unmodeled: new Set(sc.unmodeled.map(u => u.source)).size, level: r.build.level,
     ...(sc.kos !== undefined ? { kos: sc.kos, survivedSec: sc.survivedSec, completed: sc.completed } : {}),
     ...(sc.runSec !== undefined ? { runSec: sc.runSec } : {}),
+    ms: Math.round(performance.now() - t),
   }
+}
+
+/** Secondi di calcolo per modalità (somma sui processi), per il registro. */
+export function secsByMode(rows: Row[]): string {
+  return OBJ.map(o => `${o} ${(rows.filter(r => r.objective === o).reduce((a, r) => a + (r.ms ?? 0), 0) / 1000).toFixed(0)} s`).join(', ')
 }
 
 /** Migliori `n` del vaglio per mappa, livello e modalità: i calcoli della ricerca completa, dal livello del vaglio. */
@@ -266,12 +275,12 @@ async function main() {
     // poi ricerca completa dei migliori top2 per mappa, livello e modalità, dal livello del vaglio
     const screen = await pool(n, mons.map(mon => ({ jobs: jobsOf(mon, maps, tiers), fast: true, passes: 0 })))
     const t1 = Date.now()
-    console.log(`vaglio: ${screen.length} calcoli in ${secs(t0)} s`)
+    console.log(`vaglio: ${screen.length} calcoli in ${secs(t0)} s (calcolo per modalità: ${secsByMode(screen)})`)
     // righe del vaglio accanto alla classifica (livelli e punteggi rapidi, per controllare la scelta dei top2)
     writeFileSync(outPath.replace(/\.json$/, '') + '.vaglio.json', JSON.stringify(screen) + '\n')
     const jobs = stage2Jobs(screen, top2)
     rows = await pool(n, jobs.map(j => ({ jobs: [j], fast: false, passes })))
-    console.log(`ricerca completa: ${jobs.length} calcoli in ${secs(t1)} s`)
+    console.log(`ricerca completa: ${jobs.length} calcoli in ${secs(t1)} s (calcolo per modalità: ${secsByMode(rows)})`)
   }
   const out = rank(data, rows, maps, tiers, mons.length)
   writeFileSync(outPath, JSON.stringify(out) + '\n')

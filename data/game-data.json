@@ -1,6 +1,6 @@
 {
   "version": "v0.10.42",
-  "extractedAt": "2026-11-29T00:25:37.369Z",
+  "extractedAt": "2026-11-29T02:09:53.771Z",
   "mons": [
     {
       "key": "bulbasaur",
@@ -53555,6 +53555,8 @@
     "eliteBase": 0.012,
     "eliteMin": 0.004,
     "eliteStage": 0.03,
+    "eliteDifficulty": 0.05,
+    "eliteSafeSecs": 90,
     "dmgLin": 0.13,
     "early": 1.35,
     "earlyExtra": 1.05,
@@ -53656,6 +53658,13 @@
   "bossStrikes": {
     "bossDmg": 2.2,
     "bigFloor": 0.3,
+    "evade": 0.5,
+    "wound": [
+      4,
+      5,
+      6
+    ],
+    "woundHeal": 0.5,
     "strikeTier": [
       1,
       1.2,
@@ -53732,6 +53741,9 @@
     "dmgLin2": 0.02,
     "dmgGrow": 1.03,
     "dmgNight": 1.1,
+    "healDecayFloor": 0.3,
+    "healDecayRate": 0.025,
+    "healDecayFrom": 30,
     "night": 2700,
     "capMin": 0.012,
     "eliteMax": 0.25,

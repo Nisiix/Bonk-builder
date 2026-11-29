@@ -130,6 +130,12 @@ export interface DirectorDef {
   eliteStage: number
   eliteHp: number
   eliteDmg: number
+  /**
+   * Élite e statistica `difficulty` del giocatore: + eliteDifficulty × (difficulty − 1) alla probabilità (prima di
+   * × eliteSpawn); nella zona 1 nessuna élite prima di eliteSafeSecs s. Assenti nei dati vecchi: nessun effetto.
+   */
+  eliteDifficulty?: number
+  eliteSafeSecs?: number
   /** Fuori tempo (enjambre final): vita × swarmHp^min, danno × swarmDmg^min, crediti × swarmIncome. */
   swarmHp: number
   swarmDmg: number
@@ -179,6 +185,10 @@ export interface BossStrikeDef {
   bigFloor: number
   strikeTier: number[]
   floorMitigation: number
+  /** Schivate sui colpi: la probabilità di schivare conta × evade (assente: 1). */
+  evade?: number
+  /** Ferita dopo un colpo: per wound[livello] s le cure valgono × woundHeal (assenti: nessuna ferita). */
+  wound?: number[]; woundHeal?: number
 }
 /**
  * Modalità senza fine (classifica «tiempo sobrevivido», sempre a difficoltà Normale). t = secondi di partita.
@@ -201,6 +211,8 @@ export interface EndlessDef {
   healMin: number; healRate: number; collapse: number; collapseEnd: number
   /** Tetto dei vivi: formula classica a τ × (1 + capMin × orologio in min). Élite: min(eliteMax, eliteBase + eliteMin × orologio). */
   capMin: number; eliteMax: number; eliteBase: number; eliteMin: number
+  /** Cure anche × max(healDecayFloor, 1 − healDecayRate × max(0, orologio in min − healDecayFrom)); assenti: nessun calo. */
+  healDecayFloor?: number; healDecayRate?: number; healDecayFrom?: number
 }
 /**
  * Prórroga del santuario (dopo la vittoria, mappe con santuario): round di roundSecs s fino a maxRounds; i KO del

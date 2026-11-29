@@ -26,6 +26,7 @@ export const RUNTIME_EFFECTS: Readonly<Record<string, RuntimeClass>> = {
   'grip-claw': { kind: 'estimate', note: '6% per copia di enraizar a ogni colpo; gli enraizzati ricevono ×1,1' },
   'berry-juice': { kind: 'modelled', note: 'ogni baja: min(50%, 5% per copia) di curare il 2% dei PS' },
   'soda-pop': { kind: 'unmodeled', note: 'onda di bolle quando scivoli', reason: SLIDE },
+  'rage-candy-bar': { kind: 'estimate', note: 'danno × (1 + 0,6 × PS mancanti / 60%), al più ×1,6 dal 40% dei PS in giù (un solo moltiplicatore, non per copia), coi PS della simulazione; ×1,1 danno subito' },
   'metronome': { kind: 'estimate', note: '+2% danno per secondo senza colpi (fino a +40% per copia), moltiplicatore a parte' },
   'binding-band': { kind: 'estimate', note: '×(1 + 0,2 per copia) contro nemici storditi, enraizzati, paralizzati, congelati o addormentati' },
   'adrenaline-orb': { kind: 'estimate', note: 'colpo ricevuto: 3 s di +12% velocità d\'attacco per copia (e +20% velocità)' },

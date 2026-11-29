@@ -504,6 +504,40 @@ export function phaseProbe(build: Build, data: GameData, objective: Objective): 
   return { total: c.total, econ: c.input && build.map ? economyParts(build, data, c.input, c.input.stats as StatBlock) : null }
 }
 
+/** Partita a fasi: KO e secondi, punteggio della modalità. */
+export interface PhasedRun { total: number; run: PressureResult }
+
+/**
+ * Partita giocata con le build delle fasi (KO e Sopravvivenza): `phases` sono le build di Inizio e Metà al loro
+ * livello (planPhases), la build finale `final` gioca dalla zona 3 (KO: zona 1 Inizio, zona 2 Metà, poi Fine fino
+ * alla Prórroga; senza fine: i primi stageSeconds s con Inizio, i successivi con Metà, poi Fine). null per le
+ * altre modalità, senza mappa o tabella, o se una fase non si valuta.
+ */
+export function phasedRun(final: Build, phases: readonly Build[], data: GameData, objective: Objective): PhasedRun | null {
+  if ((objective !== 'damage' && objective !== 'survival') || !final.map || !data.director) return null
+  const f = compute(final, data, objective)
+  if (!f.input || !f.run) return null
+  const inputs: PressureInput[] = []
+  for (const b of phases) { const c = compute(b, data, objective); if (!c.input) return null; inputs.push(c.input) }
+  const secs = data.director.stageSeconds
+  let run: PressureResult
+  if (objective === 'survival') {
+    const tab = endlessTable(data, final.map)
+    if (!tab) return null
+    run = simulateEndless(tab, f.input, inputs, secs)
+  } else {
+    const tab = pressureTable(data, final.map, final.difficulty ?? DEFAULT_TIER)
+    if (!tab) return null
+    run = simulateKos(data, tab, f.input, inputs)
+  }
+  return { total: runScore(run, objective, CLASSIC_ZONES * secs), run }
+}
+
+/** Punteggio con la partita a fasi al posto di quella con la build finale da subito (gli altri campi restano). */
+export function withPhasedRun(score: ScoreBreakdown, p: PhasedRun): ScoreBreakdown {
+  return { ...score, total: p.total, survivedSec: p.run.survivedSec, kos: p.run.kos, completed: p.run.completed, margin: p.run.margin }
+}
+
 /** Livello raggiunto nella modalità senza fine con la build (Sopravvivenza dal livello della partita); null senza mappa o dati. */
 export function endlessProbe(build: Build, data: GameData): { level: number; survivedSec: number } | null {
   const c = compute(build, data, 'survival')

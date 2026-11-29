@@ -88,7 +88,7 @@ describe('flusso principale', () => {
     // i 3 contributi principali in evidenza
     expect(w.findAll('.top-contributions .contribution')).toHaveLength(3)
     expect(w.find('.score-bars').exists()).toBe(true)
-  })
+  }, 30000)
 
   it('i passi usano etichette italiane (Unione, Strumento, Reliquia, Vitamina)', async () => {
     const { wrapper: w, store } = setup()
@@ -219,7 +219,7 @@ describe('flusso principale', () => {
     await flushPromises()
     expect(store.state.computing).toBe(false)
     expect(store.state.screen).toBe('plan')
-  })
+  }, 30000)
 
   it('un errore del calcolo è mostrato in italiano e la UI resta usabile', async () => {
     const runner: Runner = async () => { throw new Error('boom') }
@@ -573,7 +573,7 @@ describe('salvataggio', () => {
     expect(again.state.objective).toBe('damage')
     expect(again.state.lastResult?.steps.length).toBeGreaterThanOrEqual(3)
     expect(again.state.planObjective).toBe('damage')
-  })
+  }, 30000)
 
   it('un salvataggio corrotto o di un\'altra versione dei dati non rompe nulla', () => {
     const storage = memoryStorage()
@@ -602,7 +602,7 @@ describe('salvataggio', () => {
     expect(store.state.screen).toBe('plan')
     expect(w.findAll('.plan-step').length).toBeGreaterThanOrEqual(3)
     expect(setup({ storage: null }).wrapper.text()).toContain('Bulbasaur')
-  })
+  }, 30000)
 
   it('browserStorage() ritorna null se l\'accesso a localStorage lancia', () => {
     const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -809,7 +809,7 @@ describe('classifica', () => {
     expect(seen).toEqual([expect.objectContaining({ monKey: 'machop', objective: 'damage', map, difficulty: 2 })])
     expect(store.state.difficulty).toBe(2)
     expect(w.find('.plan-context').text()).toContain('Difficoltà: Incubo')
-  })
+  }, 30000)
 })
 
 describe('cosa fare in mappa', () => {

@@ -1,10 +1,11 @@
 import { describe, test, expect } from 'vitest'
 import { PRESSURE_SOURCE, DEATH_PENALTY, evaluate, runScore } from '../../src/engine/objectives'
 import {
-  BOSS_DAMAGE_UNMODELED, BOSS_HITS_TO_SURVIVE, BOSS_HITS_UNMODELED, CLASSIC_ZONES, DEFAULT_TIER, PRESSURE_STEP,
-  SWARM_SECONDS, bossBiggestHit, bossFightSeconds, difficultyOf, endlessTable, overtimeMult, overtimeSteps,
-  pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
+  BOSS_DAMAGE_UNMODELED, BOSS_HITS_UNMODELED, BOSS_STRIKE_EVERY, BOSS_STRIKE_HIT, CLASSIC_ZONES, DEFAULT_TIER, PRESSURE_STEP,
+  SWARM_SECONDS, bossBiggestHit, bossFightSeconds, difficultyOf, endlessTable, fightGuardian, guardianSeconds, legendarySeconds, meterAt, overtimeMult, overtimeSteps,
+  pressureTable, runDead, runStart, simulateEndless, simulateKos, simulateSpeedrun,
 } from '../../src/engine/pressure'
+import type { Rescue, RtSim } from '../../src/engine/runtime'
 import { optimize } from '../../src/engine/optimizer'
 import type { PressureInput, PressureTable } from '../../src/engine/pressure'
 import type { Build, GameData } from '../../src/engine/types'
@@ -153,7 +154,8 @@ describe('Speedrun: durata delle lotte con i boss', () => {
     const fast = simulateSpeedrun(data, tab, input({ clearDps: 1e6, taken: 0, meterDps: 2000, bossDps: 2000 }))!
     const slow = simulateSpeedrun(data, tab, input({ clearDps: 1e6, taken: 0, meterDps: 2000, bossDps: 500 }))!
     expect(fast.completed).toBe(true)
-    const sum = [...tab.guardians!, tab.legendary!].reduce((a, g) => a + bossFightSeconds(data, g, 0, 1, 2000, 2000), 0)
+    const x = input({ clearDps: 1e6, taken: 0, meterDps: 2000, bossDps: 2000 })
+    const sum = tab.guardians!.reduce((a, g) => a + guardianSeconds(data, tab, g, 0, x), 0) + legendarySeconds(data, tab, x)
     expect(fast.runSec).toBeCloseTo(sum, 9)
     expect(slow.runSec!).toBeGreaterThan(fast.runSec!)
     const dies = simulateSpeedrun(data, tab, input({ clearDps: 0, taken: 1, meterDps: 1, bossDps: 1 }))!
@@ -174,7 +176,7 @@ describe('Speedrun: durata delle lotte con i boss', () => {
   })
 })
 
-describe('lotte con i boss: reggere i colpi più forti', () => {
+describe('lotte con i boss nel tempo', () => {
   const k = data.bossStrikes!
   const same = (raw: number) => raw
   const g1 = tab.guardians![1]! // due candidati (squirtle, eevee): conta il peggiore
@@ -182,28 +184,45 @@ describe('lotte con i boss: reggere i colpi più forti', () => {
   const d0 = data.director!
   const zoneDmg1 = d0.dmgZone[1]! * d0.late[0]! * difficultyOf(data, 0)!.enemyDmg
   const rawMax = Math.max(...g1.dmg!) * zoneDmg1 * k.bossDmg * Math.max(...k.hits.map(h => h[0]!))
-  // colpi più duri (tetto 0.4: tre colpi al tetto superano i PS massimi), numeri inventati come la fixture
+  // colpi più duri (tetto 0.4), numeri inventati come la fixture
   const harsh: GameData = { ...data, bossStrikes: { ...k, hits: [[1.6, 0.12, 0.4], [1, 0.05, 0.2]] } }
   const hTab = pressureTable(harsh, 'prato')!
+  // PS intermedi: il colpo più forte di g1 a t = 0 è 0,2 × PS coi colpi duri (né minimo né tetto), 0,04 × PS con la fixture
+  const mid = rawMax / 0.2, midData = rawMax / 0.04
+  const gH = hTab.guardians![1]!
+  const at = (o: Partial<PressureInput['stats']> = {}, x: Partial<Omit<PressureInput, 'stats'>> = {}) =>
+    input({ mitigate: same, ...x, stats: { maxHp: mid, ...o } })
+  /** Effetti a runtime vuoti con i salvataggi dati (numeri inventati). */
+  const rtWith = (rescues: Rescue[]): RtSim => ({
+    perKill: 0, perKillElite: 0, perKillHeal: 0, perDodge: 0, dodgeCap: 0, thorns: 0, blocks: [], halves: [], contactCut: 0, ccCut: 0,
+    eliteMul: 1, healTaken: 0, shieldHps: 0, rescues, lowHp: [],
+    dyn: { metronome: 0, claw: null, cell: 0, reaper: 0, amber: null, adrenaline: 0, abyss: null, fast: 0, lure: 0, rage: false },
+  })
+  /** PS (frazione dei massimi) dopo una lotta di `secs` s con g1 svegliato a t = 0. */
+  const after = (d: GameData, x: PressureInput, secs: number) => {
+    const r = runStart(x)
+    const won = fightGuardian(d, hTab, gH, 0, x, r, secs)
+    return { won, hp: r.hp / x.stats.maxHp, dead: runDead(r) }
+  }
 
-  test('il numero di colpi da reggere è una scelta del motore: 3', () => {
-    expect(BOSS_HITS_TO_SURVIVE).toBe(3)
+  test('cadenza e frazione dei colpi: scelte del motore (2,8 s, la mossa più rapida; metà dei colpi)', () => {
+    expect(BOSS_STRIKE_EVERY).toBe(2.8)
+    expect(BOSS_STRIKE_HIT).toBe(0.5)
   })
   test('colpo più forte: danno × moltiplicatore sul candidato peggiore, tra il minimo e il tetto dei PS', () => {
-    // PS intermedi: il minimo (0.12 × PS = 0.6 × danno) e il tetto (0.3 × PS = 1.5 × danno) non contano
-    const mid = rawMax / 0.2
-    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: mid } }))).toBeCloseTo(rawMax, 9)
+    // PS intermedi: il minimo (0,03 × PS) e il tetto (0,05 × PS) non contano
+    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: midData } }))).toBeCloseTo(rawMax, 9)
     // PS minimi: il tetto più alto dei colpi
-    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: 1 } }))).toBeCloseTo(0.3, 9)
-    // PS enormi: il minimo più alto (0.12 × PS), × il moltiplicatore del livello sotto bigFloor
+    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: 1 } }))).toBeCloseTo(0.05, 9)
+    // PS enormi: il minimo più alto (0,03 × PS), × il moltiplicatore del livello sotto bigFloor
     const huge = 1e9
-    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: huge } }))).toBeCloseTo(0.12 * huge, 3)
+    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: same, stats: { maxHp: huge } }))).toBeCloseTo(0.03 * huge, 3)
     const t2 = pressureTable(data, 'prato', 2)!
-    expect(bossBiggestHit(data, t2, t2.guardians![1]!, 0, input({ mitigate: same, stats: { maxHp: huge } }))).toBeCloseTo(0.12 * k.strikeTier[2]! * huge, 3)
+    expect(bossBiggestHit(data, t2, t2.guardians![1]!, 0, input({ mitigate: same, stats: { maxHp: huge } }))).toBeCloseTo(0.03 * k.strikeTier[2]! * huge, 3)
     // la mitigazione riduce anche il minimo, di floorMitigation × la parte mitigata
-    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: r => r / 2, stats: { maxHp: huge } }))).toBeCloseTo(0.12 * (1 - k.floorMitigation / 2) * huge, 3)
+    expect(bossBiggestHit(data, tab, g1, 0, input({ mitigate: r => r / 2, stats: { maxHp: huge } }))).toBeCloseTo(0.03 * (1 - k.floorMitigation / 2) * huge, 3)
     // più tardi nella zona il danno del direttore cresce
-    const late = bossBiggestHit(data, tab, g1, data.director!.stageSeconds, input({ mitigate: same, stats: { maxHp: mid } }))!
+    const late = bossBiggestHit(data, tab, g1, data.director!.stageSeconds, input({ mitigate: same, stats: { maxHp: midData } }))!
     expect(late).toBeGreaterThan(rawMax)
   })
   test('i tipi del boss passano alla mitigazione (tipo principale di ogni candidato)', () => {
@@ -214,24 +233,71 @@ describe('lotte con i boss: reggere i colpi più forti', () => {
   test('senza colpi nei dati o senza mitigazione: nessun controllo', () => {
     expect(bossBiggestHit({ ...data, bossStrikes: undefined }, tab, g1, 0, input({ mitigate: same }))).toBeNull()
     expect(bossBiggestHit(data, tab, g1, 0, input())).toBeNull()
+    expect(fightGuardian(data, tab, g1, 0, input(), runStart(input()), 10)).toBeNull()
   })
-  const strong = (o: Partial<PressureInput['stats']> = {}, mitigate: PressureInput['mitigate'] = same) =>
-    input({ clearDps: 1e6, taken: 0, meterDps: 2000, bossDps: 2000, mitigate, stats: { maxHp: 1, ...o } })
-  test('Speedrun: chi non regge tre colpi muore al primo guardiano; scudo o mitigazione lo salvano', () => {
+  test('un colpo ogni 2,8 s dal risveglio per tutta la lotta, ognuno × BOSS_STRIKE_HIT', () => {
+    // 10 s: colpi a 0; 2,8; 5,6; 8,4 → 4 × 0,5 × 0,2 = 0,4 dei PS
+    expect(after(harsh, at(), 10).hp).toBeCloseTo(1 - 4 * BOSS_STRIKE_HIT * 0.2, 9)
+    expect(after(harsh, at(), 2.8).hp).toBeCloseTo(1 - BOSS_STRIKE_HIT * 0.2, 9)
+    expect(after(harsh, at(), 2.81).hp).toBeCloseTo(1 - 2 * BOSS_STRIKE_HIT * 0.2, 9)
+  })
+  test('schivata × evade sui colpi (senza il dato: piena)', () => {
+    const ev = at({ evasion: 0.4 })
+    expect(after({ ...harsh, bossStrikes: { ...harsh.bossStrikes!, evade: 0.5 } }, ev, 10).hp).toBeCloseTo(1 - 4 * 0.1 * (1 - 0.4 * 0.5), 9)
+    expect(after(harsh, ev, 10).hp).toBeCloseTo(1 - 4 * 0.1 * (1 - 0.4), 9)
+  })
+  test('tra un colpo e l\'altro le cure; ferita: cure × woundHeal per wound s dopo ogni colpo', () => {
+    const heal = 0.01 * mid
+    expect(after(harsh, at({}, { heal }), 10).hp).toBeCloseTo(1 - 0.4 + 0.01 * 10, 9)
+    // ferita di 4 s (livello 0) più lunga dell'intervallo: sempre ferito → cure dimezzate
+    const wounded: GameData = { ...harsh, bossStrikes: { ...harsh.bossStrikes!, wound: [4, 5, 6], woundHeal: 0.5 } }
+    expect(after(wounded, at({}, { heal }), 10).hp).toBeCloseTo(1 - 0.4 + 0.5 * 0.01 * 10, 9)
+    // ferita di 1 s: 4 s feriti e 6 s pieni su 10
+    const short: GameData = { ...harsh, bossStrikes: { ...harsh.bossStrikes!, wound: [1], woundHeal: 0.5 } }
+    expect(after(short, at({}, { heal }), 10).hp).toBeCloseTo(1 - 0.4 + 0.01 * (0.5 * 4 + 6), 9)
+    // le cure non superano i PS + scudo
+    expect(after(harsh, at({}, { heal: mid }), 10).hp).toBeCloseTo(1, 9)
+  })
+  test('a 0 PS si perde; un salvataggio (con la sua invulnerabilità) rimette in piedi, una volta', () => {
+    // 30 s: 11 colpi da 0,1 → morto all'undicesimo
+    const lost = after(harsh, at(), 30)
+    expect(lost.won).toBe(false)
+    expect(lost.dead).toBe(true)
+    expect(lost.hp).toBe(0)
+    // revive inventato: torna a metà dei PS con 3 s di invulnerabilità (salta il colpo dopo), una sola volta
+    const once: Rescue = { key: 'x', frac: 0.5, flat: 0, iframes: 3, perZone: false, cd: Infinity }
+    const saved = after(harsh, at({}, { rt: rtWith([once]) }), 30)
+    expect(saved.won).toBe(true)
+    // morto al 10° colpo (25,2 s), invulnerabile al colpo di 28 s: restano 0,5
+    expect(saved.hp).toBeCloseTo(0.5, 9)
+    const longer = after(harsh, at({}, { rt: rtWith([once]) }), 60)
+    expect(longer.won).toBe(false)
+    // senza DPS sui boss la lotta non finisce: si perde
+    expect(after(harsh, at(), Infinity).won).toBe(false)
+  })
+  const strong = (o: Partial<PressureInput['stats']> = {}, mitigate: PressureInput['mitigate'] = same, heal = 0) =>
+    input({ clearDps: 1e6, taken: 0, heal, meterDps: 2000, bossDps: 2000, mitigate, stats: { maxHp: 1, ...o } })
+  test('Speedrun: chi non regge la lotta muore al primo guardiano; cure o mitigazione lo salvano; i PS passano alla lotta dopo', () => {
+    // lotta di 18 s (tetto 20 − riserva 2): 7 colpi da 0,5 × 0,4 → 1,4 PS
     const fails = simulateSpeedrun(harsh, hTab, strong())!
     expect(fails.completed).toBe(false)
     expect(fails.margin).toBe(0)
-    expect(fails.survivedSec).toBe(0)
-    // tre colpi al tetto: 1.2 × PS < PS + scudo 0.3 × PS
-    expect(simulateSpeedrun(harsh, hTab, strong({ shieldMax: 0.3 }))!.completed).toBe(true)
-    // PS intermedi e danno quasi tutto mitigato: il colpo è il minimo ridotto, molto sotto un terzo dei PS
-    expect(simulateSpeedrun(harsh, hTab, strong({ maxHp: rawMax / 0.2 }, r => r / 10))!.completed).toBe(true)
+    // morto durante la prima lotta (le ondate intanto continuano: il tempo avanza)
+    expect(fails.survivedSec).toBeGreaterThan(0)
+    expect(fails.survivedSec).toBeLessThan(18)
+    // 0,1 PS/s: 0,28 tra un colpo e l'altro > 0,2 del colpo
+    expect(simulateSpeedrun(harsh, hTab, strong({}, same, 0.1))!.completed).toBe(true)
+    // danno quasi tutto mitigato: resta il minimo ridotto
+    expect(simulateSpeedrun(harsh, hTab, strong({ maxHp: rawMax / 0.2 }, r => r / 10, 0.01 * rawMax / 0.2))!.completed).toBe(true)
     // senza controllo (nessuna mitigazione passata) la stessa build finisce
     expect(simulateSpeedrun(harsh, hTab, { ...strong(), mitigate: undefined })!.completed).toBe(true)
+    // PS che passano: con uno scudo che regge la prima lotta ma non tre, si muore più avanti
+    const pool = simulateSpeedrun(harsh, hTab, strong({ shieldMax: 0.6 }))!
+    expect(pool.completed).toBe(false)
   })
-  test('KO: chi non regge il primo guardiano nemmeno andandoci subito resta a fare KO e muore in zona 1; scudo lo salva', () => {
+  test('KO: chi non regge il primo guardiano nemmeno andandoci subito resta a fare KO e muore in zona 1; le cure lo salvano', () => {
     const fails = simulateKos(harsh, hTab, strong())
-    const ok = simulateKos(harsh, hTab, strong({ shieldMax: 0.3 }))
+    const ok = simulateKos(harsh, hTab, strong({}, same, 0.1))
     expect(fails.completed).toBe(false)
     expect(fails.survivedSec).toBeLessThanOrEqual(data.director!.stageSeconds)
     expect(fails.kos).toBeGreaterThan(0)
@@ -239,16 +305,15 @@ describe('lotte con i boss: reggere i colpi più forti', () => {
     expect(ok.kos).toBeGreaterThan(0)
   })
   test('KO: il guardiano si sveglia quando vuoi, quindi si va da lui prima che le ondate tolgano i PS per reggerlo', () => {
-    const base = input({ clearDps: 400, taken: 0.01, meterDps: 2000, bossDps: 2000, stats: { maxHp: 100, shieldMax: 30 } })
+    const base = input({ clearDps: 100, taken: 0.2, heal: 8, meterDps: 2000, bossDps: 2000, stats: { maxHp: 100, shieldMax: 100 } })
     // senza controllo dei colpi si resta tutta la zona e le ondate uccidono; col controllo si parte prima e si completa
     const stays = simulateKos(harsh, hTab, base), leaves = simulateKos(harsh, hTab, { ...base, mitigate: same })
     expect(stays.completed).toBe(false)
     expect(leaves.completed).toBe(true)
-    // i PS servono per i colpi: a fine partita classica restano almeno quelli per tre colpi del guardiano 3
     expect(leaves.margin).toBeGreaterThan(0)
   })
   test('dalla valutazione: colpi nei dati → controllo segnalato con quel che resta fuori; senza → danno dei boss non valutato', () => {
-    const brutal: GameData = { ...data, bossStrikes: { ...k, bossDmg: 1e6, hits: [[1, 0.1, 0.4]] } }
+    const brutal: GameData = { ...data, bossStrikes: { ...k, bossDmg: 1e6, hits: [[1, 0.1, 0.9]] } }
     const s = evaluate(sturdy, data, 'speed'), b = evaluate(sturdy, brutal, 'speed')
     expect(s.completed).toBe(true)
     expect(b.completed).toBe(false)
@@ -346,5 +411,104 @@ describe('difficoltà', () => {
     const req = { monKey: 'bulbasaur', objective: 'damage' as const, level: 40, fourthSlot: false, map: 'prato', beamWidth: 10 }
     expect(optimize(data, { ...req, difficulty: 2 }).build.difficulty).toBe(2)
     expect(optimize(data, req).build.difficulty).toBeUndefined()
+  })
+})
+
+describe('contatore, élite, cure tardive e fasi (Round 10)', () => {
+  const d0 = data.director!
+  test('contatore del DPS recente: al più la vita di un nemico del passo (élite comprese), mai più del DPS della build', () => {
+    const st = tab.steps[tab.zoneStart[1]!]!
+    const cap = st.hp * (1 + st.elite * (d0.eliteHp - 1))
+    expect(meterAt(tab, 1, 0, input({ meterDps: 1e12 }))).toBeCloseTo(cap, 6)
+    expect(meterAt(tab, 1, 0, input({ meterDps: cap / 2 }))).toBeCloseTo(cap / 2, 9)
+    // la difficoltà della build moltiplica la vita dei nemici, quindi anche il tetto del contatore
+    expect(meterAt(tab, 1, 0, input({ meterDps: 1e12, stats: { difficulty: 2 } }))).toBeCloseTo(2 * cap, 6)
+    // oltre il tetto più DPS sulle ondate non allunga la vita del guardiano
+    const g = tab.guardians![1]!
+    expect(guardianSeconds(data, tab, g, 0, input({ meterDps: 1e12, bossDps: 100 }))).toBe(guardianSeconds(data, tab, g, 0, input({ meterDps: 1e15, bossDps: 100 })))
+  })
+  test('leggendario: contatore dalle ondate di fine zona 3 o, se più alto, dal guardiano 3 (vita / tetto della lotta)', () => {
+    const x = input({ meterDps: 1e12, bossDps: 1e12 })
+    const g3 = tab.guardians![2]!, f = data.bossFights!
+    const fromBoss = g3.hp.reduce((a, h) => a + h, 0) / g3.hp.length / f.capSecs[2]!
+    const meter = Math.max(meterAt(tab, 2, d0.stageSeconds, x), fromBoss)
+    expect(legendarySeconds(data, tab, x)).toBeCloseTo(bossFightSeconds(data, tab.legendary!, 0, 1, meter, 1e12), 9)
+    // DPS sui boss basso: dal guardiano non si registra più di quanto si fa
+    const slow = input({ meterDps: 1, bossDps: 1 })
+    expect(legendarySeconds(data, tab, slow)).toBeCloseTo(bossFightSeconds(data, tab.legendary!, 0, 1, 1, 1), 9)
+  })
+  test('élite: in zona 1 nessuna nei primi eliteSafeSecs s; probabilità + eliteDifficulty × (difficoltà − 1)', () => {
+    const d: GameData = { ...data, director: { ...d0, eliteDifficulty: 0.07, eliteSafeSecs: 60 } }
+    const t = pressureTable(d, 'prato')!
+    const z0 = t.steps.slice(t.zoneStart[0]!, t.zoneEnd[0]!)
+    for (const st of z0.filter(s => s.t < 60)) expect([st.elite, st.eliteDiff]).toEqual([0, 0])
+    for (const st of z0.filter(s => s.t >= 60)) expect(st.eliteDiff).toBe(0.07)
+    expect(t.steps[t.zoneStart[1]!]!.elite).toBeGreaterThan(0)
+    expect(t.steps[t.zoneStart[1]!]!.eliteDiff).toBe(0.07)
+    // senza i dati: élite dal primo passo
+    expect(tab.steps[0]!.t < 60 && tab.steps[0]!.elite > 0).toBe(true)
+    // difficoltà 1: nulla cambia; difficoltà 2: più élite (più vita) → il contatore vede di più
+    const st = t.steps[t.zoneStart[1]!]!
+    const m = (dd: number) => meterAt(t, 1, 0, input({ meterDps: 1e12, stats: { difficulty: dd } })) / dd
+    expect(m(2) / st.hp).toBeCloseTo(1 + (st.elite + 0.07) * (d0.eliteHp - 1), 9)
+    expect(m(1) / st.hp).toBeCloseTo(1 + st.elite * (d0.eliteHp - 1), 9)
+    const kos = (dd: GameData) => simulateKos(dd, pressureTable(dd, 'prato')!, input({ clearDps: 300, taken: 0, stats: { difficulty: 2 } })).kos
+    expect(kos(d)).toBeLessThan(kos(data))
+  })
+  test('élite: il danno contro le élite (eliteDamage) le rende più fragili → più KO', () => {
+    const x = (e: number) => simulateKos(noOvertime, pressureTable(noOvertime, 'prato')!, input({ clearDps: 300, taken: 0, stats: { eliteDamage: e } })).kos
+    expect(x(2)).toBeGreaterThan(x(1))
+    expect(x(1)).toBeCloseTo(simulateKos(noOvertime, pressureTable(noOvertime, 'prato')!, input({ clearDps: 300, taken: 0 })).kos, 9)
+  })
+  test('senza fine: le cure calano con l\'orologio oltre healDecayFrom min, fino a healDecayFloor', () => {
+    const e = data.endless!
+    const d: GameData = { ...data, endless: { ...e, healDecayFloor: 0.3, healDecayRate: 0.025, healDecayFrom: 30 } }
+    const a = endlessTable(data, 'prato')!, b = endlessTable(d, 'prato')!
+    const clockOf = (t: number) => { const m = t / 60; return m <= e.clockKnee ? m : e.clockKnee + e.clockSlope * (m - e.clockKnee) }
+    let floor = false
+    a.steps.forEach((s, i) => {
+      const want = Math.max(0.3, 1 - 0.025 * Math.max(0, clockOf(s.t) - 30))
+      if (want === 0.3) floor = true
+      expect(b.steps[i]!.heal).toBeCloseTo(s.heal * want, 12)
+    })
+    expect(floor).toBe(true)
+    // con cure che contano, meno cure tardive → non si sopravvive di più
+    const x = input({ clearDps: 2000, taken: 0.3, heal: 5, stats: { maxHp: 300 } })
+    expect(simulateEndless(b, x).survivedSec).toBeLessThanOrEqual(simulateEndless(a, x).survivedSec)
+  })
+  test('KO a fasi: zona 1, 2, 3 con le build di Inizio, Metà, Fine; oltre e nel santuario la build finale', () => {
+    const strong = input({ clearDps: 2000, taken: 0.01, heal: 1, meterDps: 2000, bossDps: 2000, stats: { maxHp: 300 } })
+    const weak = { ...strong, clearDps: 200 }
+    const all = simulateKos(data, tab, strong)
+    // fasi uguali alla finale: stessa partita
+    const same = simulateKos(data, tab, strong, [{ ...strong }, { ...strong }, { ...strong }])
+    expect(same.kos).toBeCloseTo(all.kos, 6)
+    expect(same.completed).toBe(all.completed)
+    // Inizio e Metà più deboli: meno KO
+    expect(simulateKos(data, tab, strong, [weak, weak]).kos).toBeLessThan(all.kos)
+    expect(simulateKos(data, tab, strong, [weak]).kos).toBeGreaterThan(simulateKos(data, tab, strong, [weak, weak]).kos)
+  })
+  test('KO a fasi: i KO e l\'esperienza di un passo rifiutato (si va dal guardiano prima) non arrivano a onKills', () => {
+    const harsh: GameData = { ...noOvertime, bossStrikes: { ...data.bossStrikes!, hits: [[1.6, 0.12, 0.4], [1, 0.05, 0.2]] } }
+    const t = pressureTable(harsh, 'prato')!
+    let seen = 0
+    const x = input({ clearDps: 100, taken: 0.2, heal: 8, meterDps: 2000, bossDps: 2000, mitigate: r => r, stats: { maxHp: 100, shieldMax: 100 }, onKills: (k, _x, boss) => { if (!boss) seen += k } })
+    const r = simulateKos(harsh, t, x)
+    expect(r.completed).toBe(true)
+    // si è partiti prima della fine di almeno una zona
+    expect(r.survivedSec).toBeLessThan(CLASSIC_ZONES * data.director!.stageSeconds)
+    expect(seen).toBeCloseTo(r.kos, 6)
+  })
+  test('senza fine a fasi: i primi tratti di phaseSecs s con Inizio, Metà, Fine; poi la build finale', () => {
+    const et = endlessTable(data, 'prato')!
+    const strong = input({ clearDps: 3000, taken: 0.05, heal: 3, stats: { maxHp: 500 } })
+    const fragile = { ...strong, clearDps: 1, heal: 0, stats: { ...strong.stats, maxHp: 100 } }
+    const all = simulateEndless(et, strong)
+    expect(simulateEndless(et, strong, [{ ...strong }, { ...strong }], 600).survivedSec).toBeCloseTo(all.survivedSec, 6)
+    const early = simulateEndless(et, strong, [fragile], 600)
+    expect(early.survivedSec).toBeLessThan(600)
+    expect(early.survivedSec).toBeGreaterThan(20)
+    // la fase fragile finisce prima di morire: dopo si gioca la build finale
+    expect(simulateEndless(et, strong, [fragile], 10).survivedSec).toBeGreaterThan(early.survivedSec)
   })
 })

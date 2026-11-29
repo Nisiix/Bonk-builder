@@ -2,7 +2,7 @@ import { describe, test, expect } from 'vitest'
 import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, damageTakenFraction, fusionDps, moveDps } from '../../src/engine/combat'
 import {
   LEADERBOARD_MODE, LEECH_BUDGET_PER_SEC, OBJECTIVE_WEIGHTS, PCT_REGEN_ITEMS, WINDOW_SECONDS,
-  buildStats, evaluate, scoreTotal, sustainedEhp, validUnions,
+  buildStats, evaluate, phasedRun, scoreTotal, sustainedEhp, validUnions, withPhasedRun,
 } from '../../src/engine/objectives'
 import type { Build, GameData, MoveDef, Objective } from '../../src/engine/types'
 import { fixtureData as data } from '../fixtures/game-data.fixture'
@@ -65,18 +65,20 @@ describe('obiettivi', () => {
   test('estimatedSources: effetti speciali con costanti provvisorie', () => {
     // + miglioramenti dei livelli (2 statistiche a caso per livello): valore atteso, quindi stima
     expect(evaluate(b, data, 'damage').estimatedSources).toEqual(['rage-candy-bar', 'tackle', 'razor-leaf+solar-beam'])
-    expect(evaluate(b, data, 'survival').estimatedSources).toEqual(['tackle', 'razor-leaf+solar-beam'])
+    expect(evaluate(b, data, 'survival').estimatedSources).toEqual(['rage-candy-bar', 'tackle', 'razor-leaf+solar-beam'])
     const noArch: GameData = { ...data, archetypes: undefined }
-    expect(evaluate(b, noArch, 'survival').estimatedSources).toEqual([])
+    expect(evaluate(b, noArch, 'survival').estimatedSources).toEqual(['rage-candy-bar'])
     expect(evaluate(b, noArch, 'survival').unmodeled).toContainEqual({ source: 'tackle', reason: 'miglioramenti dei livelli non valutati: archetipo senza lista nei dati' })
   })
 
   test('deterministico', () => expect(evaluate(b, data, 'speed')).toEqual(evaluate(b, data, 'speed')))
 
   test('unmodeled: effetto condizionale; l\'Unione valida è valutata (fusione)', () => {
-    const u = evaluate(b, data, 'survival').unmodeled
-    expect(u.some(x => x.source === 'rage-candy-bar')).toBe(true)
-    expect(evaluate(b, data, 'damage').unmodeled.some(x => x.source === 'rage-candy-bar')).toBe(false)
+    const d: GameData = { ...data, items: [...data.items, { key: 'mistero', name: 'x', desc: '', rarity: 1, mods: [], max: 1 }] }
+    const u = evaluate({ ...b, items: { ...b.items, mistero: 1 } }, d, 'survival').unmodeled
+    expect(u.some(x => x.source === 'mistero')).toBe(true)
+    // Caramelo Furia: valutato coi PS simulati in ogni modalità
+    for (const o of ['damage', 'survival'] as const) expect(evaluate(b, data, o).unmodeled.some(x => x.source === 'rage-candy-bar')).toBe(false)
     expect(u.some(x => x.source === 'razor-leaf+solar-beam')).toBe(false)
   })
 
@@ -277,5 +279,30 @@ describe('livello di ogni mossa (Build.moveLevels)', () => {
     expect(validUnions(b, data, un)).toEqual([])
     expect(un).toContainEqual({ source: 'razor-leaf+solar-beam', reason: 'la Macchina di Bill fonde solo mosse al livello 8' })
     expect(validUnions({ ...b, moveLevels: {} }, data).length).toBe(1)
+  })
+})
+
+describe('partita a fasi (Inizio, Metà, Fine)', () => {
+  const fin: Build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf', 'solar-beam'], unions: [['razor-leaf', 'solar-beam']], items: {}, relics: [], vitamins: { calcium: 10 } }
+  const early: Build = { ...fin, level: 5, unions: [], moves: ['razor-leaf'], vitamins: {} }
+  test('fasi uguali alla build finale: stesso punteggio della build finale da subito', () => {
+    for (const o of ['damage', 'survival'] as const) {
+      const p = phasedRun(fin, [fin, fin], data, o)!
+      expect(p.total).toBeCloseTo(evaluate(fin, data, o).total, 6)
+    }
+  })
+  test('KO: Inizio e Metà più deboli contano (meno KO); Sopravvivenza: i primi stageSeconds s con Inizio', () => {
+    const all = evaluate(fin, data, 'damage')
+    const p = phasedRun(fin, [early, early], data, 'damage')!
+    expect(p.run.kos).toBeLessThan(all.kos!)
+    const s = withPhasedRun(all, p)
+    expect([s.total, s.kos, s.completed]).toEqual([p.total, p.run.kos, p.run.completed])
+    expect(s.contributions).toEqual(all.contributions)
+    const surv = phasedRun(fin, [early, early], data, 'survival')!
+    expect(surv.run.survivedSec).toBeLessThanOrEqual(evaluate(fin, data, 'survival').survivedSec!)
+  })
+  test('solo KO e Sopravvivenza, e solo con una mappa', () => {
+    expect(phasedRun(fin, [early, early], data, 'speed')).toBeNull()
+    expect(phasedRun({ ...fin, map: undefined }, [early, early], data, 'damage')).toBeNull()
   })
 })

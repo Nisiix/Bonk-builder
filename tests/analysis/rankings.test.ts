@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { STAGE2_PASSES, STAGE2_TOP, TOP, jobsOf, mergeRankings, parseArgs, stage2Jobs } from '../../scripts/analysis/rankings'
+import { STAGE2_PASSES, STAGE2_TOP, TOP, jobsOf, mergeRankings, parseArgs, secsByMode, stage2Jobs } from '../../scripts/analysis/rankings'
 import type { RankEntry, Rankings } from '../../src/rankings'
 
 const e = (mon: string, score: number): RankEntry => ({ mon, score, axes: { dps: 1, ehp: 1, clear: 1 }, unmodeled: 0 })
@@ -64,5 +64,10 @@ describe('script della classifica: due fasi', () => {
     expect(jobs).toHaveLength(5)
     // i più lunghi prima: KO dal livello più alto, Speedrun per ultimo
     expect(jobs.map(j => `${j.mon}:${j.objective}:${j.level}`)).toEqual(['a:damage:90', 'b:damage:80', 'a:damage:60', 'c:damage:50', 'c:speed:20'])
+  })
+  test('registro: secondi di calcolo per modalità (senza tempo: 0)', () => {
+    const row = (objective: 'damage' | 'speed' | 'survival', ms?: number) =>
+      ({ mon: 'a', map: 'prato', tier: 0, objective, score: 1, axes: { dps: 1, ehp: 1, clear: 1 }, unmodeled: 0, level: 1, ...(ms === undefined ? {} : { ms }) })
+    expect(secsByMode([row('damage', 1500), row('damage', 2600), row('speed', 900), row('survival')])).toBe('survival 0 s, speed 1 s, damage 4 s')
   })
 })

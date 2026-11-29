@@ -270,8 +270,8 @@ function addItems(s: PState, keys: string[]): PState {
  * strumenti al più. `reached`: livello a fine zona 3 del percorso (null se la stima non ci arriva). Vuoto senza
  * mappa o senza simulazione.
  */
-export function planPhases(data: GameData, final: Build, objective: Objective, slots: number, itemsCap: number): { phases: BuildPhase[]; reached: number | null } {
-  const none = { phases: [], reached: null }
+export function planPhases(data: GameData, final: Build, objective: Objective, slots: number, itemsCap: number): { phases: BuildPhase[]; reached: number | null; builds: Build[] } {
+  const none = { phases: [], reached: null, builds: [] }
   const mon = data.mons.find(m => m.key === final.monKey)
   if (!mon || !final.map) return none
   const ctx: Ctx = { data, objective, final, mon, cache: new Map() }
@@ -323,10 +323,12 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
   const Mx = sum(M.items) + extra.length <= B1.items ? addItems(M, extra) : M
   const keptInMeta = Mx !== M
   const phases: BuildPhase[] = []
+  const builds: Build[] = []
   const mk = (key: PhaseKey, s: PState, p: number, z: ZoneEconomy | undefined, econ: string[], level: number): BuildPhase => {
     // la build finale è quella del Pokémon scelto (anche se la stima del livello è sotto la sua evoluzione)
     const form = key === 'fine' ? mon : formAt(data, mon, level)
     const b = toBuild(final, s, level, form.key)
+    builds.push(key === 'fine' ? final : b)
     const r = probe(ctx, b)
     const survives = key === 'fine' ? !!r.econ?.completed : (r.econ?.parts.length ?? 0) > p
     return {
@@ -340,7 +342,7 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
   phases.push(mk('meta', Mx, 1, path[1], keptInMeta ? extra : [], B1.level))
   phases.push(mk('fine', top, 2, path[2], [], final.level))
   annotate(data, mon, final, phases, path)
-  return { phases, reached: path.length >= 3 ? path[2]!.level : null }
+  return { phases, reached: path.length >= 3 ? path[2]!.level : null, builds }
 }
 
 export const nameOf = (data: GameData, key: string, kind: 'mon' | 'move' | 'item'): string => {

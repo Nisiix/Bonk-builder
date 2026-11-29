@@ -103,6 +103,10 @@ const STRIKES: Probe<StrikeParts>[] = [
       const floor0 = value(f[1]!), cap = value(f[2]!)
       const rule = re(String.raw`[,;\s]${esc(f[3]!)}=\(e,t\)=>\(\{floor:t>=${N}\?t:t\*\(${V}\.strike\[e\.tier\]\?\?1\)`).exec(code)
       if (floor0 === null || cap === null || !rule) return null
+      // schivate sui colpi: la regola dei colpi passa anche un fattore della schivata (costante o numero)
+      const ev = re(String.raw`[,;\s]${esc(f[3]!)}=\(e,t\)=>\(\{floor:[^}]*?,evade:(${V}|\.?\d[\d.]*)\}\)`).exec(code)
+      const evade = ev ? value(ev[1]!) : null
+      if (evade === null) return null
       const body = classBody(code, f.index)
       const prop = (k: string) => { const p = new RegExp(String.raw`C\(this,\`${k}\`,${N}\)`).exec(body); return p ? Number(p[1]) : null }
       const hits: number[][] = []
@@ -112,7 +116,7 @@ const STRIKES: Probe<StrikeParts>[] = [
         const floor = c[3] !== undefined ? Number(c[3]) : floor0
         if (!hits.some(h => h[0] === mult && h[1] === floor)) hits.push([mult, floor, cap])
       }
-      return hits.length ? { hits, bigFloor: Number(rule[1]) } : null
+      return hits.length ? { hits, bigFloor: Number(rule[1]), evade } : null
     },
   },
   {
@@ -121,6 +125,21 @@ const STRIKES: Probe<StrikeParts>[] = [
     find(code) {
       const m = re(String.raw`\?${N}:${V};${V}\.hurt\(this\.dmg\[${V}\]\*\(this\.charm\[${V}\]>0\?${N}:1\)\*${V}\.diff\.enemyDamage,this\.type0\(${V}\),${V},NaN,NaN,!1,${V},${V},${V}&4\?\{floor:${N}\*`).exec(code)
       return m ? { contact: [1, Number(m[3]), Number(m[1])] } : null
+    },
+  },
+  {
+    // ferita dopo un colpo dei boss: secondi per livello di difficoltà e fattore delle cure intanto
+    name: 'ferita',
+    find(code) {
+      const t = re(String.raw`[{,]wound:\[${L}\]`).exec(code)
+      return t ? { wound: list(t[1]!) } : null
+    },
+  },
+  {
+    name: 'cure ferita',
+    find(code) {
+      const h = re(String.raw`\*\(this\.woundT>0\?${N}:1\)\*this\.run\.seals\.healMul\(\)`).exec(code)
+      return h ? { woundHeal: Number(h[1]) } : null
     },
   },
   {
@@ -170,6 +189,14 @@ const ENDLESS: Probe<EndlessDef>[] = [
         hpQuadDelay: n(8), hpLin: n(9), hpQuad: n(10), hpCube: n(11), hpGrow: n(12), hpNight: n(13),
         dmgLin: n(14), dmgLin2: n(15), dmgGrow: n(16), dmgNight: n(17),
       }
+    },
+  },
+  {
+    // calo delle cure della modalità senza fine con l'orologio (oltre un minuto, fino a un minimo)
+    name: 'cure tardive',
+    find(code) {
+      const m = re(String.raw`${V}=e=>Math\.max\(${N},1-${N}\*Math\.max\(0,e-${N}\)\),${V}=\{milestone:`).exec(code)
+      return m ? { healDecayFloor: Number(m[1]), healDecayRate: Number(m[2]), healDecayFrom: Number(m[3]) } : null
     },
   },
   {

@@ -16,7 +16,7 @@
  * Modalità senza fine (gioco): per salire dal livello L serve l'esperienza della partita classica × 1,008^(L − 60)
  * oltre il livello 60.
  */
-import { bossFightSeconds, difficultyOf, endlessTable, pressureTable, simulateEndless, simulateKos, CLASSIC_ZONES, DEFAULT_TIER } from './pressure'
+import { difficultyOf, guardianSeconds, endlessTable, pressureTable, simulateEndless, simulateKos, CLASSIC_ZONES, DEFAULT_TIER } from './pressure'
 import type { PressureInput } from './pressure'
 import { ENDGAME_LEVEL } from './stats'
 import { ECONOMY_PREFIX, NEUTRAL_PREFIX } from './effects'
@@ -141,7 +141,7 @@ export function economyParts(build: Build, data: GameData, input: PressureInput,
     onKills: (k, each, boss) => { if (guardians >= CLASSIC_ZONES) return; kills += boss ? 0 : k; xp += k * each; if (boss) guardians++ },
     onZone: (z, secs) => {
       const g = tab.guardians?.[z]
-      const fight = g ? bossFightSeconds(data, g, tab.tier, input.stats.difficulty, input.meterDps ?? 0, input.bossDps ?? 0) : 0
+      const fight = g ? guardianSeconds(data, tab, g, secs, input) : 0
       parts.push({ zone: z, secs: secs + (Number.isFinite(fight) ? fight : 0), kills: kills - k0, gold: (kills - k0) * goldMul, xp: (xp - x0) * xpMul, ...params })
       k0 = kills; x0 = xp
     },

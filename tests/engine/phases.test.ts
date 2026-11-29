@@ -125,6 +125,15 @@ describe('livello della build dalla partita (KO)', () => {
     expect(s.build.level).toBe(s.levelBasis.reached)
     expect(s.score.speed?.level).toBe(s.build.level)
   }, 60000)
+  test('Speedrun: se il profilo rapido trova una corsa vinta, la ricerca completa ne trova almeno una', () => {
+    for (const d of [farmData, data]) {
+      for (const monKey of ['bulbasaur', 'squirtle']) {
+        const q = { monKey, objective: 'speed' as const, level: 40, fourthSlot: true, labMax: true, map, levelFromRun: true }
+        const fast = optimize(d, { ...q, profile: 'fast' }), full = optimize(d, q)
+        if (fast.score.completed) expect(full.score.completed, `${monKey}`).toBe(true)
+      }
+    }
+  }, 60000)
 })
 
 describe('regressione della ricerca', () => {
