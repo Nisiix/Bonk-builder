@@ -32,7 +32,9 @@ della classifica salva la sua build.
      di uno compatibile (o in più); si rifà la ricerca solo dove il punteggio sale (riserva: entro 0,05 dal taglio).
    - Elemento cambiato o tolto: si rifanno le voci la cui build lo usa, poi il riempimento delle liste toccate.
    - Blocco globale cambiato (direttore, difficoltà, boss, senza fine, Prórroga, tipi, Laboratorio, archetipi,
-     motore): serve il ricalcolo completo (`npm run rankings -- <analysis-extra.json> 4`); il comando stima il
+     motore): serve il ricalcolo completo, `npm run rankings:full -- [analysis-extra.json] --detach`: a passi
+     (livello per livello, a blocchi di mappe, poi unione e riempimento), riprendibile rilanciando lo stesso comando,
+     registro in `.cache/rankings-run/run.log` (predefiniti `.cache/analysis-extra.json` e CPU − 1 processi). Il comando stima il
      tempo e si ferma. `--force-partial` procede comunque e segna la classifica come in parte non aggiornata.
 3. `npx vitest run`, `npm run build` e pubblica.
 

@@ -12,7 +12,8 @@
     "extract": "tsx scripts/extract/extract.ts",
     "game-ids": "tsx scripts/extract/game-ids.ts",
     "rankings": "tsx scripts/analysis/rankings.ts",
-    "rankings:update": "tsx scripts/analysis/rankings-update.ts"
+    "rankings:update": "tsx scripts/analysis/rankings-update.ts",
+    "rankings:full": "tsx scripts/analysis/rankings-all.ts"
   },
   "dependencies": {
     "vue": "^3.5.46"
