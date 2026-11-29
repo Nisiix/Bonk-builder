@@ -53,7 +53,7 @@ async function copy() {
           <li>Incolla il codice e premi «Vedi la build».</li>
           <li>Premi «Copia build». Se hai già un piano per questo Pokémon, scegli «Sostituisci il piano attivo» oppure «Salva come nuovo piano».</li>
         </ol>
-        <p class="hint">Per copiare la build devi aver fatto l'accesso al tuo account nel gioco. Durante la partita il gioco segna mosse, Unioni, strumenti, Reliquie e vitamine da prendere; livelli, ★, dosi e numero di copie restano solo qui.</p>
+        <p class="hint">Per copiare la build devi aver fatto l'accesso al tuo account nel gioco. Durante la partita il gioco segna mosse, Unioni, strumenti, Reliquie e vitamine da prendere.</p>
         <p v-if="result.dropped.length" class="note">Fuori dal codice per i limiti del piano del gioco: {{ result.dropped.map(names.source).join(', ') }}.</p>
       </section>
     </template>
