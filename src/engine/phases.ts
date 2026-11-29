@@ -373,10 +373,7 @@ export function annotate(data: GameData, mon: Mon, final: Build, phases: BuildPh
       else ph.notes.push(`Tieni ${names} finché c'è posto; vendilo da Meowth prima della zona 3.`)
     }
     if (i === 1 && !ph.economy.length && phases[0]!.economy.length) ph.notes.push(`Vendi ${phases[0]!.economy.map(k => nameOf(data, k, 'item')).join(', ')} da Meowth: serve il posto per gli strumenti della build.`)
-    if (!ph.survives) {
-      if (ph.key === 'fine') ph.notes.push('La stima non completa la partita classica con la build finale.')
-      else ph.notes.push(`La stima non regge le ondate e il guardiano della zona ${i + 1} con queste scelte: servono più livelli o strumenti, oppure vai dal guardiano prima.`)
-    }
+    // l'esito della simulazione (ph.survives) non va nelle note: la pagina non mostra i risultati delle prove automatiche
   })
   const fine = phases[2]!
   const needed = Object.values(final.items).reduce((a, n) => a + n, 0)

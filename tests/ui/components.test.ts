@@ -150,27 +150,15 @@ describe('Contribution', () => {
 describe('StatSheet', () => {
   const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: {}, relics: [], vitamins: {} }
   const axes = { dps: 10, ehp: 200, clear: 30 }
-  it('mostra tempo di sopravvivenza (minuti) e partita completata, senza KO né danno alle ondate', () => {
-    const w = mount(StatSheet, { props: { build, data: fixtureData, objective: 'damage' as const, axes, run: { kos: 12345.4, survivedSec: 750, completed: false } } })
-    expect(w.text()).not.toContain('KO stimati')
-    expect(w.text()).not.toContain('12.345')
-    expect(w.text()).not.toContain('Danno alle ondate')
+  it('solo valori generali: DPS, resistenza e Poké Ball consigliate, niente risultati della simulazione', () => {
+    const w = mount(StatSheet, { props: { build, data: fixtureData, objective: 'damage' as const, axes, balls: 14 } })
     expect(w.text()).toContain('Danni al secondo sui boss10')
     expect(w.text()).toContain('Resistenza (PS effettivi)200')
-    expect(w.text()).toContain('Tempo di sopravvivenza12,5 min')
-    expect(w.text()).toContain('Partita completataNo')
+    expect(w.text()).toContain('Poké Ball da aprire (consigliate)14, una per strumento')
+    for (const t of ['KO stimati', 'Danno alle ondate', 'Tempo di sopravvivenza', 'Durata della corsa', 'Partita completata', 'Poké Ball aperte', 'Livello raggiunto']) expect(w.text()).not.toContain(t)
   })
-  it('Speedrun: durata della corsa; Sopravvivenza: solo il tempo, senza «partita completata»', () => {
-    const run = { kos: 10, survivedSec: 750, completed: true, runSec: 270 }
-    const speed = mount(StatSheet, { props: { build, data: fixtureData, objective: 'speed' as const, axes, run } })
-    expect(speed.text()).toContain('Durata della corsa (lotte con i boss)4,5 min')
-    const surv = mount(StatSheet, { props: { build, data: fixtureData, objective: 'survival' as const, axes, run: { ...run, completed: false } } })
-    expect(surv.text()).toContain('Tempo di sopravvivenza (senza fine)12,5 min')
-    expect(surv.text()).not.toContain('Partita completata')
-    expect(surv.text()).not.toContain('KO stimati')
-  })
-  it('senza simulazione (nessuna mappa) non mostra quelle righe', () => {
-    const w = mount(StatSheet, { props: { build, data: fixtureData, objective: 'damage' as const, axes } })
-    expect(w.text()).not.toContain('KO stimati')
+  it('senza il numero di Poké Ball non mostra la riga', () => {
+    const w = mount(StatSheet, { props: { build, data: fixtureData, objective: 'speed' as const, axes } })
+    expect(w.text()).not.toContain('Poké Ball da aprire')
   })
 })

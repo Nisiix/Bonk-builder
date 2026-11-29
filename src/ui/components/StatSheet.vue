@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { economyRows } from '../../engine/economy'
 import { buildStats } from '../../engine/objectives'
 import type { ScoreBreakdown } from '../../engine/objectives'
 import type { Build, GameData, Objective } from '../../engine/types'
@@ -8,16 +7,18 @@ import { formatIt } from '../format'
 
 const props = defineProps<{
   build: Build; data: GameData; objective: Objective; axes: ScoreBreakdown['axes']
-  /** Simulazione delle ondate (assente senza mappa). */
-  run?: Pick<ScoreBreakdown, 'kos' | 'survivedSec' | 'completed' | 'runSec' | 'econ' | 'speed'>
+  /**
+   * Poké Ball da aprire nella partita: le copie di strumenti da prendere, comprese quelle di economia vendute
+   * prima della build finale. Solo valori generali della build: la pagina non mostra i risultati della simulazione.
+   */
+  balls?: number
 }>()
 
 const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
 const pct = (x: number) => `${formatIt(x * 100, 0)}%`
 const times = (x: number) => `×${formatIt(x, 2)}`
-const mmss = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
 
-/** Le righe della scheda: stime del motore e statistiche finali della build. */
+/** Le righe della scheda: valori generali e statistiche finali della build. */
 const rows = computed(() => {
   const s = buildStats(props.build, props.data, props.objective)
   const out: { group: string; items: { label: string; value: string }[] }[] = [
@@ -26,27 +27,8 @@ const rows = computed(() => {
       { label: 'Resistenza (PS effettivi)', value: n0(props.axes.ehp) },
     ] },
   ]
-  const run = props.run
-  const min = (sec: number) => `${formatIt(sec / 60, 1)} min`
-  if (run?.kos !== undefined && run.survivedSec !== undefined) {
-    if (props.objective === 'survival') {
-      // modalità senza fine: si gioca finché si sopravvive, nessuna partita da completare
-      out[0]!.items.push({ label: 'Tempo di sopravvivenza (senza fine)', value: `${run.completed ? 'oltre ' : ''}${min(run.survivedSec)}` })
-    } else {
-      if (props.objective === 'speed' && run.runSec !== undefined) {
-        const sp = run.speed
-        out[0]!.items.push({ label: sp ? 'Durata della corsa (farm, tragitti e lotte)' : 'Durata della corsa (lotte con i boss)', value: min(run.runSec) })
-        // quando svegliare ogni guardiano (secondi di zona) e quanto dura la lotta
-        if (sp) out[0]!.items.push({ label: 'Guardiani: risveglio · lotta', value: sp.zones.map((z, i) => `Zona ${i + 1}: ${mmss(z.wakeSec)} · ${Math.round(z.fightSec)} s`).join(', ') })
-      }
-      out[0]!.items.push(
-        { label: 'Tempo di sopravvivenza', value: min(run.survivedSec) },
-        { label: 'Partita completata', value: run.completed ? 'Sì' : 'No' },
-      )
-    }
-  }
-  // economia della partita classica (stima): Poké Ball aperte e livello raggiunto
-  if (run?.econ) out[0]!.items.push(...economyRows(run.econ))
+  // Poké Ball consigliate: una per ogni copia di strumento da prendere (ogni Poké Ball dà uno strumento)
+  if (props.balls !== undefined) out[0]!.items.push({ label: 'Poké Ball da aprire (consigliate)', value: `${props.balls}, una per strumento` })
   if (s) {
     out.push({ group: 'Attacco', items: [
       { label: 'Danno', value: times(s.damage) },

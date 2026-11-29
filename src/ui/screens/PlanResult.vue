@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED } from '../../engine/combat'
-import { categoryLines, economyWarnings } from '../../engine/economy'
+import { categoryLines } from '../../engine/economy'
 import { OBJECTIVE_LABEL, fmtPct } from '../../engine/optimizer'
 import { PHASE_HELP, PHASE_HELP_SPEED, PHASE_LABEL } from '../../engine/phases'
 import type { BuildPhase } from '../../engine/phases'
@@ -80,7 +80,6 @@ const unmodeled = computed(() => {
 const economyLines = computed(() => categoryLines(result.value?.score.economy ?? [], props.names.source))
 const neutralLines = computed(() => categoryLines(result.value?.score.neutral ?? [], props.names.source))
 /** Avvisi: la partita stimata non apre abbastanza Poké Ball o non arriva al livello della build. */
-const economyWarn = computed(() => (result.value?.score.econ ? economyWarnings(result.value.score.econ, result.value.build.level) : []))
 
 /** Candidati scartati dal piano perché non valutabili: un elemento per sorgente, motivi uniti. */
 const excluded = computed(() => {
@@ -113,32 +112,44 @@ const altNote = (score: ScoreBreakdown) => {
 }
 
 /** Fasi della build: per ogni fase le righe da mostrare (nomi italiani), dal motore (phases.ts). */
-const phases = computed(() => (result.value?.phases ?? []).map((p: BuildPhase) => {
-  const items = Object.entries(p.items).filter(([, n]) => n > 0)
-  const vits = Object.entries(p.vitamins).filter(([, n]) => n > 0)
-  const eco = new Set(p.economy)
-  const head = [
-    p.untilSec > 0 ? `circa ${Math.round(p.untilSec / 60)} min` : null,
-    `Nv. ${p.level}`,
-    p.monKey !== result.value?.build.monKey ? names.value.mon(p.monKey) : null,
-    p.balls > 0 ? `${p.balls} Poké Ball aperte` : null,
-  ].filter(Boolean).join(' · ')
-  const groups = [
-    { title: 'Mosse', text: p.moves.map(m => `${names.value.move(m.key)} Nv. ${m.level}`).join(', ') },
-    { title: 'Unioni', text: p.unions.map(u => { const k = `${u[0]}+${u[1]}`; return `${names.value.union(k)} ★${p.fusionStars[k] ?? 1}` }).join(', ') },
-    { title: 'Strumenti', text: items.map(([k, n]) => `${names.value.item(k)} ×${n}${eco.has(k) ? ' (economia)' : ''}`).join(', ') },
-    { title: 'Reliquie', text: p.relics.map(names.value.relic).join(', ') },
-    { title: 'Vitamine', text: vits.map(([k, n]) => `${names.value.vitamin(k)} Nv. ${n}`).join(', ') },
-  ].filter(g => g.text)
-  return { key: p.key, label: PHASE_LABEL[p.key], head, groups, notes: p.notes, survives: p.survives, economy: p.economy.length > 0 }
-}))
+const phases = computed(() => {
+  // Poké Ball da aprire entro la fine di ogni fase: le copie prese fin lì (una per Poké Ball), anche quelle
+  // di economia vendute dopo; non quelle aperte nella simulazione
+  const got: Record<string, number> = {}
+  return (result.value?.phases ?? []).map((p: BuildPhase) => {
+    for (const [k, n] of Object.entries(p.items)) got[k] = Math.max(got[k] ?? 0, n)
+    const balls = Object.values(got).reduce((a, n) => a + Math.max(0, n), 0)
+    const items = Object.entries(p.items).filter(([, n]) => n > 0)
+    const vits = Object.entries(p.vitamins).filter(([, n]) => n > 0)
+    const eco = new Set(p.economy)
+    const head = [
+      `Nv. ${p.level}`,
+      p.monKey !== result.value?.build.monKey ? names.value.mon(p.monKey) : null,
+      balls > 0 ? `${balls} Poké Ball da aprire` : null,
+    ].filter(Boolean).join(' · ')
+    const groups = [
+      { title: 'Mosse', text: p.moves.map(m => `${names.value.move(m.key)} Nv. ${m.level}`).join(', ') },
+      { title: 'Unioni', text: p.unions.map(u => { const k = `${u[0]}+${u[1]}`; return `${names.value.union(k)} ★${p.fusionStars[k] ?? 1}` }).join(', ') },
+      { title: 'Strumenti', text: items.map(([k, n]) => `${names.value.item(k)} ×${n}${eco.has(k) ? ' (economia)' : ''}`).join(', ') },
+      { title: 'Reliquie', text: p.relics.map(names.value.relic).join(', ') },
+      { title: 'Vitamine', text: vits.map(([k, n]) => `${names.value.vitamin(k)} Nv. ${n}`).join(', ') },
+    ].filter(g => g.text)
+    return { key: p.key, label: PHASE_LABEL[p.key], head, groups, notes: p.notes, economy: p.economy.length > 0, balls }
+  })
+})
+/** Poké Ball consigliate per tutta la partita: quelle della fase finale, o le copie della build senza fasi. */
+const ballsToOpen = computed(() => {
+  const r = result.value
+  if (!r) return undefined
+  return phases.value.at(-1)?.balls ?? Object.values(r.build.items).reduce((a, n) => a + Math.max(0, n), 0)
+})
 const names = computed(() => props.names)
 const levelNote = computed(() => {
   const lb = result.value?.levelBasis
   if (!lb?.fromRun) return null
-  if (objective.value === 'speed') return `Nv. ${lb.used} della build: quello che hai all'ingresso del santuario col farm delle fasi (stima, partenza Nv. ${lb.requested}).`
-  if (objective.value === 'survival') return `Nv. ${lb.used} della build: quello che la build raggiunge nella modalità senza fine con i suoi KO (stima Nv. ${lb.reached ?? lb.used}, partenza Nv. ${lb.requested}).`
-  return `Nv. ${lb.used} della build: quello che le fasi raggiungono a fine zona 3 con i loro KO (stima, partenza Nv. ${lb.requested}).`
+  if (objective.value === 'speed') return `Nv. ${lb.used} della build: il livello che hai all'ingresso del santuario.`
+  if (objective.value === 'survival') return `Nv. ${lb.used} della build: il livello che raggiungi nella modalità senza fine.`
+  return `Nv. ${lb.used} della build: il livello che hai a fine zona 3.`
 })
 
 const summary = (b: Build) => {
@@ -194,7 +205,6 @@ const summary = (b: Build) => {
             <ul class="tag-list">
               <li class="tag">{{ ph.label }}</li>
               <li v-if="ph.economy" class="tag">economia</li>
-              <li v-if="!ph.survives" class="tag">non regge il guardiano (stima)</li>
             </ul>
           </h3>
           <p class="hint">{{ ph.head }}</p>
@@ -219,7 +229,7 @@ const summary = (b: Build) => {
       </details>
 
       <Panel title="Statistiche">
-        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" :run="result.score" />
+        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" :balls="ballsToOpen" />
       </Panel>
 
       <Panel title="Cosa fare in mappa" class="guide-panel">
@@ -246,12 +256,6 @@ const summary = (b: Build) => {
         </ul>
       </details>
 
-      <Panel v-if="economyWarn.length" class="unmodeled">
-        <h2 class="panel__title"><span aria-hidden="true">⚠ </span>Economia della partita (stima)</h2>
-        <ul class="warn-list">
-          <li v-for="line in economyWarn" :key="line"><span aria-hidden="true">⚠ </span>{{ line }}</li>
-        </ul>
-      </Panel>
 
       <Panel v-if="economyLines.length || neutralLines.length">
         <h2 class="panel__title">Altri effetti</h2>
