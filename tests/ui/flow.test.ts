@@ -180,9 +180,13 @@ describe('flusso principale', () => {
     expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, levelFromRun: true, map: fixtureData.maps![0].key }])
     expect(w.text()).toContain(`Mappa: ${fixtureData.maps![0].name}`)
     expect(w.findAll('.build-section').length).toBeGreaterThan(0)
-    // fasi della build subito dopo «La build», con le etichette e la spiegazione
-    const titles = w.findAll('.panel__title').map(t => t.text())
-    expect(titles.indexOf('Fasi della partita')).toBe(titles.indexOf('La build') + 1)
+    // «La build» aperta; subito dopo le fasi della build, chiuse come le altre sezioni, con le etichette e la spiegazione
+    const build = w.findAll('.panel').find(p => p.find('.panel__title').exists() && p.find('.panel__title').text() === 'La build')!
+    expect(build.element.nextElementSibling?.querySelector(':scope > summary')?.textContent).toBe('Fasi della partita')
+    const sections = w.findAll('details.panel')
+    expect(sections.map(d => d.find('summary').text())).toEqual(expect.arrayContaining(['Fasi della partita', 'Cosa fare in mappa', 'Cosa pesa nel punteggio']))
+    expect(sections.every(d => d.attributes('open') === undefined)).toBe(true)
+    expect(w.findAll('.panel__title').map(t => t.text())).not.toContain('Statistiche')
     for (const label of ['Inizio partita', 'Metà partita', 'Fine partita (build finale)']) expect(w.findAll('.tag').some(t => t.text() === label)).toBe(true)
     expect(w.text()).toContain('Che cosa sono le fasi')
     // le fusioni liberano slot: le mosse imparate possono essere più di 4 (4 slot occupati al massimo)
@@ -317,13 +321,13 @@ describe('risultato', () => {
     expect(t).toContain('Foglielama + Rayo Solar ·ES (bonus dell\'Unione non valutato)')
   })
 
-  it('le alternative sono chiuse e "Usa nel Consigliere" copia la build', async () => {
+  it('le alternative sono chiuse e "Consigliere" copia la build', async () => {
     const { wrapper: w, store } = await showPlan(base)
     expect(base.alternatives.length).toBeGreaterThan(0)
     const details = w.find('details.alternatives')
     expect(details.exists()).toBe(true)
     expect(details.attributes('open')).toBeUndefined()
-    await byText(w, 'button', 'Usa nel Consigliere').trigger('click')
+    await byText(w, 'button', 'Consigliere').trigger('click')
     expect(store.state.currentBuild).toEqual(base.build)
     expect(store.state.currentBuild).not.toBe(base.build)
     expect(store.state.screen).toBe('advisor')
@@ -544,10 +548,11 @@ describe('dati e info', () => {
     expect(t).toContain('consenso')
   })
 
-  it('la navigazione in alto porta a Consigliere e Info', async () => {
+  it('la navigazione in alto porta a Classifica e Info, senza il Consigliere', async () => {
     const { wrapper: w, store } = setup()
-    await byText(w, '.top-nav button', 'Consigliere').trigger('click')
-    expect(store.state.screen).toBe('advisor')
+    expect(w.findAll('.top-nav button').map(b => b.text())).toEqual(['Piano', 'Classifica', 'Info'])
+    await byText(w, '.top-nav button', 'Classifica').trigger('click')
+    expect(store.state.screen).toBe('ranking')
     await byText(w, '.top-nav button', 'Info').trigger('click')
     expect(store.state.screen).toBe('about')
     await byText(w, '.top-nav button', 'Piano').trigger('click')
@@ -815,8 +820,13 @@ describe('classifica', () => {
     await flushPromises()
     expect(seen).toEqual([expect.objectContaining({ monKey: 'squirtle', objective: 'survival', map })])
     expect(store.state.screen).toBe('plan')
-    expect(w.find('.stat-sheet').text()).toContain('Danni al secondo')
-    expect(w.find('.stat-sheet').text()).toContain('PS massimi')
+    // statistiche nella finestra del pulsante icona accanto a nome e modalità
+    await w.find('.readout__stats').trigger('click')
+    // (i test precedenti possono aver lasciato altre finestre nel body: conta l'ultima)
+    const sheet = [...document.body.querySelectorAll('dialog .stat-sheet')].at(-1)!
+    expect(sheet.closest('dialog')!.open).toBe(true)
+    expect(sheet.textContent).toContain('Danni al secondo')
+    expect(sheet.textContent).toContain('PS massimi')
   }, 30000)
 
   it('la difficoltà sceglie la classifica di quel livello e passa alla build', async () => {
