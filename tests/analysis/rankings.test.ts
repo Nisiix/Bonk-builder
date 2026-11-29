@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { STAGE2_PASSES, STAGE2_TOP, TOP, jobsOf, mergeRankings, parseArgs, secsByMode, stage2Jobs } from '../../scripts/analysis/rankings'
+import { FILL_K, STAGE2_PASSES, STAGE2_TOP, TOP, fillInsert, fillJobs, jobsOf, mergeRankings, parseArgs, secsByMode, stage2Jobs } from '../../scripts/analysis/rankings'
 import type { RankEntry, Rankings } from '../../src/rankings'
 
 const e = (mon: string, score: number): RankEntry => ({ mon, score, axes: { dps: 1, ehp: 1, clear: 1 }, unmodeled: 0 })
@@ -9,7 +9,7 @@ const part = (byTier: Rankings['maps'][string], o: Partial<Rankings> = {}): Rank
 describe('script della classifica: argomenti', () => {
   test('predefinito: tutti i livelli in data/rankings.json', () => {
     expect(parseArgs(['extra.json', '6'])).toEqual({
-      pos: ['extra.json', '6'], tiers: null, maps: null, out: 'data/rankings.json', merge: null, top2: STAGE2_TOP, passes: STAGE2_PASSES, single: false,
+      pos: ['extra.json', '6'], tiers: null, maps: null, out: 'data/rankings.json', merge: null, top2: STAGE2_TOP, passes: STAGE2_PASSES, single: false, fill: null, k: FILL_K,
     })
   })
   test('--tier e --out; --merge raccoglie i file', () => {
@@ -69,5 +69,51 @@ describe('script della classifica: due fasi', () => {
     const row = (objective: 'damage' | 'speed' | 'survival', ms?: number) =>
       ({ mon: 'a', map: 'prato', tier: 0, objective, score: 1, axes: { dps: 1, ehp: 1, clear: 1 }, unmodeled: 0, level: 1, ...(ms === undefined ? {} : { ms }) })
     expect(secsByMode([row('damage', 1500), row('damage', 2600), row('speed', 900), row('survival')])).toBe('survival 0 s, speed 1 s, damage 4 s')
+  })
+})
+
+describe('script della classifica: riempimento (--fill)', () => {
+  const lv = (mon: string, score: number, level: number): RankEntry => ({ ...e(mon, score), level })
+  const cell = (damage: RankEntry[], survival: RankEntry[] = [], speed: RankEntry[] = []) => ({ survival, speed, damage })
+  const file = (): Rankings => ({
+    dataVersion: 'v1', generatedAt: '2026-01-01T00:00:00.000Z', level: 40, candidates: 9,
+    maps: {
+      prato: { '0': cell([lv('a', 9, 100), lv('b', 8, 90), lv('c', 7, 80)], [lv('s', 5, 60)]), '2': cell([lv('a', 6, 110)]) },
+      bosco: { '0': cell([lv('x', 9, 120), lv('a', 4, 95), lv('y', 3, 70)], [lv('t', 4, 50)]), '2': cell([lv('z', 5, 130)]) },
+    },
+  })
+  test('argomenti: --fill e --k', () => {
+    expect(parseArgs(['--fill', 'r.json', '4', '--k', '3', '--out', 'o.json'])).toMatchObject({ fill: 'r.json', k: 3, pos: ['4'], out: 'o.json' })
+    expect(() => parseArgs(['--fill'])).toThrow()
+    expect(() => parseArgs(['--fill', 'r.json', '--k', '0'])).toThrow()
+  })
+  test('calcoli: i primi k di ogni mappa mancanti dalle altre, dal livello della voce migliore; Sopravvivenza solo al livello 0', () => {
+    const jobs = fillJobs(file(), 2).map(j => `${j.map}:${j.tier}:${j.objective}:${j.mon}:${j.level}`)
+    // livello 0, KO: U = {a, b, x}; prato manca x, bosco manca b (a c'è già)
+    expect(jobs).toEqual(['prato:0:survival:t:50', 'bosco:0:survival:s:60', 'prato:0:damage:x:120', 'bosco:0:damage:b:90', 'prato:2:damage:z:130', 'bosco:2:damage:a:110'])
+    // filtri di livello e mappa; con k = 1 solo i primi
+    // k = 1, livello 0, solo bosco: KO U = {a, x}, già tutti in bosco; Sopravvivenza manca s
+    expect(fillJobs(file(), 1, [0], ['bosco']).map(j => `${j.objective}:${j.mon}`)).toEqual(['survival:s'])
+  })
+  test('unione: la voce entra dove si classifica, al più TOP; conteggio delle voci nuove; il file di partenza non cambia', () => {
+    const r = file(), snap = JSON.stringify(r)
+    const row = (mon: string, map: string, tier: number, objective: 'damage' | 'survival', score: number) =>
+      ({ mon, map, tier, objective, score, axes: { dps: 1.4, ehp: 1, clear: 1 }, unmodeled: 0, level: 77, kos: 10.6, survivedSec: 100.2, completed: true })
+    const { out, changed } = fillInsert(r, [row('x', 'prato', 0, 'damage', 7.5), row('b', 'bosco', 0, 'damage', 1), row('t', 'prato', 0, 'survival', 6)])
+    expect(out.maps.prato!['0']!.damage.map(x => x.mon)).toEqual(['a', 'b', 'x', 'c'])
+    expect(out.maps.prato!['0']!.damage[2]).toMatchObject({ level: 77, kos: 11, survivedSec: 100, completed: true, axes: { dps: 1 } })
+    expect(out.maps.bosco!['0']!.damage.map(x => x.mon)).toEqual(['x', 'a', 'y', 'b'])
+    // Sopravvivenza del livello 0 copiata negli altri livelli della mappa
+    expect(out.maps.prato!['2']!.survival.map(x => x.mon)).toEqual(['t', 's'])
+    expect(changed).toEqual({ '0/damage': 2, '0/survival': 1 })
+    expect(JSON.stringify(r)).toBe(snap)
+    // lista piena: entra solo chi supera l'ultimo
+    const full: Rankings = { ...r, maps: { prato: { '0': cell(Array.from({ length: TOP }, (_, i) => e(`m${String(i).padStart(2, '0')}`, 100 - i))) } } }
+    const low = fillInsert(full, [row('w', 'prato', 0, 'damage', 0)]), high = fillInsert(full, [row('w', 'prato', 0, 'damage', 99.5)])
+    expect(low.changed['0/damage']).toBe(0)
+    expect(low.out.maps.prato!['0']!.damage).toHaveLength(TOP)
+    expect(high.changed['0/damage']).toBe(1)
+    expect(high.out.maps.prato!['0']!.damage.map(x => x.mon).slice(0, 3)).toEqual(['m00', 'w', 'm01'])
+    expect(high.out.maps.prato!['0']!.damage.at(-1)!.mon).toBe('m23')
   })
 })

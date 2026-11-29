@@ -6,6 +6,7 @@
  *   npx tsx scripts/analysis/rankings.ts <analysis-extra.json> [processi] [--tier 0,2] [--map forest] [--out file.json]
  *        [--top2 40] [--passes 1] [--single]
  *   npx tsx scripts/analysis/rankings.ts --merge parte-0.json parte-1.json … [--out file.json]
+ *   npx tsx scripts/analysis/rankings.ts --fill classifica.json [processi] [--tier 0] [--map forest] [--k 10] --out file.json
  * Due fasi (predefinito): un vaglio rapido di ogni Pokémon (profilo «fast» della ricerca, col suo punto fisso del
  * livello), poi la ricerca completa solo per i migliori --top2 (STAGE2_TOP) del vaglio per mappa, livello e
  * modalità, dal livello trovato dal vaglio e con al più --passes ricerche in più; la classifica (TOP) viene da
@@ -16,6 +17,9 @@
  * estratte dalla cache locale del gioco (data/pokemon.json): servono solo a sapere quali sono le forme finali.
  * La Sopravvivenza (modalità senza fine, sempre a Normale) si calcola solo col livello 0 e vale per tutti:
  * in una parte senza il livello 0 la sua lista resta vuota e --merge la riempie con quella del livello 0.
+ * --fill ripara i Pokémon persi dal vaglio: per livello e modalità, i migliori --k (FILL_K) di ogni mappa del file
+ * che mancano dalla lista di un'altra mappa passano per la ricerca completa su quella mappa (come la fase 2) e
+ * entrano dove si classificano (al più TOP per lista).
  */
 import { fork } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -57,6 +61,8 @@ type Row = {
 export const STAGE2_TOP = 40
 /** Ricerche in più al livello raggiunto nella ricerca completa, che parte dal livello trovato dal vaglio. */
 export const STAGE2_PASSES = 1
+/** --fill: quanti dei primi di ogni mappa si provano sulle altre mappe dello stesso livello e modalità. */
+export const FILL_K = 10
 
 /** Un calcolo: Pokémon, mappa, livello di difficoltà e modalità; `level` è il livello da cui parte la ricerca. */
 interface Job { mon: string; map: string; tier: number; objective: Objective; level: number }
@@ -154,10 +160,11 @@ async function pool(n: number, tasks: Task[]): Promise<Row[]> {
  */
 export function parseArgs(argv: string[]): {
   pos: string[]; tiers: number[] | null; maps: string[] | null; out: string; merge: string[] | null; top2: number; passes: number; single: boolean
+  fill: string | null; k: number
 } {
   const pos: string[] = []
   let tiers: number[] | null = null, maps: string[] | null = null, out = 'data/rankings.json', merge: string[] | null = null
-  let top2 = STAGE2_TOP, passes = STAGE2_PASSES, single = false
+  let top2 = STAGE2_TOP, passes = STAGE2_PASSES, single = false, fill: string | null = null, k = FILL_K
   const count = (flag: string, v: string | undefined, min: number) => {
     const x = Number(v)
     if (!Number.isInteger(x) || x < min) throw new Error(`${flag}: valore non valido «${v ?? ''}»`)
@@ -177,11 +184,90 @@ export function parseArgs(argv: string[]): {
     } else if (a === '--top2') top2 = count(a, argv[++i], TOP)
     else if (a === '--passes') passes = count(a, argv[++i], 0)
     else if (a === '--single') single = true
+    else if (a === '--fill') {
+      fill = argv[++i] ?? ''
+      if (!fill) throw new Error('--fill: manca la classifica')
+    } else if (a === '--k') k = count(a, argv[++i], 1)
     else if (a === '--merge') merge = []
     else if (merge) merge.push(a)
     else pos.push(a)
   }
-  return { pos, tiers, maps, out, merge, top2, passes, single }
+  return { pos, tiers, maps, out, merge, top2, passes, single, fill, k }
+}
+
+/** Voce della classifica da una riga calcolata (numeri arrotondati come nel file). */
+function toEntry(r: Row): RankEntry {
+  return {
+    mon: r.mon, level: r.level, score: Number(r.score.toFixed(4)), axes: { dps: Math.round(r.axes.dps), ehp: Math.round(r.axes.ehp), clear: Math.round(r.axes.clear) }, unmodeled: r.unmodeled,
+    ...(r.kos !== undefined ? { kos: Math.round(r.kos), survivedSec: Math.round(r.survivedSec!), completed: r.completed! } : {}),
+    ...(r.runSec !== undefined ? { runSec: Math.round(r.runSec * 10) / 10 } : {}),
+  }
+}
+
+/**
+ * --fill, calcoli: per livello e modalità (Sopravvivenza solo al livello 0), U = unione dei primi `k` di ogni mappa
+ * del file; per ogni mappa di `maps` (tutte senza) i Pokémon di U che non sono nella sua lista. Si parte dal
+ * livello della voce migliore del Pokémon (la posizione più alta tra le mappe), come la fase 2 parte dal vaglio.
+ */
+export function fillJobs(r: Rankings, k: number, tiers: number[] | null = null, maps: string[] | null = null): Job[] {
+  const all = Object.keys(r.maps)
+  const out: Job[] = []
+  const tierKeys = [...new Set(all.flatMap(m => Object.keys(r.maps[m]!)))].map(Number).sort((a, b) => a - b)
+  for (const tier of tierKeys.filter(t => !tiers || tiers.includes(t))) {
+    for (const objective of OBJ) {
+      if (objective === 'survival' && tier !== DEFAULT_TIER) continue
+      // Pokémon di U con la loro posizione migliore e il livello di quella voce
+      const best = new Map<string, { pos: number; level: number }>()
+      for (const m of all) {
+        (r.maps[m]![String(tier)]?.[objective] ?? []).slice(0, k).forEach((e, pos) => {
+          const b = best.get(e.mon)
+          if (!b || pos < b.pos) best.set(e.mon, { pos, level: e.level ?? ENDGAME_LEVEL })
+        })
+      }
+      for (const map of all.filter(m => !maps || maps.includes(m))) {
+        const list = r.maps[map]![String(tier)]?.[objective]
+        if (!list) continue
+        const have = new Set(list.map(e => e.mon))
+        for (const [mon, b] of [...best].sort(([a], [c]) => a.localeCompare(c))) {
+          if (!have.has(mon)) out.push({ mon, map, tier, objective, level: b.level })
+        }
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * --fill, unione: ogni riga entra nella lista della sua mappa, livello e modalità dove si classifica (a pari
+ * punteggio per nome), al più TOP; la Sopravvivenza del livello 0 si copia negli altri livelli della mappa.
+ * `changed`: voci nuove per «livello/modalità». Non modifica `r`.
+ */
+export function fillInsert(r: Rankings, rows: Row[]): { out: Rankings; changed: Record<string, number> } {
+  const maps: Rankings['maps'] = JSON.parse(JSON.stringify(r.maps))
+  const changed: Record<string, number> = {}
+  const cells = new Map<string, Row[]>()
+  for (const row of rows) {
+    const key = `${row.map}#${row.tier}#${row.objective}`
+    cells.set(key, [...(cells.get(key) ?? []), row])
+  }
+  for (const add of cells.values()) {
+    const { map, tier, objective } = add[0]!
+    const byObj = maps[map]?.[String(tier)]
+    if (!byObj) continue
+    const old = byObj[objective]
+    const known = new Set(old.map(e => e.mon))
+    const merged = [...old, ...add.filter(x => !known.has(x.mon)).map(toEntry)]
+      .sort((a, b) => b.score - a.score || a.mon.localeCompare(b.mon)).slice(0, TOP)
+    const n = merged.filter(e => !known.has(e.mon)).length
+    const key = `${tier}/${objective}`
+    changed[key] = (changed[key] ?? 0) + n
+    byObj[objective] = merged
+  }
+  for (const byTier of Object.values(maps)) {
+    const survival = byTier[String(DEFAULT_TIER)]?.survival
+    if (survival) for (const t of Object.keys(byTier)) byTier[t] = { ...byTier[t]!, survival }
+  }
+  return { out: { ...r, generatedAt: new Date().toISOString(), maps }, changed }
 }
 
 /** Classifica (anche parziale, coi soli livelli `tiers`) dalle righe calcolate. */
@@ -197,11 +283,7 @@ function rank(data: GameData, rows: Row[], maps: string[], tiers: number[], cand
         byObj[objective] = rows.filter(r => r.map === map && r.tier === rowTier && r.objective === objective)
           // a pari punteggio, per nome: i processi restituiscono le righe in ordine variabile
           .sort((a, b) => b.score - a.score || a.mon.localeCompare(b.mon)).slice(0, TOP)
-          .map(r => ({
-            mon: r.mon, level: r.level, score: Number(r.score.toFixed(4)), axes: { dps: Math.round(r.axes.dps), ehp: Math.round(r.axes.ehp), clear: Math.round(r.axes.clear) }, unmodeled: r.unmodeled,
-            ...(r.kos !== undefined ? { kos: Math.round(r.kos), survivedSec: Math.round(r.survivedSec!), completed: r.completed! } : {}),
-            ...(r.runSec !== undefined ? { runSec: Math.round(r.runSec * 10) / 10 } : {}),
-          }))
+          .map(toEntry)
       }
       out.maps[map]![String(tier)] = byObj
     }
@@ -241,7 +323,20 @@ export function mergeRankings(parts: Rankings[]): Rankings {
 }
 
 async function main() {
-  const { pos, tiers: only, maps: onlyMaps, out: outPath, merge, top2, passes, single } = parseArgs(process.argv.slice(2))
+  const { pos, tiers: only, maps: onlyMaps, out: outPath, merge, top2, passes, single, fill, k } = parseArgs(process.argv.slice(2))
+  if (fill) {
+    const before = JSON.parse(readFileSync(fill, 'utf8')) as Rankings
+    if (before.dataVersion !== gameData().version) throw new Error(`--fill: classifica di dati diversi (${before.dataVersion} contro ${gameData().version})`)
+    const jobs = fillJobs(before, k, only, onlyMaps)
+    const t0 = Date.now()
+    console.log(`riempimento: ${jobs.length} calcoli (primi ${k} di ogni mappa)`)
+    const rows = await pool(Math.max(1, Number(pos[0]) || 4), jobs.map(j => ({ jobs: [j], fast: false, passes })))
+    const { out, changed } = fillInsert(before, rows)
+    writeFileSync(outPath, JSON.stringify(out) + '\n')
+    for (const [key, n] of Object.entries(changed).sort()) console.log(`${key}: ${n} voci nuove`)
+    console.log(`${outPath}: ${jobs.length} calcoli in ${((Date.now() - t0) / 1000).toFixed(0)} s (calcolo per modalità: ${secsByMode(rows)})`)
+    return
+  }
   if (merge) {
     const out = mergeRankings(merge.map(f => JSON.parse(readFileSync(f, 'utf8')) as Rankings))
     const noSurvival = Object.entries(out.maps).filter(([, byTier]) => !byTier[String(DEFAULT_TIER)]).map(([m]) => m)
