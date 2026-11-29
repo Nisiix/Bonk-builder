@@ -1,5 +1,6 @@
 import { reactive, watch } from 'vue'
 import { z } from 'zod'
+import { buildSchema } from './build-schema'
 import { applyOffer } from './engine/advisor'
 import type { Offer } from './engine/advisor'
 import { optimize } from './engine/optimizer'
@@ -57,21 +58,6 @@ export function browserStorage(): StorageLike | null {
 
 const OBJECTIVES = ['survival', 'speed', 'damage'] as const satisfies readonly Objective[]
 
-const buildSchema = z.object({
-  monKey: z.string(),
-  level: z.number(),
-  moves: z.array(z.string()),
-  unions: z.array(z.tuple([z.string(), z.string()])),
-  items: z.record(z.string(), z.number()),
-  relics: z.array(z.string()),
-  /** Vitamina (chiave della tabella del gioco) → livelli. */
-  vitamins: z.record(z.string(), z.number()),
-  map: z.string().optional(),
-  difficulty: z.number().int().min(0).optional(),
-  labMax: z.boolean().optional(),
-  fusionStars: z.record(z.string(), z.number()).optional(),
-  moveLevels: z.record(z.string(), z.number()).optional(),
-})
 
 const scoreSchema = z.object({
   total: z.number(),

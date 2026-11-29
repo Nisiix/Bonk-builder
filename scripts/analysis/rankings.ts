@@ -17,6 +17,8 @@
  * estratte dalla cache locale del gioco (data/pokemon.json): servono solo a sapere quali sono le forme finali.
  * La Sopravvivenza (modalità senza fine, sempre a Normale) si calcola solo col livello 0 e vale per tutti:
  * in una parte senza il livello 0 la sua lista resta vuota e --merge la riempie con quella del livello 0.
+ * Ogni voce salva la sua build; accanto alla classifica `-meta.json` (data/rankings-meta.json) tiene le impronte dei
+ * dati, le voci di riserva (fino a STAGE2_TOP per lista) e i tempi medi: servono a rankings-update.ts.
  * --fill ripara i Pokémon persi dal vaglio: per livello e modalità, i migliori --k (FILL_K) di ogni mappa del file
  * che mancano dalla lista di un'altra mappa passano per la ricerca completa su quella mappa (come la fase 2) e
  * entrano dove si classificano (al più TOP per lista).
@@ -24,23 +26,26 @@
 import { fork } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { validUnions } from '../../src/engine/objectives'
 import { LEVEL_PASSES, optimize } from '../../src/engine/optimizer'
 import { DEFAULT_TIER } from '../../src/engine/pressure'
 import { ENDGAME_LEVEL } from '../../src/engine/stats'
-import type { GameData, Objective } from '../../src/engine/types'
-import type { Rankings, RankEntry } from '../../src/rankings'
+import type { Build, GameData, Objective } from '../../src/engine/types'
+import type { RankRequest, Rankings, RankEntry } from '../../src/rankings'
+import { engineHash, fingerprints } from './fingerprints'
+import type { Fingerprints } from './fingerprints'
 
-interface Evo { id: number; key: string; evoFrom: number | null }
+export interface Evo { id: number; key: string; evoFrom: number | null }
 
-const OBJ: Objective[] = ['survival', 'speed', 'damage']
+export const OBJ: Objective[] = ['survival', 'speed', 'damage']
 /** Quanti Pokémon tenere per mappa e modalità. */
 export const TOP = 25
 
 let cached: GameData | null = null
 /** Dati di gioco (letti alla prima richiesta, così l'unione delle parti non li carica). */
-const gameData = () => (cached ??= JSON.parse(readFileSync('data/game-data.json', 'utf8')) as GameData)
+export const gameData = () => (cached ??= JSON.parse(readFileSync('data/game-data.json', 'utf8')) as GameData)
 /** Livelli di difficoltà dei dati (senza tabella: solo il Normale). */
-const tiersOf = (d: GameData) => d.difficulties?.length ? d.difficulties.map(t => t.tier) : [DEFAULT_TIER]
+export const tiersOf = (d: GameData) => d.difficulties?.length ? d.difficulties.map(t => t.tier) : [DEFAULT_TIER]
 
 /** Forme finali presenti nei dati: specie che non sono la pre-evoluzione di nessun'altra. */
 export function finalForms(evo: Evo[], d: GameData): string[] {
@@ -50,11 +55,13 @@ export function finalForms(evo: Evo[], d: GameData): string[] {
   return evo.filter(e => known.has(e.key) && !parents.has(e.id)).map(e => e.key)
 }
 
-type Row = {
+export type Row = {
   mon: string; map: string; tier: number; objective: Objective; score: number; axes: RankEntry['axes']; unmodeled: number
   level: number; kos?: number; survivedSec?: number; completed?: boolean; runSec?: number
   /** Millisecondi del calcolo. */
   ms?: number
+  /** Build trovata, fusioni create, punteggio del vaglio e livello da cui è partita la ricerca. */
+  build?: Build; fusions?: string[]; screenScore?: number; start?: number
 }
 
 /** Quanti Pokémon per mappa, livello e modalità passano dal vaglio rapido alla ricerca completa (due fasi). */
@@ -65,7 +72,10 @@ export const STAGE2_PASSES = 1
 export const FILL_K = 10
 
 /** Un calcolo: Pokémon, mappa, livello di difficoltà e modalità; `level` è il livello da cui parte la ricerca. */
-interface Job { mon: string; map: string; tier: number; objective: Objective; level: number }
+export interface Job { mon: string; map: string; tier: number; objective: Objective; level: number; screenScore?: number }
+
+/** Opzioni della richiesta di ogni calcolo (salvate nella classifica). */
+export const RANK_REQUEST = (passes: number, top2?: number): RankRequest => ({ fourthSlot: true, labMax: true, levelFromRun: true, passes, ...(top2 ? { top2 } : {}) })
 
 /** Calcoli di un Pokémon: ogni mappa, livello e modalità (la Sopravvivenza solo al livello 0). */
 export function jobsOf(mon: string, maps: string[], tiers: number[]): Job[] {
@@ -87,7 +97,7 @@ export function jobsOf(mon: string, maps: string[], tiers: number[]): Job[] {
  * Vaglio (`fast`): profilo rapido della ricerca. Ricerca completa: parte dal livello del vaglio, al più `passes`
  * ricerche in più.
  */
-function runJob(data: GameData, j: Job, fast: boolean, passes: number): Row {
+export function runJob(data: GameData, j: Job, fast: boolean, passes: number): Row {
   const t = performance.now()
   const r = optimize(data, {
     monKey: j.mon, objective: j.objective, level: j.level, fourthSlot: true, labMax: true, map: j.map, levelFromRun: true,
@@ -100,6 +110,8 @@ function runJob(data: GameData, j: Job, fast: boolean, passes: number): Row {
     ...(sc.kos !== undefined ? { kos: sc.kos, survivedSec: sc.survivedSec, completed: sc.completed } : {}),
     ...(sc.runSec !== undefined ? { runSec: sc.runSec } : {}),
     ms: Math.round(performance.now() - t),
+    build: r.build, fusions: validUnions(r.build, data).map(u => u.fusion.key), start: j.level,
+    ...(j.screenScore !== undefined ? { screenScore: j.screenScore } : {}),
   }
 }
 
@@ -120,7 +132,7 @@ export function stage2Jobs(screen: Row[], n: number): Job[] {
   const out: Job[] = []
   for (const rows of cells.values()) {
     for (const r of [...rows].sort((a, b) => b.score - a.score || a.mon.localeCompare(b.mon)).slice(0, n)) {
-      out.push({ mon: r.mon, map: r.map, tier: r.tier, objective: r.objective, level: r.level })
+      out.push({ mon: r.mon, map: r.map, tier: r.tier, objective: r.objective, level: r.level, screenScore: r.score })
     }
   }
   // i calcoli più lunghi prima (KO, poi Sopravvivenza, poi Speedrun; a livello più alto, più scelte), così alla
@@ -130,13 +142,13 @@ export function stage2Jobs(screen: Row[], n: number): Job[] {
 }
 
 /** Messaggi tra il processo principale e i processi di calcolo. */
-type Task = { jobs: Job[]; fast: boolean; passes: number }
+export type Task = { jobs: Job[]; fast: boolean; passes: number }
 
 /**
  * Esegue i compiti su `n` processi: a ogni processo libero va il prossimo compito (i calcoli durano da 1 s a più
  * di un minuto, quindi una divisione fissa lascerebbe processi fermi).
  */
-async function pool(n: number, tasks: Task[]): Promise<Row[]> {
+export async function pool(n: number, tasks: Task[]): Promise<Row[]> {
   const out: Row[] = []
   let next = 0
   const worker = () => new Promise<void>((resolve, reject) => {
@@ -196,20 +208,81 @@ export function parseArgs(argv: string[]): {
 }
 
 /** Voce della classifica da una riga calcolata (numeri arrotondati come nel file). */
-function toEntry(r: Row): RankEntry {
+export function toEntry(r: Row): RankEntry {
   return {
     mon: r.mon, level: r.level, score: Number(r.score.toFixed(4)), axes: { dps: Math.round(r.axes.dps), ehp: Math.round(r.axes.ehp), clear: Math.round(r.axes.clear) }, unmodeled: r.unmodeled,
     ...(r.kos !== undefined ? { kos: Math.round(r.kos), survivedSec: Math.round(r.survivedSec!), completed: r.completed! } : {}),
     ...(r.runSec !== undefined ? { runSec: Math.round(r.runSec * 10) / 10 } : {}),
+    ...(r.build ? { build: r.build, fusions: r.fusions ?? [] } : {}),
+    ...(r.screenScore !== undefined ? { screenScore: Number(r.screenScore.toFixed(4)) } : {}),
+    ...(r.start !== undefined ? { start: r.start } : {}),
+  }
+}
+
+/**
+ * Voci oltre le prime TOP della ricerca completa tenute da parte (fino a STAGE2_TOP per lista): con la loro build
+ * servono all'aggiornamento incrementale per i Pokémon appena sotto il taglio.
+ */
+export const RESERVE = STAGE2_TOP - TOP
+
+/**
+ * Dati della classifica per l'aggiornamento incrementale (data/rankings-meta.json, accanto alla classifica; non
+ * entra nell'app): impronte dei dati usati, voci di riserva, Pokémon confrontati e tempi medi dei calcoli.
+ */
+export interface RankMeta {
+  dataVersion: string
+  generatedAt: string
+  fingerprints: Fingerprints
+  /** Stessa forma di Rankings.maps; la Sopravvivenza solo al livello 0. */
+  reserve: Rankings['maps']
+  /** Forme finali confrontate. */
+  mons: string[]
+  /** Secondi di calcolo medi per calcolo e modalità: vaglio rapido e ricerca completa. */
+  timing?: { screen: Partial<Record<Objective, number>>; full: Partial<Record<Objective, number>> }
+}
+/** File dei dati dell'aggiornamento accanto alla classifica. */
+export const metaPathOf = (rankingsPath: string) => rankingsPath.replace(/\.json$/, '') + '-meta.json'
+
+/** Secondi medi per calcolo e modalità. */
+export function avgSecs(rows: Row[]): Partial<Record<Objective, number>> {
+  const out: Partial<Record<Objective, number>> = {}
+  for (const o of OBJ) {
+    const rs = rows.filter(r => r.objective === o && r.ms !== undefined)
+    if (rs.length) out[o] = Number((rs.reduce((a, r) => a + r.ms!, 0) / rs.length / 1000).toFixed(2))
+  }
+  return out
+}
+
+/** Ordine delle liste: punteggio, poi nome (i processi restituiscono le righe in ordine variabile). */
+export const byScore = (a: RankEntry, b: RankEntry) => b.score - a.score || a.mon.localeCompare(b.mon)
+
+/**
+ * Inserisce voci in una lista (prime TOP) e nella sua riserva: una voce nuova sostituisce quella dello stesso
+ * Pokémon, `drop` toglie Pokémon. `entered`: Pokémon entrati nelle prime TOP. Non modifica le liste date.
+ */
+export function place(top: RankEntry[], reserve: RankEntry[], adds: RankEntry[], drop: ReadonlySet<string> = new Set()): { top: RankEntry[]; reserve: RankEntry[]; entered: string[] } {
+  const repl = new Set(adds.map(e => e.mon))
+  const all = [...top, ...reserve].filter(e => !repl.has(e.mon) && !drop.has(e.mon)).concat(adds.filter(e => !drop.has(e.mon))).sort(byScore)
+  const was = new Set(top.map(e => e.mon))
+  const nt = all.slice(0, TOP)
+  return { top: nt, reserve: all.slice(TOP, TOP + RESERVE), entered: nt.filter(e => !was.has(e.mon)).map(e => e.mon) }
+}
+
+/** La Sopravvivenza del livello 0 in ogni livello di ogni mappa (la modalità senza fine è sempre a Normale). */
+export function syncSurvival(maps: Rankings['maps']): void {
+  for (const byTier of Object.values(maps)) {
+    const survival = byTier[String(DEFAULT_TIER)]?.survival
+    if (survival) for (const t of Object.keys(byTier)) byTier[t] = { ...byTier[t]!, survival }
   }
 }
 
 /**
  * --fill, calcoli: per livello e modalità (Sopravvivenza solo al livello 0), U = unione dei primi `k` di ogni mappa
- * del file; per ogni mappa di `maps` (tutte senza) i Pokémon di U che non sono nella sua lista. Si parte dal
+ * del file; per ogni mappa di `maps` (tutte senza; `cells`: solo quelle liste) i Pokémon di U che non sono nella sua
+ * lista né nella sua riserva. Si parte dal
  * livello della voce migliore del Pokémon (la posizione più alta tra le mappe), come la fase 2 parte dal vaglio.
  */
-export function fillJobs(r: Rankings, k: number, tiers: number[] | null = null, maps: string[] | null = null): Job[] {
+export function fillJobs(r: Rankings, k: number, tiers: number[] | null = null, maps: string[] | null = null, cells: ReadonlySet<string> | null = null, reserve: Rankings['maps'] = {}): Job[] {
   const all = Object.keys(r.maps)
   const out: Job[] = []
   const tierKeys = [...new Set(all.flatMap(m => Object.keys(r.maps[m]!)))].map(Number).sort((a, b) => a - b)
@@ -226,8 +299,9 @@ export function fillJobs(r: Rankings, k: number, tiers: number[] | null = null, 
       }
       for (const map of all.filter(m => !maps || maps.includes(m))) {
         const list = r.maps[map]![String(tier)]?.[objective]
-        if (!list) continue
-        const have = new Set(list.map(e => e.mon))
+        if (!list || (cells && !cells.has(cellKey(map, tier, objective)))) continue
+        // chi è già nella riserva ha già la sua ricerca completa
+        const have = new Set([...list, ...(reserve[map]?.[String(tier)]?.[objective] ?? [])].map(e => e.mon))
         for (const [mon, b] of [...best].sort(([a], [c]) => a.localeCompare(c))) {
           if (!have.has(mon)) out.push({ mon, map, tier, objective, level: b.level })
         }
@@ -242,53 +316,57 @@ export function fillJobs(r: Rankings, k: number, tiers: number[] | null = null, 
  * punteggio per nome), al più TOP; la Sopravvivenza del livello 0 si copia negli altri livelli della mappa.
  * `changed`: voci nuove per «livello/modalità». Non modifica `r`.
  */
-export function fillInsert(r: Rankings, rows: Row[]): { out: Rankings; changed: Record<string, number> } {
+export function fillInsert(r: Rankings, rows: Row[], reserve: Rankings['maps'] = {}): { out: Rankings; reserve: Rankings['maps']; changed: Record<string, number> } {
   const maps: Rankings['maps'] = JSON.parse(JSON.stringify(r.maps))
+  const res: Rankings['maps'] = JSON.parse(JSON.stringify(reserve))
   const changed: Record<string, number> = {}
   const cells = new Map<string, Row[]>()
   for (const row of rows) {
-    const key = `${row.map}#${row.tier}#${row.objective}`
+    const key = cellKey(row.map, row.tier, row.objective)
     cells.set(key, [...(cells.get(key) ?? []), row])
   }
   for (const add of cells.values()) {
     const { map, tier, objective } = add[0]!
     const byObj = maps[map]?.[String(tier)]
     if (!byObj) continue
-    const old = byObj[objective]
-    const known = new Set(old.map(e => e.mon))
-    const merged = [...old, ...add.filter(x => !known.has(x.mon)).map(toEntry)]
-      .sort((a, b) => b.score - a.score || a.mon.localeCompare(b.mon)).slice(0, TOP)
-    const n = merged.filter(e => !known.has(e.mon)).length
+    const resObj = ((res[map] ??= {})[String(tier)] ??= { survival: [], speed: [], damage: [] })
+    const known = new Set([...byObj[objective], ...resObj[objective]].map(e => e.mon))
+    const p = place(byObj[objective], resObj[objective], add.filter(x => !known.has(x.mon)).map(toEntry))
     const key = `${tier}/${objective}`
-    changed[key] = (changed[key] ?? 0) + n
-    byObj[objective] = merged
+    changed[key] = (changed[key] ?? 0) + p.entered.length
+    byObj[objective] = p.top
+    resObj[objective] = p.reserve
   }
-  for (const byTier of Object.values(maps)) {
-    const survival = byTier[String(DEFAULT_TIER)]?.survival
-    if (survival) for (const t of Object.keys(byTier)) byTier[t] = { ...byTier[t]!, survival }
-  }
-  return { out: { ...r, generatedAt: new Date().toISOString(), maps }, changed }
+  syncSurvival(maps)
+  return { out: { ...r, generatedAt: new Date().toISOString(), maps }, reserve: res, changed }
 }
 
+/** Chiave di una lista: mappa, livello e modalità. */
+export const cellKey = (map: string, tier: number | string, objective: Objective) => `${map}#${tier}#${objective}`
+
 /** Classifica (anche parziale, coi soli livelli `tiers`) dalle righe calcolate. */
-function rank(data: GameData, rows: Row[], maps: string[], tiers: number[], candidates: number): Rankings {
-  const out: Rankings = { dataVersion: data.version, generatedAt: new Date().toISOString(), level: ENDGAME_LEVEL, candidates, maps: {} }
+export function rank(data: GameData, rows: Row[], maps: string[], tiers: number[], candidates: number, request?: RankRequest): { out: Rankings; reserve: Rankings['maps'] } {
+  const out: Rankings = { dataVersion: data.version, generatedAt: new Date().toISOString(), level: ENDGAME_LEVEL, candidates, maps: {}, ...(request ? { request } : {}) }
+  const reserve: Rankings['maps'] = {}
   for (const map of maps) {
     out.maps[map] = {}
+    reserve[map] = {}
     for (const tier of tiers) {
       const byObj: Record<Objective, RankEntry[]> = { survival: [], speed: [], damage: [] }
+      const res: Record<Objective, RankEntry[]> = { survival: [], speed: [], damage: [] }
       for (const objective of OBJ) {
         // Sopravvivenza: la stessa classifica (livello 0) per ogni livello; vuota se il livello 0 non è in questa parte
         const rowTier = objective === 'survival' ? DEFAULT_TIER : tier
-        byObj[objective] = rows.filter(r => r.map === map && r.tier === rowTier && r.objective === objective)
-          // a pari punteggio, per nome: i processi restituiscono le righe in ordine variabile
-          .sort((a, b) => b.score - a.score || a.mon.localeCompare(b.mon)).slice(0, TOP)
-          .map(toEntry)
+        const all = rows.filter(r => r.map === map && r.tier === rowTier && r.objective === objective).map(toEntry).sort(byScore)
+        byObj[objective] = all.slice(0, TOP)
+        // riserva: la Sopravvivenza solo al livello 0
+        if (objective !== 'survival' || tier === DEFAULT_TIER) res[objective] = all.slice(TOP, TOP + RESERVE)
       }
       out.maps[map]![String(tier)] = byObj
+      reserve[map]![String(tier)] = res
     }
   }
-  return out
+  return { out, reserve }
 }
 
 /**
@@ -319,7 +397,32 @@ export function mergeRankings(parts: Rankings[]): Rankings {
     maps[map] = Object.fromEntries(sorted.map(t => [t, survival ? { ...byTier[t]!, survival } : byTier[t]!]))
   }
   const generatedAt = parts.map(p => p.generatedAt).sort().at(-1)!
-  return { dataVersion: first.dataVersion, generatedAt, level: first.level, candidates: first.candidates, maps }
+  return { dataVersion: first.dataVersion, generatedAt, level: first.level, candidates: first.candidates, maps, ...(first.request ? { request: first.request } : {}) }
+}
+
+/** Unisce i dati dell'aggiornamento delle parti (stesse impronte): riserve per mappa e livello, tempi medi. */
+export function mergeMeta(parts: RankMeta[]): RankMeta {
+  const first = parts[0]!
+  if (parts.some(p => JSON.stringify(p.fingerprints) !== JSON.stringify(first.fingerprints))) throw new Error('--merge: parti con impronte dei dati diverse')
+  const reserve: Rankings['maps'] = {}
+  for (const p of parts) for (const [map, byTier] of Object.entries(p.reserve)) Object.assign(reserve[map] ??= {}, byTier)
+  const timing = { screen: {}, full: {} } as NonNullable<RankMeta['timing']>
+  for (const p of parts) { Object.assign(timing.screen, p.timing?.screen); Object.assign(timing.full, p.timing?.full) }
+  return { ...first, generatedAt: parts.map(p => p.generatedAt).sort().at(-1)!, reserve, timing }
+}
+
+/** Dati dell'aggiornamento per una classifica appena calcolata coi dati `data`. */
+export function metaOf(data: GameData, reserve: Rankings['maps'], mons: string[], timing?: RankMeta['timing']): RankMeta {
+  return { dataVersion: data.version, generatedAt: new Date().toISOString(), fingerprints: fingerprints(data, engineHash()), reserve, mons, ...(timing ? { timing } : {}) }
+}
+
+/** Scrive classifica e dati dell'aggiornamento. */
+export function writeStore(outPath: string, r: Rankings, meta: RankMeta | null): void {
+  writeFileSync(outPath, JSON.stringify(r) + '\n')
+  if (meta) writeFileSync(metaPathOf(outPath), JSON.stringify(meta) + '\n')
+}
+const readMeta = (rankingsPath: string): RankMeta | null => {
+  try { return JSON.parse(readFileSync(metaPathOf(rankingsPath), 'utf8')) as RankMeta } catch { return null }
 }
 
 async function main() {
@@ -331,17 +434,22 @@ async function main() {
     const t0 = Date.now()
     console.log(`riempimento: ${jobs.length} calcoli (primi ${k} di ogni mappa)`)
     const rows = await pool(Math.max(1, Number(pos[0]) || 4), jobs.map(j => ({ jobs: [j], fast: false, passes })))
-    const { out, changed } = fillInsert(before, rows)
-    writeFileSync(outPath, JSON.stringify(out) + '\n')
+    const meta = readMeta(fill)
+    const { out, reserve, changed } = fillInsert(before, rows, meta?.reserve)
+    writeStore(outPath, out, meta && { ...meta, reserve, generatedAt: out.generatedAt })
     for (const [key, n] of Object.entries(changed).sort()) console.log(`${key}: ${n} voci nuove`)
     console.log(`${outPath}: ${jobs.length} calcoli in ${((Date.now() - t0) / 1000).toFixed(0)} s (calcolo per modalità: ${secsByMode(rows)})`)
     return
   }
   if (merge) {
     const out = mergeRankings(merge.map(f => JSON.parse(readFileSync(f, 'utf8')) as Rankings))
+    const metas = merge.map(readMeta)
     const noSurvival = Object.entries(out.maps).filter(([, byTier]) => !byTier[String(DEFAULT_TIER)]).map(([m]) => m)
     if (noSurvival.length) console.warn(`attenzione: manca il livello ${DEFAULT_TIER} (Sopravvivenza) per ${noSurvival.join(', ')}`)
-    writeFileSync(outPath, JSON.stringify(out) + '\n')
+    // dati dell'aggiornamento: solo se ogni parte li ha
+    const ok = metas.every((m): m is RankMeta => m !== null)
+    if (!ok) console.warn('attenzione: qualche parte non ha i dati dell\'aggiornamento (-meta.json): non uniti')
+    writeStore(outPath, out, ok ? mergeMeta(metas) : null)
     console.log(`${outPath}: ${merge.length} parti unite, ${Object.keys(out.maps).length} mappe`)
     return
   }
@@ -362,6 +470,7 @@ async function main() {
   const t0 = Date.now()
   const secs = (t: number) => ((Date.now() - t) / 1000).toFixed(0)
   let rows: Row[]
+  let screenRows: Row[] = []
   if (single) {
     // una fase: ricerca completa per ogni Pokémon (dal livello di fine partita)
     rows = await pool(n, mons.map(mon => ({ jobs: jobsOf(mon, maps, tiers), fast: false, passes: LEVEL_PASSES })))
@@ -373,12 +482,13 @@ async function main() {
     console.log(`vaglio: ${screen.length} calcoli in ${secs(t0)} s (calcolo per modalità: ${secsByMode(screen)})`)
     // righe del vaglio accanto alla classifica (livelli e punteggi rapidi, per controllare la scelta dei top2)
     writeFileSync(outPath.replace(/\.json$/, '') + '.vaglio.json', JSON.stringify(screen) + '\n')
+    screenRows = screen
     const jobs = stage2Jobs(screen, top2)
     rows = await pool(n, jobs.map(j => ({ jobs: [j], fast: false, passes })))
     console.log(`ricerca completa: ${jobs.length} calcoli in ${secs(t1)} s (calcolo per modalità: ${secsByMode(rows)})`)
   }
-  const out = rank(data, rows, maps, tiers, mons.length)
-  writeFileSync(outPath, JSON.stringify(out) + '\n')
+  const { out, reserve } = rank(data, rows, maps, tiers, mons.length, RANK_REQUEST(single ? LEVEL_PASSES : passes, single ? undefined : top2))
+  writeStore(outPath, out, metaOf(data, reserve, mons, { screen: avgSecs(screenRows), full: avgSecs(rows) }))
   console.log(`${outPath}: ${mons.length} Pokémon × ${maps.length} mappe × ${tiers.length} difficoltà × 3 modalità in ${secs(t0)} s`)
 }
 

@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import { buildSchema } from './build-schema'
 import { difficultyOf } from './engine/pressure'
-import type { GameData, Objective } from './engine/types'
+import type { Build, GameData, Objective } from './engine/types'
 
 /** Un Pokémon in classifica: punteggio dell'obiettivo con la sua build di fine partita migliore. */
 export interface RankEntry {
@@ -12,7 +13,19 @@ export interface RankEntry {
   kos?: number; survivedSec?: number; completed?: boolean
   /** Speedrun: secondi della corsa (farm, tragitti e lotte). */
   runSec?: number
+  /**
+   * Build della voce (con mappa, difficoltà e Laboratorio): serve all'aggiornamento incrementale
+   * (scripts/analysis/rankings-update.ts). Assente nelle classifiche precedenti.
+   */
+  build?: Build
+  /** Fusioni create dalle Unioni della build (chiavi dei dati di gioco), per sapere chi usa una fusione. */
+  fusions?: string[]
+  /** Punteggio del vaglio rapido (classifica in due fasi) e livello da cui è partita la ricerca completa. */
+  screenScore?: number
+  start?: number
 }
+/** Opzioni della richiesta all'ottimizzatore uguali per tutte le voci (oltre a quelle nella build). */
+export interface RankRequest { fourthSlot: boolean; labMax: boolean; levelFromRun: boolean; passes: number; top2?: number }
 /** Classifica precalcolata da scripts/analysis/rankings.ts (data/rankings.json). */
 export interface Rankings {
   dataVersion: string
@@ -23,16 +36,23 @@ export interface Rankings {
   candidates: number
   /** Mappa → livello di difficoltà (`tier` come testo: "0" = Normale) → modalità → classifica. */
   maps: Record<string, Record<string, Record<Objective, RankEntry[]>>>
+  /** Opzioni della richiesta (assenti nelle classifiche precedenti). */
+  request?: RankRequest
+  /** Aggiornamento parziale forzato con un blocco globale cambiato: cosa non è stato ricalcolato. */
+  stale?: string[]
 }
 
 const entry = z.object({
   mon: z.string(), level: z.number().optional(), score: z.number(), axes: z.object({ dps: z.number(), ehp: z.number(), clear: z.number() }), unmodeled: z.number(),
   kos: z.number().optional(), survivedSec: z.number().optional(), completed: z.boolean().optional(), runSec: z.number().optional(),
+  build: buildSchema.optional(), fusions: z.array(z.string()).optional(), screenScore: z.number().optional(), start: z.number().optional(),
 })
 const list = z.array(entry)
 const schema = z.object({
   dataVersion: z.string(), generatedAt: z.string(), level: z.number(), candidates: z.number(),
   maps: z.record(z.string(), z.record(z.string(), z.object({ survival: list, speed: list, damage: list }))),
+  request: z.object({ fourthSlot: z.boolean(), labMax: z.boolean(), levelFromRun: z.boolean(), passes: z.number(), top2: z.number().optional() }).optional(),
+  stale: z.array(z.string()).optional(),
 })
 
 /**

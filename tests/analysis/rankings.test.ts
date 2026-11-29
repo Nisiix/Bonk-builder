@@ -1,5 +1,9 @@
 import { describe, test, expect } from 'vitest'
-import { FILL_K, STAGE2_PASSES, STAGE2_TOP, TOP, fillInsert, fillJobs, jobsOf, mergeRankings, parseArgs, secsByMode, stage2Jobs } from '../../scripts/analysis/rankings'
+import { FILL_K, RESERVE, STAGE2_PASSES, STAGE2_TOP, TOP, fillInsert, fillJobs, jobsOf, mergeMeta, mergeRankings, parseArgs, place, rank, secsByMode, stage2Jobs } from '../../scripts/analysis/rankings'
+import type { RankMeta } from '../../scripts/analysis/rankings'
+import { fingerprints } from '../../scripts/analysis/fingerprints'
+import { parseRankings } from '../../src/rankings'
+import { fixtureData } from '../fixtures/game-data.fixture'
 import type { RankEntry, Rankings } from '../../src/rankings'
 
 const e = (mon: string, score: number): RankEntry => ({ mon, score, axes: { dps: 1, ehp: 1, clear: 1 }, unmodeled: 0 })
@@ -115,5 +119,53 @@ describe('script della classifica: riempimento (--fill)', () => {
     expect(high.changed['0/damage']).toBe(1)
     expect(high.out.maps.prato!['0']!.damage.map(x => x.mon).slice(0, 3)).toEqual(['m00', 'w', 'm01'])
     expect(high.out.maps.prato!['0']!.damage.at(-1)!.mon).toBe('m23')
+  })
+})
+
+describe('script della classifica: build salvate e riserva', () => {
+  const b = { monKey: 'bulbasaur', level: 40, map: 'prato', labMax: true, moves: ['razor-leaf'], unions: [] as [string, string][], items: {}, relics: [], vitamins: {} }
+  const row = (mon: string, objective: 'damage' | 'speed' | 'survival', score: number, tier = 0) =>
+    ({ mon, map: 'prato', tier, objective, score, axes: { dps: 1, ehp: 1, clear: 1 }, unmodeled: 0, level: 40, build: { ...b, monKey: mon }, fusions: [], start: 50, screenScore: score / 2 })
+  test('place: sostituisce la voce dello stesso Pokémon, toglie, tiene TOP + RESERVE', () => {
+    const top = Array.from({ length: TOP }, (_, i) => e(`m${String(i).padStart(2, '0')}`, 100 - i))
+    const res = [e('r1', 50), e('r2', 40)]
+    const p = place(top, res, [{ ...e('m05', 10), level: 7 }, e('nuovo', 99.5)], new Set(['m00']))
+    expect(p.top.slice(0, 2).map(x => x.mon)).toEqual(['nuovo', 'm01'])
+    expect(p.entered).toEqual(['nuovo', 'r1'])
+    expect(p.reserve.find(x => x.mon === 'm05')).toMatchObject({ score: 10, level: 7 })
+    expect(p.top.length + p.reserve.length).toBe(TOP + 3 - 1)
+    const many = Array.from({ length: TOP + RESERVE + 5 }, (_, i) => e(`x${i}`, -i))
+    expect(place([], [], many).reserve).toHaveLength(RESERVE)
+  })
+  test('rank: build, fusioni, livello di partenza e punteggio del vaglio nelle voci; riserva oltre le prime TOP (Sopravvivenza solo al livello 0)', () => {
+    const rows = Array.from({ length: TOP + 3 }, (_, i) => row(`p${String(i).padStart(2, '0')}`, 'damage', 100 - i))
+      .concat([row('s', 'survival', 1), row('t2', 'damage', 5, 2)])
+    const { out, reserve } = rank(fixtureData, rows, ['prato'], [0, 2], 30, { fourthSlot: true, labMax: true, levelFromRun: true, passes: 1, top2: 40 })
+    const first = out.maps.prato!['0']!.damage[0]!
+    expect(first).toMatchObject({ mon: 'p00', start: 50, screenScore: 50, fusions: [], build: { monKey: 'p00' } })
+    expect(out.maps.prato!['0']!.damage).toHaveLength(TOP)
+    expect(reserve.prato!['0']!.damage.map(x => x.mon)).toEqual(['p25', 'p26', 'p27'])
+    expect(out.maps.prato!['2']!.survival).toEqual(out.maps.prato!['0']!.survival)
+    expect(reserve.prato!['2']!.survival).toEqual([])
+    expect(out.request).toEqual({ fourthSlot: true, labMax: true, levelFromRun: true, passes: 1, top2: 40 })
+    // il file con le build si legge nell'app, come quello vecchio senza
+    const raw = JSON.parse(JSON.stringify({ ...out, dataVersion: fixtureData.version, maps: { prato: { '0': { survival: [], speed: [], damage: [{ ...first, mon: 'bulbasaur', build: b }] } } } }))
+    expect(parseRankings(raw, fixtureData)?.maps.prato!['0']!.damage[0]!.build).toEqual(b)
+    const old = { ...raw, request: undefined, maps: { prato: { '0': { survival: [], speed: [], damage: [e('bulbasaur', 1)] } } } }
+    expect(parseRankings(old, fixtureData)).not.toBeNull()
+  })
+  test('fill: chi è spinto fuori dalle prime TOP passa nella riserva', () => {
+    const r = part({ '0': { survival: [], speed: [], damage: Array.from({ length: TOP }, (_, i) => e(`m${String(i).padStart(2, '0')}`, 100 - i)) } })
+    const { out, reserve } = fillInsert(r, [row('w', 'damage', 1000)])
+    expect(out.maps.prato!['0']!.damage[0]!.mon).toBe('w')
+    expect(reserve.prato!['0']!.damage.map(x => x.mon)).toEqual(['m24'])
+  })
+  test('unione dei dati dell\'aggiornamento: riserve per livello, impronte uguali', () => {
+    const fp = fingerprints(fixtureData)
+    const m = (tier: string, at: string): RankMeta => ({ dataVersion: 'v1', generatedAt: at, fingerprints: fp, mons: ['a'], reserve: { prato: { [tier]: { survival: [], speed: [], damage: [e('a', 1)] } } }, timing: { screen: { damage: 2 }, full: { damage: 20 } } })
+    const u = mergeMeta([m('0', '2026-01-01'), m('2', '2026-01-02')])
+    expect(Object.keys(u.reserve.prato!)).toEqual(['0', '2'])
+    expect(u.generatedAt).toBe('2026-01-02')
+    expect(() => mergeMeta([m('0', 'x'), { ...m('2', 'y'), fingerprints: fingerprints({ ...fixtureData, items: [] }) }])).toThrow()
   })
 })
