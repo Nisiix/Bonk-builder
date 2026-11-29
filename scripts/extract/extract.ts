@@ -18,6 +18,7 @@ import {
   type PassiveSpeciesRule,
 } from './detectors'
 import { FnHandle, openGame, type BuiltMoves } from './serve-and-load'
+import { findRoster, type RosterEntry } from './roster'
 import { downloadAssets } from './download'
 import { generateGolden } from './golden'
 import { findDirector, type DirectorResult } from './director'
@@ -61,7 +62,11 @@ export interface Extraction {
   raw: { mons: Map<string, Obj>; moves: Map<string, Obj> }
   functions: FnRef[]
   /** informazioni per il riepilogo (non avvisi) */
-  notes?: { speciesOutsideDex: number; maxDex: number | null }
+  notes?: {
+    speciesOutsideDex: number; maxDex: number | null
+    /** roster: voci trovate e Pokémon di pokemon.json senza voce nella linea (passiva dalla prima abilità, nessun kit) */
+    roster: { entries: number; fallback: number; mons: number }
+  }
 }
 
 interface Candidates {
@@ -562,13 +567,13 @@ function readDataSet(files: Record<string, unknown>, w: Warnings): DataSet {
  * pre-evoluzioni, limitate alle mosse del gioco. Con il kit (in ordine) e il livello d'apprendimento di ogni mossa
  * del learnset (learnsets.json, il più basso della linea): il gioco le offre solo da un certo livello. Solo le specie con id ≤ maxDex della stagione.
  */
-function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: Warnings): { mons: Mon[]; skipped: number } {
+function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: Warnings): { mons: Mon[]; skipped: number; fallback: number } {
   const all = d.species ?? []
   const species = all.filter(s => isObj(s) && isMon(s))
   if (species.length < all.length) w.add(`mons: ${all.length - species.length} voci di pokemon.json senza tipi o statistiche valide (scartate)`)
   const byId = new Map(species.map(s => [s.id as number, s]))
   const out: Mon[] = []
-  let skipped = 0
+  let skipped = 0, fallback = 0
   const noPassive: string[] = [], noMoves: string[] = [], kitMissing: string[] = []
   for (const s of species) {
     const id = s.id as number
@@ -580,6 +585,7 @@ function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: War
     for (let x: Obj | undefined = s; x && !line.includes(x); x = byId.get(x.evoFrom as number)) line.push(x)
     const roster = line.map(x => c.roster.get(x.id as number)).find(Boolean)
     const kit = (roster?.kit as string[] | undefined) ?? []
+    if (!roster) fallback++
     // una voce per mossa e roster (le evoluzioni condividono il roster del primo antenato)
     for (const k of kit) { const tag = `${k} (roster ${String(roster?.id)})`; if (!gameMoves.has(k) && !kitMissing.includes(tag)) kitMissing.push(tag) }
     const learn = new Set<string>(kit.filter(k => gameMoves.has(k)))
@@ -606,7 +612,7 @@ function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: War
   if (kitMissing.length) w.add(`mons: ${kitMissing.length} mosse del kit del roster non trovate tra le mosse del gioco (scartate): ${sample(kitMissing)}`)
   if (noPassive.length) w.add(`mons: ${noPassive.length} senza passiva (né dal roster né da abilities.json): ${sample(noPassive)}`)
   if (noMoves.length) w.add(`mons: ${noMoves.length} senza mosse del gioco apprendibili: ${sample(noMoves)}`)
-  return { mons: out, skipped }
+  return { mons: out, skipped, fallback }
 }
 
 /**
@@ -637,16 +643,21 @@ export function extractGameData(
   /** JSON di /data/ (percorso → contenuto) */
   files: Record<string, unknown> = {},
   /** Dati letti come testo dai bundle (vedi findPassiveSpeciesRules). */
-  text: { passiveSpeciesRules?: PassiveSpeciesRule[] } = {},
+  text: { passiveSpeciesRules?: PassiveSpeciesRule[]; roster?: RosterEntry[] } = {},
 ): Extraction {
   const w = new Warnings()
   const c = collect(modules, w)
+  // roster letto dal testo (array privati dei moduli, v0.10.45): completa quello esportato, che vince per id
+  for (const e of text.roster ?? []) if (!c.roster.has(e.id)) c.roster.set(e.id, { ...e, kit: [...e.kit] })
   const d = readDataSet(files, w)
   const abilityByKey = new Map([...(d.abilities?.values() ?? [])].map(a => [a.key as string, a]))
   const bundleMons = [...c.mons.values()].map(m => normMon(m, w))
   const moves = [...c.moves.values()].map(m => normMove(m, w))
   const gameMoves = new Set(moves.map(m => m.key))
   const fromData = speciesToMons(d, c, gameMoves, w)
+  const rosterNote = { entries: c.roster.size, fallback: fromData.fallback, mons: fromData.mons.length }
+  const rosterProblem = rosterIssue(rosterNote)
+  if (rosterProblem) w.add(`ATTENZIONE: ${rosterProblem}`)
   const typeChart = c.typeChart ?? (d.typeTable ? typeTableToChart(d.typeTable) : null)
   const data: GameData = {
     version: meta.version,
@@ -703,7 +714,7 @@ export function extractGameData(
   }
   return {
     data, warnings: w.list(), raw: { mons: c.mons, moves: c.moves }, functions: c.functions,
-    notes: { speciesOutsideDex: fromData.skipped, maxDex: c.maxDex },
+    notes: { speciesOutsideDex: fromData.skipped, maxDex: c.maxDex, roster: rosterNote },
   }
 }
 
@@ -722,10 +733,32 @@ export function checkThresholds(data: GameData): void {
   if (short.length) throw new Error(`Soglie non raggiunte, i bundle sono cambiati o il riconoscimento non funziona più: ${short.join('; ')}`)
 }
 
+/**
+ * Roster rotto: nessuna voce, oppure più della metà dei Pokémon di pokemon.json senza voce nella linea (passiva dalla
+ * prima abilità invece di quella del roster, nessun kit). Con la v0.10.42 sono 40 su 251. null se va bene.
+ */
+export function rosterIssue(n: { entries: number; fallback: number; mons: number }): string | null {
+  if (!n.mons) return null
+  if (!n.entries) return 'roster giocabile non trovato nei bundle (né esportato né come letterale): nessun kit e passive dalla prima abilità'
+  if (n.fallback > n.mons / 2) return `${n.fallback} Pokémon su ${n.mons} senza voce del roster nella linea (${n.entries} voci trovate): passive dalla prima abilità e nessun kit`
+  return null
+}
+
+/** Ferma l'estrazione se il roster è rotto (vedi rosterIssue): passive e kit sbagliati per quasi tutti i Pokémon. */
+export function checkRoster(ex: Pick<Extraction, 'notes'>): void {
+  const issue = ex.notes ? rosterIssue(ex.notes.roster) : null
+  if (issue) throw new Error(`Roster non riconosciuto, i bundle sono cambiati: ${issue}`)
+}
+
 function bundleTexts(dir: string): Record<string, string> {
   const files: Record<string, string> = {}
   for (const f of readdirSync(join(dir, 'assets'))) if (/\.js$/.test(f)) files[f] = readFileSync(join(dir, 'assets', f), 'utf8')
   return files
+}
+
+/** Roster giocabile dai bundle JS, letti come testo (anche gli array non esportati, vedi roster.ts). */
+export function readRoster(dir: string): ReturnType<typeof findRoster> {
+  return findRoster(bundleTexts(dir))
 }
 
 /** Direttore delle apparizioni dai bundle JS, letti come testo. */
@@ -941,8 +974,10 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
     if (session.stubbed?.length) console.log(`  file di /data/ non scaricati e serviti vuoti al registro: ${session.stubbed.join(', ')}`)
     for (const w of runWarnings) console.warn(`Attenzione: ${w}`)
     const modules = built ? { ...session.modules, [`${built.file}#mosse-costruite`]: { moves: built.moves } } : session.modules
-    const ex = extractGameData(modules, { version, extractedAt: new Date().toISOString() }, readDataFiles(dir), { passiveSpeciesRules: readPassiveSpeciesRules(dir) })
+    const roster = readRoster(dir)
+    const ex = extractGameData(modules, { version, extractedAt: new Date().toISOString() }, readDataFiles(dir), { passiveSpeciesRules: readPassiveSpeciesRules(dir), roster: roster.entries })
     console.log(formatSummary(ex.data, [...runWarnings, ...ex.warnings]))
+    if (ex.notes) console.log(`  roster: ${ex.notes.roster.entries} voci${roster.sources.length ? ` (lette anche dal testo di ${roster.sources.join(', ')})` : ''}; ${ex.notes.roster.fallback} Pokémon su ${ex.notes.roster.mons} senza voce nella linea`)
     if (ex.notes?.maxDex) console.log(`  specie fino alla n. ${ex.notes.maxDex} (maxDex della stagione); ${ex.notes.speciesOutsideDex} specie di pokemon.json oltre il limite non incluse`)
     try {
       (deps.thresholds ?? checkThresholds)(ex.data)
@@ -952,6 +987,7 @@ export async function main(root = process.cwd(), deps: MainDeps = {}): Promise<v
       throw new Error(`${(e as Error).message}. Attenzione: ${failed.length} bundle non importati (${failed.join(', ')}), `
         + 'i conteggi bassi possono dipendere da questo e non dai detector (vedi gli avvisi sopra).')
     }
+    checkRoster(ex)
     await markConditionalPassives(session, ex)
     const dir4 = readDirector(dir)
     if (dir4.director) { ex.data.director = dir4.director; console.log(`  direttore delle apparizioni: ${Object.keys(dir4.director).length} costanti (${[...new Set(Object.values(dir4.sources))].join(', ')})`) }

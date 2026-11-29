@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { walk, extractGameData, checkThresholds, THRESHOLDS, findArmorSnippets, findArmorFormula, describeArmor, planArmorOutput } from '../../scripts/extract/extract'
+import { walk, extractGameData, checkThresholds, checkRoster, rosterIssue, THRESHOLDS, findArmorSnippets, findArmorFormula, describeArmor, planArmorOutput } from '../../scripts/extract/extract'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -264,7 +264,7 @@ describe('extractGameData con i file di /data/ (forme sintetiche)', () => {
   test('Pokémon dalle specie, solo fino a maxDex', () => {
     expect(d.mons).toHaveLength(19)
     expect(mon('sp-20')).toBeUndefined()
-    expect(ex.notes).toEqual({ speciesOutsideDex: 1, maxDex: 19 })
+    expect(ex.notes).toEqual({ speciesOutsideDex: 1, maxDex: 19, roster: { entries: 1, fallback: 17, mons: 19 } })
     expect(mon('sp-1')).toMatchObject({ name: 'Esp 1', types: ['grass'], base: base(40) })
   })
   test('passiva dal roster della linea evolutiva, altrimenti la prima abilità', () => {
@@ -307,6 +307,31 @@ describe('extractGameData con i file di /data/ (forme sintetiche)', () => {
     const w = ex.warnings.find(x => /senza mosse del gioco apprendibili/.test(x))!
     expect(w).toMatch(/^mons: 17 senza mosse del gioco apprendibili: sp-3, sp-4/)
     expect(w).toMatch(/e altri 9$/)
+  })
+  test('roster non esportato (v0.10.45): letto dal testo dei bundle, completa quello esportato', () => {
+    const { roster: _r, ...noRoster } = modules['assets-1.js']
+    const mods = { ...modules, 'assets-1.js': noRoster }
+    const meta = { version: 'v-test', extractedAt: '2026-11-28T00:00:00.000Z' }
+    const lost = extractGameData(mods, meta, files)
+    expect(lost.data.mons.find(m => m.key === 'sp-1')!.passive).toBe('ab-1')
+    expect(lost.data.mons.find(m => m.key === 'sp-1')!.kit).toBeUndefined()
+    expect(lost.warnings.some(x => x.startsWith('ATTENZIONE: roster giocabile non trovato'))).toBe(true)
+    expect(() => checkRoster(lost)).toThrow(/Roster non riconosciuto/)
+    const found = extractGameData(mods, meta, files, { roster: [{ id: 1, passive: 'p-testo', kit: ['m103'], evoLevels: [27] }, { id: 2, passive: 'p-due', kit: ['m101'] }] })
+    expect(found.data.mons.find(m => m.key === 'sp-1')).toMatchObject({ passive: 'p-testo', kit: ['m103'] })
+    // i livelli di evoluzione del roster letto dal testo valgono come quelli del roster esportato
+    expect(found.data.mons.find(m => m.key === 'sp-2')!.evoLevels).toEqual([27])
+    expect(found.notes!.roster).toEqual({ entries: 2, fallback: 17, mons: 19 })
+    // quello esportato vince per id
+    const both = extractGameData(modules, meta, files, { roster: [{ id: 1, passive: 'p-testo', kit: ['m101'] }] })
+    expect(both.data.mons.find(m => m.key === 'sp-1')!.passive).toBe('p-roster')
+  })
+  test('roster rotto: avviso forte e stop se manca o se più della metà dei Pokémon resta senza', () => {
+    expect(rosterIssue({ entries: 0, fallback: 251, mons: 251 })).toMatch(/non trovato/)
+    expect(rosterIssue({ entries: 3, fallback: 200, mons: 251 })).toMatch(/^200 Pokémon su 251 senza voce del roster/)
+    expect(rosterIssue({ entries: 138, fallback: 40, mons: 251 })).toBeNull()
+    expect(rosterIssue({ entries: 0, fallback: 0, mons: 0 })).toBeNull()
+    expect(() => checkRoster({ notes: { speciesOutsideDex: 0, maxDex: null, roster: { entries: 138, fallback: 40, mons: 251 } } })).not.toThrow()
   })
   test('Pokémon senza passiva: l\'avviso nomina la chiave', () => {
     const sp = species.map(x => (x.id === 4 ? { ...x, abilities: [] } : x))
