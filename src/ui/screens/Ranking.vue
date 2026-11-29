@@ -84,7 +84,7 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
           </div>
           <PillButton
             color="quiet" class="rank-card__go" :disabled="store.state.computing"
-            @click="store.showBuild(e.mon.key, objective, map, tier)"
+            @click="store.showBuild(e.mon.key, objective, map, tier, e.build)"
           >Vedi la build</PillButton>
         </li>
       </ol>

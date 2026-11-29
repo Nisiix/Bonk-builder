@@ -1,6 +1,6 @@
 import type { OptimizeRequest, OptimizeResult } from './engine/optimizer'
 import type { WorkerRequest, WorkerResponse } from './engine/optimizer.worker'
-import type { GameData } from './engine/types'
+import type { Build, GameData } from './engine/types'
 import type { Runner } from './store'
 import OptimizerWorker from './engine/optimizer.worker.ts?worker&inline'
 
@@ -15,7 +15,7 @@ export interface WorkerLike {
 const defaultFactory = (): WorkerLike =>
   new OptimizerWorker() as unknown as WorkerLike
 
-interface Pending { req: OptimizeRequest; resolve: (r: OptimizeResult) => void; reject: (e: Error) => void }
+interface Pending { req: OptimizeRequest; saved?: Build; resolve: (r: OptimizeResult) => void; reject: (e: Error) => void }
 
 /**
  * Esegue l'ottimizzazione in un Web Worker, così l'interfaccia non si blocca.
@@ -38,14 +38,14 @@ export function createWorkerRunner(data: GameData, factory: () => WorkerLike = d
     for (const p of pending) p.reject(new Error(message))
   }
 
-  return (req: OptimizeRequest) => new Promise<OptimizeResult>((resolve, reject) => {
-    if (direct && fallback) { fallback(req).then(resolve, reject); return }
+  return (req: OptimizeRequest, saved?: Build) => new Promise<OptimizeResult>((resolve, reject) => {
+    if (direct && fallback) { fallback(req, saved).then(resolve, reject); return }
     let first = false
     if (!worker) {
       try {
         worker = factory()
       } catch (e) {
-        if (fallback) { direct = true; fallback(req).then(resolve, reject); return }
+        if (fallback) { direct = true; fallback(req, saved).then(resolve, reject); return }
         reject(new Error(`Impossibile avviare il calcolo in background: ${e instanceof Error ? e.message : String(e)}`))
         return
       }
@@ -65,13 +65,14 @@ export function createWorkerRunner(data: GameData, factory: () => WorkerLike = d
           queue = []
           worker?.terminate()
           worker = null
-          for (const p of pending) fallback(p.req).then(p.resolve, p.reject)
+          for (const p of pending) fallback(p.req, p.saved).then(p.resolve, p.reject)
           return
         }
         fail(`Il calcolo in background si è interrotto: ${e.message || 'errore sconosciuto'}`)
       }
     }
-    queue.push({ req, resolve, reject })
-    worker.postMessage(first ? { type: 'optimize', req, data } : { type: 'optimize', req })
+    queue.push({ req, ...(saved ? { saved } : {}), resolve, reject })
+    const extra = saved ? { saved } : {}
+    worker.postMessage(first ? { type: 'optimize', req, data, ...extra } : { type: 'optimize', req, ...extra })
   })
 }

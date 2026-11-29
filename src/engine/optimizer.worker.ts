@@ -1,9 +1,13 @@
+import { planFromBuild } from '../savedPlan'
 import { optimize } from './optimizer'
 import type { OptimizeRequest, OptimizeResult } from './optimizer'
-import type { GameData } from './types'
+import type { Build, GameData } from './types'
 
-/** Il primo messaggio deve contenere `data`; il worker tiene in cache gli ultimi dati ricevuti. */
-export type WorkerRequest = { type: 'optimize'; req: OptimizeRequest; data?: GameData }
+/**
+ * Il primo messaggio deve contenere `data`; il worker tiene in cache gli ultimi dati ricevuti. Con `saved` il piano
+ * viene da quella build (savedPlan.ts), senza ricerca.
+ */
+export type WorkerRequest = { type: 'optimize'; req: OptimizeRequest; data?: GameData; saved?: Build }
 export type WorkerResponse = { type: 'result'; result: OptimizeResult } | { type: 'error'; message: string }
 export interface WorkerState { data?: GameData }
 
@@ -13,7 +17,7 @@ export function handleMessage(msg: WorkerRequest, state: WorkerState): WorkerRes
   if (msg.data) state.data = msg.data
   if (!state.data) return { type: 'error', message: 'Nessun dato di gioco ricevuto: il primo messaggio deve contenere i dati di gioco' }
   try {
-    return { type: 'result', result: optimize(state.data, msg.req) }
+    return { type: 'result', result: (msg.saved && planFromBuild(state.data, msg.req, msg.saved)) || optimize(state.data, msg.req) }
   } catch (e) {
     return { type: 'error', message: e instanceof Error ? e.message : String(e) }
   }

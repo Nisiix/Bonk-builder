@@ -807,6 +807,31 @@ describe('classifica', () => {
     expect(w.find('.plan-context').text()).toContain('Difficoltà: Normale')
   }, 30000)
 
+  it('«Vedi la build» con la build salvata: piano subito dalla build, «Ricalcola da zero» rifà la ricerca', async () => {
+    const req: OptimizeRequest = { monKey: 'bulbasaur', objective: 'damage', level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, levelFromRun: true, map }
+    const saved = optimize(fixtureData, req).build
+    const withBuild = { ...raw, maps: { [map]: { ...raw.maps[map], 0: { ...normal, damage: [{ ...e('bulbasaur', 2), build: saved }] } } } }
+    const calls: { req: OptimizeRequest; saved?: Build }[] = []
+    const inner = directRunner(fixtureData)
+    const runner: Runner = async (r, b) => { calls.push({ req: r, ...(b ? { saved: b } : {}) }); return inner(r, b) }
+    const { wrapper: w, store } = setup({ runner, rankings: parseRankings(withBuild, fixtureData) })
+    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
+    await byText(w, '.segmented__btn', 'KO').trigger('click')
+    await byText(w, '.rank-card button', 'Vedi la build').trigger('click')
+    await flushPromises()
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.saved).toEqual(saved)
+    expect(store.state.planFromSaved).toBe(true)
+    expect(store.state.lastResult?.build).toEqual(saved)
+    expect(w.text()).toContain('Build salvata con la classifica')
+    await byText(w, 'button', 'Ricalcola da zero').trigger('click')
+    await flushPromises()
+    expect(calls).toHaveLength(2)
+    expect(calls[1]!.saved).toBeUndefined()
+    expect(store.state.planFromSaved).toBe(false)
+    expect(w.text()).not.toContain('Ricalcola da zero')
+  }, 60000)
+
   it('senza classifica valida lo dice', async () => {
     const { wrapper: w, store } = setup()
     store.go('ranking')
