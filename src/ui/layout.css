@@ -147,6 +147,15 @@ code { font-family: ui-monospace, 'Cascadia Mono', monospace; font-size: .9em; b
 .panel.readout { background: var(--screen); color: var(--screen-ink); }
 .readout .panel__title { font-size: var(--fs-lg); margin-bottom: .35em; }
 .readout__mode { display: inline-block; margin-left: 6px; padding: 2px 10px; border-radius: var(--r-xs); background: var(--screen-hot); color: var(--screen); font-size: var(--fs-xs); vertical-align: 4px; }
+.readout__title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.readout__title .readout__mode { margin-left: 0; vertical-align: baseline; }
+.icon-btn {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid currentColor;
+  border-radius: var(--r-sm); background: transparent; color: inherit; cursor: pointer;
+}
+.readout__stats { color: var(--screen-ink); border-color: var(--screen-line); }
+.readout__stats:hover { background: var(--screen-faint); }
+.readout__stats:focus-visible { outline: 3px solid var(--screen-hot); outline-offset: 2px; }
 .readout .tag { background: var(--screen-faint); border-color: var(--screen-line); color: var(--screen-ink); font-weight: 400; }
 .readout .note { background: var(--screen-hot-faint); color: var(--screen-hot); }
 .readout .actions { margin-top: 16px; }
