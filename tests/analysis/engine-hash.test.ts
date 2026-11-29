@@ -13,7 +13,7 @@ describe('impronta del motore', () => {
     try {
       for (const f of ENGINE_FILES('.')) {
         cpSync(f, join(root, f))
-        writeFileSync(join(root, f), readFileSync(join(root, f), 'utf8').replace(/\n/g, '\r\n'))
+        writeFileSync(join(root, f), readFileSync(join(root, f), 'utf8').replace(/\r?\n/g, '\r\n'))
       }
       expect(engineHash(root)).toBe(engineHash('.'))
     } finally { rmSync(root, { recursive: true, force: true }) }
