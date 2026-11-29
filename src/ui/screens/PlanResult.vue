@@ -194,11 +194,9 @@ const summary = (b: Build) => {
           <span class="hint">Scala logaritmica: +0,1 ≈ +10%. Confronta solo build della stessa modalità.</span>
         </p>
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
-        <p v-if="store.state.planFromSaved" class="hint">Build salvata con la classifica. «Ricalcola da zero» rifà la ricerca e mostra anche le alternative (può volerci qualche minuto).</p>
         <div class="actions">
           <PillButton color="primary" @click="store.useAsCurrent()">Consigliere</PillButton>
           <PillButton color="quiet" @click="store.go('pickMode')">Cambia modalità o mappa</PillButton>
-          <PillButton v-if="store.state.planFromSaved" color="quiet" :disabled="store.state.computing" @click="store.calculate()">{{ store.state.computing ? 'Ricalcolo…' : 'Ricalcola da zero' }}</PillButton>
           <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
           <OverlayButton :build="result.build" :phases="overlayPhaseList" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
         </div>

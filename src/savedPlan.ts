@@ -1,7 +1,7 @@
 /**
  * Piano di una build già calcolata (quella salvata con la classifica), senza rifare la ricerca: fasi, punteggio,
  * passi, benedizioni ed elementi della mappa si ricavano dalla build come fa optimize per la build vincitrice.
- * Restano vuote le alternative e gli esclusi (vengono dalla ricerca): «Ricalcola da zero» li rifà con optimize.
+ * Restano vuote le alternative e gli esclusi (vengono dalla ricerca): li dà solo la ricerca completa (optimize).
  * Speedrun: il piano della corsa si rifà verso la build salvata e vale solo se arriva proprio a quella build
  * (benedizioni ed elementi della mappa compresi); altrimenti null, e si rifà la ricerca.
  * Sta fuori da src/engine (non entra nell'impronta del motore): usa solo funzioni esportate del motore; le note

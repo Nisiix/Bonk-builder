@@ -807,7 +807,7 @@ describe('classifica', () => {
     expect(w.find('.plan-context').text()).toContain('Difficoltà: Normale')
   }, 30000)
 
-  it('«Vedi la build» con la build salvata: piano subito dalla build, «Ricalcola da zero» rifà la ricerca', async () => {
+  it('«Vedi la build» con la build salvata: piano subito dalla build, nessun ricalcolo dalla scheda', async () => {
     const req: OptimizeRequest = { monKey: 'bulbasaur', objective: 'damage', level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, levelFromRun: true, map }
     const saved = optimize(fixtureData, req).build
     const withBuild = { ...raw, maps: { [map]: { ...raw.maps[map], 0: { ...normal, damage: [{ ...e('bulbasaur', 2), build: saved }] } } } }
@@ -823,13 +823,7 @@ describe('classifica', () => {
     expect(calls[0]!.saved).toEqual(saved)
     expect(store.state.planFromSaved).toBe(true)
     expect(store.state.lastResult?.build).toEqual(saved)
-    expect(w.text()).toContain('Build salvata con la classifica')
-    await byText(w, 'button', 'Ricalcola da zero').trigger('click')
-    await flushPromises()
-    expect(calls).toHaveLength(2)
-    expect(calls[1]!.saved).toBeUndefined()
-    expect(store.state.planFromSaved).toBe(false)
-    expect(w.text()).not.toContain('Ricalcola da zero')
+    expect(w.text()).not.toContain('Ricalcola')
   }, 60000)
 
   it('senza classifica valida lo dice', async () => {
