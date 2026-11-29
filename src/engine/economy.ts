@@ -10,11 +10,13 @@
  * - esperienza: ogni nemico ne dà (1 + BST / 300) × (1 + (v − 1) × 0,35) × peso (élite × 6, jefes × 60), poi ×
  *   esperienza della build × difficoltà (1 + 0,15 × livello); per salire dal livello L servono
  *   round(8 + 5,5 L + L^1,8).
- * Si usa la simulazione dei KO (si resta in ogni zona fino allo sciame finale). Non contati (stima prudente):
- * rocce d'oro, eventi, negozio di Meowth, caramelle di Alfa ed eventi, e la grandezza del mapa (il gioco scala
- * il numero di Poké Ball con l'area del mapa: qui area 1).
+ * Si usa la simulazione dei KO (si resta in ogni zona fino allo sciame finale). Il numero di casse e di Super Ball
+ * gratis segue l'area del mapa come nel gioco (mapCount). Non contati (stima prudente): rocce d'oro, eventi,
+ * negozio di Meowth, caramelle di Alfa ed eventi.
+ * Modalità senza fine (gioco): per salire dal livello L serve l'esperienza della partita classica × 1,008^(L − 60)
+ * oltre il livello 60.
  */
-import { bossFightSeconds, pressureTable, simulateKos, CLASSIC_ZONES, DEFAULT_TIER } from './pressure'
+import { bossFightSeconds, difficultyOf, endlessTable, pressureTable, simulateEndless, simulateKos, CLASSIC_ZONES, DEFAULT_TIER } from './pressure'
 import type { PressureInput } from './pressure'
 import { ENDGAME_LEVEL } from './stats'
 import { ECONOMY_PREFIX, NEUTRAL_PREFIX } from './effects'
@@ -27,6 +29,13 @@ export const FREE_CHESTS_PER_ZONE = 3
 /** Poké Ball gratis della prima élite di ogni zona. */
 export const ELITE_CHESTS_PER_ZONE = 1
 export const DOWSING_CHESTS = 2
+/** Lato del mapa del gioco quando il mapa non lo dice (MapDef.size). */
+export const MAP_SIZE_DEFAULT = 280
+
+/** Quanti oggetti di un tipo ci sono sul mapa (gioco): n × (0,5 + 0,5 × area), con area = (lato / 280)². */
+export const mapCount = (n: number, size: number = MAP_SIZE_DEFAULT): number => Math.round(n * (0.5 + 0.5 * (size / MAP_SIZE_DEFAULT) ** 2))
+/** Lato del mapa `key` (MAP_SIZE_DEFAULT se manca). */
+export const mapSize = (data: GameData, key: string | undefined): number => data.maps?.find(m => m.key === key)?.size ?? MAP_SIZE_DEFAULT
 
 /** Stato a fine zona (dopo il guardiano), cumulato dall'inizio della partita. */
 export interface ZoneEconomy {
@@ -77,13 +86,18 @@ export function chestsAffordable(gold: number, luck: number, nuggets: number, re
   return chestsAffordableFrom(0, gold, luck, nuggets, relicMul, available).count
 }
 
-/** Esperienza per salire dal livello `L` (gioco). */
-export const xpToNext = (L: number): number => Math.round(8 + 5.5 * L + L ** 1.8)
+/** Modalità senza fine (gioco): esperienza per livello × ENDLESS_XP_GROWTH^(L − ENDLESS_XP_FROM) oltre ENDLESS_XP_FROM. */
+export const ENDLESS_XP_GROWTH = 1.008
+export const ENDLESS_XP_FROM = 60
 
-/** Livello raggiunto da 1 con `xp` punti. */
-export function levelFromXp(xp: number): number {
+/** Esperienza per salire dal livello `L` (gioco); `endless`: modalità senza fine. */
+export const xpToNext = (L: number, endless = false): number =>
+  Math.round((8 + 5.5 * L + L ** 1.8) * (endless ? ENDLESS_XP_GROWTH ** Math.max(0, L - ENDLESS_XP_FROM) : 1))
+
+/** Livello raggiunto da 1 con `xp` punti (`endless`: modalità senza fine). */
+export function levelFromXp(xp: number, endless = false): number {
   let L = 1, left = xp
-  while (L < 500 && left >= xpToNext(L)) { left -= xpToNext(L); L++ }
+  while (L < 500 && left >= xpToNext(L, endless)) { left -= xpToNext(L, endless); L++ }
   return L
 }
 
@@ -94,10 +108,22 @@ export function levelFromXp(xp: number): number {
 export interface ZonePart {
   zone: number; secs: number; kills: number; gold: number; xp: number
   luck: number; nuggets: number; clover: number; dowsing: number
+  /** Poké Ball da comprare e Super Ball gratis della zona (con l'area del mapa); assenti = CHESTS_PER_ZONE e FREE_CHESTS_PER_ZONE. */
+  chests?: number; freeChests?: number
 }
 
 /** Zone giocate con la build (fino al terzo guardiano) e totali, anche della zona in cui si muore. */
 export interface EconomyParts { parts: ZonePart[]; kills: number; gold: number; xp: number; completed: boolean }
+
+/** Parametri della build e del mapa per i prezzi e il numero delle Poké Ball (vedi ZonePart). */
+export function chestParams(build: Build, data: GameData, s: StatBlock): Omit<ZonePart, 'zone' | 'secs' | 'kills' | 'gold' | 'xp'> {
+  const size = mapSize(data, build.map)
+  return {
+    luck: s.luck, nuggets: build.items['big-nugget'] ?? 0, dowsing: Math.max(0, build.items['dowsing-machine'] ?? 0),
+    clover: build.relics.includes('u-clover') ? 1 - (data.relics.find(r => r.key === 'u-clover')?.params.chest ?? 0) : 1,
+    chests: mapCount(CHESTS_PER_ZONE, size), freeChests: mapCount(FREE_CHESTS_PER_ZONE, size),
+  }
+}
 
 /** Simulazione dei KO con la build, zona per zona (null senza mappa o tabella). */
 export function economyParts(build: Build, data: GameData, input: PressureInput, s: StatBlock): EconomyParts | null {
@@ -108,10 +134,7 @@ export function economyParts(build: Build, data: GameData, input: PressureInput,
   let kills = 0, xp = 0, guardians = 0, k0 = 0, x0 = 0
   const goldMul = GOLD_PER_KILL * Math.max(0, s.gold)
   const xpMul = Math.max(0, s.xpGain) * tab.diff.xpMult
-  const params = {
-    luck: s.luck, nuggets: build.items['big-nugget'] ?? 0, dowsing: Math.max(0, build.items['dowsing-machine'] ?? 0),
-    clover: build.relics.includes('u-clover') ? 1 - (data.relics.find(r => r.key === 'u-clover')?.params.chest ?? 0) : 1,
-  }
+  const params = chestParams(build, data, s)
   const parts: ZonePart[] = []
   const res = simulateKos(data, tab, {
     ...input,
@@ -127,18 +150,33 @@ export function economyParts(build: Build, data: GameData, input: PressureInput,
 }
 
 /**
+ * Livello raggiunto nella modalità senza fine con la build (null senza mappa o tabella): esperienza di tutti i
+ * nemici sconfitti fino alla morte o all'orizzonte della simulazione, × esperienza della build (modalità sempre a
+ * Normale), con la curva della modalità. Boss e leggendari della modalità non contati.
+ */
+export function endlessLevel(build: Build, data: GameData, input: PressureInput, s: StatBlock): { level: number; survivedSec: number } | null {
+  if (!build.map) return null
+  const tab = endlessTable(data, build.map)
+  if (!tab) return null
+  let xp = 0
+  const res = simulateEndless(tab, { ...input, onKills: (k, each) => { xp += k * each } })
+  const mult = Math.max(0, s.xpGain) * (difficultyOf(data, DEFAULT_TIER)?.xpMult ?? 1)
+  return { level: levelFromXp(xp * mult, true), survivedSec: res.survivedSec }
+}
+
+/**
  * Stato a fine di ogni zona da zone giocate anche con build diverse (una per zona, in ordine). Le Poké Ball di una
  * zona si comprano solo in quella zona (14, più 2 per Zahorí dalla zona dopo), con l'oro avanzato e quello della
  * zona; il prezzo sale con tutte quelle comprate nella partita.
  */
 export function foldZones(parts: ZonePart[]): ZoneEconomy[] {
-  let t = 0, kills = 0, gold = 0, xp = 0, bought = 0, spent = 0
+  let t = 0, kills = 0, gold = 0, xp = 0, bought = 0, spent = 0, free = 0
   return parts.map(p => {
     t += p.secs; kills += p.kills; gold += p.gold; xp += p.xp
-    const here = CHESTS_PER_ZONE + (p.zone > 0 ? DOWSING_CHESTS * p.dowsing : 0)
+    const here = (p.chests ?? CHESTS_PER_ZONE) + (p.zone > 0 ? DOWSING_CHESTS * p.dowsing : 0)
     const n = chestsAffordableFrom(bought, gold - spent, p.luck, p.nuggets, p.clover, here)
-    spent += n.spent; bought += n.count
-    return { zone: p.zone, endSec: t, kills, gold, bought, free: (p.zone + 1) * (FREE_CHESTS_PER_ZONE + ELITE_CHESTS_PER_ZONE), level: levelFromXp(xp) }
+    spent += n.spent; bought += n.count; free += (p.freeChests ?? FREE_CHESTS_PER_ZONE) + ELITE_CHESTS_PER_ZONE
+    return { zone: p.zone, endSec: t, kills, gold, bought, free, level: levelFromXp(xp) }
   })
 }
 
@@ -150,8 +188,9 @@ export function economyEstimate(build: Build, data: GameData, input: PressureInp
   const last = zones[zones.length - 1]
   // morte prima di un guardiano: l'oro della zona incompleta conta, e le sue Poké Ball gratis si aprono
   const reached = Math.min(CLASSIC_ZONES, zones.length + (e.completed || e.kills <= (last?.kills ?? 0) ? 0 : 1))
+  const perZone = mapCount(FREE_CHESTS_PER_ZONE, mapSize(data, build.map)) + ELITE_CHESTS_PER_ZONE
   return {
-    gold: e.gold, bought: last?.bought ?? 0, free: reached * (FREE_CHESTS_PER_ZONE + ELITE_CHESTS_PER_ZONE),
+    gold: e.gold, bought: last?.bought ?? 0, free: reached * perZone,
     itemsNeeded: Object.values(build.items).reduce((a, c) => a + Math.max(0, c), 0),
     level: levelFromXp(e.xp), completed: e.completed, zones,
   }

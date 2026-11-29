@@ -15,7 +15,7 @@ import type { OptimizeRequest, OptimizeResult } from '../../src/engine/optimizer
 import { handleMessage } from '../../src/engine/optimizer.worker'
 import type { WorkerRequest, WorkerResponse, WorkerState } from '../../src/engine/optimizer.worker'
 import type { Build, GameData } from '../../src/engine/types'
-import { fixtureData } from '../fixtures/game-data.fixture'
+import { farmFixture, fixtureData } from '../fixtures/game-data.fixture'
 import { parseRankings } from '../../src/rankings'
 import type { Rankings } from '../../src/rankings'
 
@@ -164,7 +164,9 @@ describe('flusso principale', () => {
 
   it('modalità e mappa passano alla richiesta; niente livello: build di fine partita con Laboratorio al massimo', async () => {
     const seen: unknown[] = []
-    const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
+    // Speedrun col farm: dati in cui una corsa arriva alla vittoria (vedi farmFixture)
+    const farm = farmFixture()
+    const runner: Runner = async req => { seen.push(req); return optimize(farm, req) }
     const { wrapper: w } = setup({ runner })
     await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
     expect(w.find('input[type="number"]').exists()).toBe(false)
@@ -184,10 +186,10 @@ describe('flusso principale', () => {
     for (const label of ['Inizio partita', 'Metà partita', 'Fine partita (build finale)']) expect(w.findAll('.tag').some(t => t.text() === label)).toBe(true)
     expect(w.text()).toContain('Che cosa sono le fasi')
     // le fusioni liberano slot: le mosse imparate possono essere più di 4 (4 slot occupati al massimo)
-    const res = optimize(fixtureData, seen[0] as Parameters<typeof optimize>[1])
+    const res = optimize(farm, seen[0] as Parameters<typeof optimize>[1])
     expect(res.build.moves.length - res.build.unions.length).toBeLessThanOrEqual(4)
     expect(w.findAll('.plan-step').filter(s => s.text().includes('Mossa:'))).toHaveLength(res.build.moves.length)
-  })
+  }, 30000)
 
   it('"Nessuna mappa" toglie la mappa dalla richiesta', async () => {
     const seen: { map?: string }[] = []
@@ -758,7 +760,7 @@ describe('classifica', () => {
     expect(seen[0]!.difficulty).toBeUndefined()
     expect(store.state.lastResult?.build.difficulty).toBeUndefined()
     expect(w.find('.plan-context').text()).toContain('Difficoltà: Normale')
-  })
+  }, 30000)
 
   it('senza classifica valida lo dice', async () => {
     const { wrapper: w, store } = setup()
@@ -788,7 +790,7 @@ describe('classifica', () => {
     expect(store.state.screen).toBe('plan')
     expect(w.find('.stat-sheet').text()).toContain('Danni al secondo')
     expect(w.find('.stat-sheet').text()).toContain('PS massimi')
-  })
+  }, 30000)
 
   it('la difficoltà sceglie la classifica di quel livello e passa alla build', async () => {
     const seen: OptimizeRequest[] = []

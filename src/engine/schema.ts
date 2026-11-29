@@ -96,6 +96,7 @@ const mapDef = z.strictObject({
   enemies: z.array(z.strictObject({ mon: z.string(), w: z.number() })),
   bosses: z.array(z.string()), legendaries: z.array(z.string()), weather: z.array(z.string()),
   guardians: z.array(z.array(z.string())).optional(), sanctuary: z.strictObject({ legendaries: z.array(z.string()) }).optional(),
+  size: z.number().positive().optional(),
 })
 
 const labUpgrade = z.strictObject({

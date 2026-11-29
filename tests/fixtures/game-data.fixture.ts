@@ -193,3 +193,18 @@ export const fixtureData: GameData = {
     fusion: { stats: ['dmg', 'cd', 'area', 'count', 'dur', 'crit'] },
   },
 }
+
+/**
+ * Variante per lo Speedrun col farm (speedplan.ts): ondate quasi innocue, guardiani molto resistenti ed
+ * esperienza abbondante. Con la fixture di base le ondate uccidono la build piccola dell'inizio prima del primo
+ * guardiano, quindi nessuna corsa col farm arriva alla vittoria; qui conviene farmare un po' prima di svegliare il
+ * guardiano, ma non troppo. Numeri inventati come il resto.
+ */
+export function farmFixture(base: GameData = fixtureData): GameData {
+  const d = structuredClone(base)
+  const dir = d.director!
+  d.director = { ...dir, enemyDmgBase: dir.enemyDmgBase * 0.05, enemyDmgAtkDiv: dir.enemyDmgAtkDiv / 0.05, enemyDmgSpaDiv: dir.enemyDmgSpaDiv / 0.05 }
+  d.bossFights = { ...d.bossFights!, bossHp: d.bossFights!.bossHp * 8 }
+  d.difficulties = d.difficulties!.map(t => ({ ...t, xpMult: t.xpMult * 10 }))
+  return d
+}

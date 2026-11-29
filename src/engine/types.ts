@@ -54,6 +54,8 @@ export interface MapDef {
   guardians?: string[][]
   /** Santuario (4ª zona con il leggendario e la Prórroga); assente = la 3ª zona ha il leggendario. */
   sanctuary?: { legendaries: string[] }
+  /** Lato del mapa in unità del gioco (assente = MAP_SIZE_DEFAULT): tragitto fino all'altare e numero di casse. */
+  size?: number
 }
 /** Potenziamento del Laboratorio: quelli con `stat` e `per` sommano per × livello alle statistiche di base. */
 export interface LabUpgrade { key: string; name: string; desc: string; max: number; stat?: StatKey; per?: number }

@@ -9,12 +9,13 @@ import { formatIt } from '../format'
 const props = defineProps<{
   build: Build; data: GameData; objective: Objective; axes: ScoreBreakdown['axes']
   /** Simulazione delle ondate (assente senza mappa). */
-  run?: Pick<ScoreBreakdown, 'kos' | 'survivedSec' | 'completed' | 'runSec' | 'econ'>
+  run?: Pick<ScoreBreakdown, 'kos' | 'survivedSec' | 'completed' | 'runSec' | 'econ' | 'speed'>
 }>()
 
 const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
 const pct = (x: number) => `${formatIt(x * 100, 0)}%`
 const times = (x: number) => `×${formatIt(x, 2)}`
+const mmss = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
 
 /** Le righe della scheda: stime del motore e statistiche finali della build. */
 const rows = computed(() => {
@@ -34,7 +35,12 @@ const rows = computed(() => {
       out[0]!.items.push({ label: 'Tempo di sopravvivenza (senza fine)', value: `${run.completed ? 'oltre ' : ''}${min(run.survivedSec)}` })
     } else {
       out[0]!.items.push({ label: 'KO stimati', value: n0(run.kos) })
-      if (props.objective === 'speed' && run.runSec !== undefined) out[0]!.items.push({ label: 'Durata della corsa (lotte con i boss)', value: min(run.runSec) })
+      if (props.objective === 'speed' && run.runSec !== undefined) {
+        const sp = run.speed
+        out[0]!.items.push({ label: sp ? 'Durata della corsa (farm, tragitti e lotte)' : 'Durata della corsa (lotte con i boss)', value: min(run.runSec) })
+        // quando svegliare ogni guardiano (secondi di zona) e quanto dura la lotta
+        if (sp) out[0]!.items.push({ label: 'Guardiani: risveglio · lotta', value: sp.zones.map((z, i) => `Zona ${i + 1}: ${mmss(z.wakeSec)} · ${Math.round(z.fightSec)} s`).join(', ') })
+      }
       out[0]!.items.push(
         { label: 'Tempo di sopravvivenza', value: min(run.survivedSec) },
         { label: 'Partita completata', value: run.completed ? 'Sì' : 'No' },

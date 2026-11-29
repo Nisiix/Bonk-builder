@@ -1,12 +1,13 @@
 import { describe, test, expect } from 'vitest'
 import { chestCost, foldZones } from '../../src/engine/economy'
 import type { ZonePart } from '../../src/engine/economy'
-import { evaluate } from '../../src/engine/objectives'
+import { DEATH_PENALTY, evaluate } from '../../src/engine/objectives'
+import { speedPlan, withSpeedPlan } from '../../src/engine/speedplan'
 import { MAX_ITEM_COPIES, MOVE_SLOTS_WITH_LAB, buildPicks, levelUps, optimize } from '../../src/engine/optimizer'
 import { PHASE_HELP, formAt, planPhases } from '../../src/engine/phases'
 import type { BuildPhase } from '../../src/engine/phases'
 import type { Build, GameData, Mon } from '../../src/engine/types'
-import { fixtureData } from '../fixtures/game-data.fixture'
+import { farmFixture, fixtureData } from '../fixtures/game-data.fixture'
 
 // Linea evolutiva sintetica (nomi inventati): forma base → intermedia al Nv. 18 → finale al Nv. 34.
 const base = fixtureData.mons.find(m => m.key === 'bulbasaur')!
@@ -17,6 +18,7 @@ const line: Mon[] = [
 ]
 const data: GameData = { ...fixtureData, mons: [...fixtureData.mons, ...line] }
 const map = fixtureData.maps![0]!.key
+const farmData = farmFixture(data)
 
 const subset = (a: Record<string, number>, b: Record<string, number>) => Object.entries(a).every(([k, n]) => (b[k] ?? 0) >= n)
 const asBuild = (p: BuildPhase, ref: Build): Build => ({
@@ -65,7 +67,8 @@ describe('fasi della build', () => {
   const req = { monKey: 'bulbasaur', level: 40, fourthSlot: true, labMax: true, map } as const
   for (const objective of ['damage', 'speed', 'survival'] as const) {
     test(`${objective}: Inizio ⊆ Metà ⊆ build finale, nei budget delle zone`, () => {
-      const r = optimize(data, { ...req, objective })
+      // Speedrun col farm: con le ondate della fixture di base nessuna corsa arriva alla vittoria (vedi farmFixture)
+      const r = optimize(objective === 'speed' ? farmData : data, { ...req, objective })
       expect(r.phases.map(p => p.key)).toEqual(['inizio', 'meta', 'fine'])
       const [a, b, c] = r.phases as [BuildPhase, BuildPhase, BuildPhase]
       // la fine è la build finale
@@ -116,10 +119,11 @@ describe('livello della build dalla partita (KO)', () => {
     expect(r.levelBasis.reached).not.toBeNull()
     expect(r.build.level).toBe(r.levelBasis.used)
     expect(r.levelBasis.reached!).toBeGreaterThanOrEqual(r.build.level)
-    // le altre modalità restano al livello dato
-    const s = optimize(data, { monKey: 'bulbasaur', objective: 'speed', level: 40, fourthSlot: true, labMax: true, map, levelFromRun: true })
-    expect(s.build.level).toBe(40)
-    expect(s.levelBasis.fromRun).toBe(false)
+    // Speedrun: il livello è quello che il piano col farm dà all'ingresso del santuario
+    const s = optimize(farmData, { monKey: 'bulbasaur', objective: 'speed', level: 40, fourthSlot: true, labMax: true, map, levelFromRun: true })
+    expect(s.levelBasis.fromRun).toBe(true)
+    expect(s.build.level).toBe(s.levelBasis.reached)
+    expect(s.score.speed?.level).toBe(s.build.level)
   }, 60000)
 })
 
@@ -133,7 +137,14 @@ describe('regressione della ricerca', () => {
     for (const h of hand) expect(buildPicks(h)).toBeLessThanOrEqual(levelUps(40))
     for (const objective of ['damage', 'speed', 'survival'] as const) {
       const r = optimize(data, { monKey: 'bulbasaur', objective, level: 40, fourthSlot: true, labMax: true, map })
-      for (const h of hand) expect(r.score.total, `${objective} ${h.moves.join(',')}`).toBeGreaterThanOrEqual(evaluate(h, data, objective).total - 1e-9)
+      // Speedrun: la build a mano col suo piano (tutta la build al Nv. 40 all'ingresso del santuario), come l'ottimizzatore
+      const handScore = (h: Build) => {
+        const e = evaluate(h, data, objective)
+        if (objective !== 'speed') return e.total
+        const p = speedPlan(data, h, MOVE_SLOTS_WITH_LAB, MAX_ITEM_COPIES, true)
+        return p ? withSpeedPlan(e, p).total : e.total - DEATH_PENALTY
+      }
+      for (const h of hand) expect(r.score.total, `${objective} ${h.moves.join(',')}`).toBeGreaterThanOrEqual(handScore(h) - 1e-9)
     }
   }, 60000)
 })

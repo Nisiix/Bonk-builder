@@ -64,12 +64,15 @@ export const PHASE_HELP: readonly string[] = [
   'Minuti e livelli sono stime: si resta in ogni zona fino allo sciame finale, raccogliendo tutta l\'esperienza dei nemici sconfitti.',
 ]
 
+/** Speedrun: le fasi seguono il farm scelto per ogni zona (speedplan.ts). */
+export const PHASE_HELP_SPEED = 'Speedrun: in ogni zona il piano sceglie quanto restare prima di svegliare il guardiano (farm per livelli e Poké Ball, poi la lotta); minuti e livelli seguono quei tempi, e la build finale è quella che hai all\'ingresso del santuario.'
+
 /** Passate massime del ricalcolo dei budget (vedi planPhases). */
 export const PHASE_PASSES = 4
 /** Strumenti di economia provati nella fase d'inizio (al più). */
 export const PHASE_ECONOMY_MAX = 2
 
-interface PState {
+export interface PState {
   moves: Record<string, number>
   unions: [string, string][]
   stars: Record<string, number>
@@ -78,22 +81,22 @@ interface PState {
   vitamins: Record<string, number>
 }
 
-interface Budget { level: number; picks: number; items: number; relics: number; unions: number; slots: number }
+export interface Budget { level: number; picks: number; items: number; relics: number; unions: number; slots: number }
 
-const ups = (level: number) => Math.max(0, Math.floor(level) - 1)
+export const ups = (level: number) => Math.max(0, Math.floor(level) - 1)
 const ukey = (u: [string, string]) => `${u[0]}+${u[1]}`
-const sum = (r: Record<string, number>) => Object.values(r).reduce((a, n) => a + Math.max(0, n), 0)
+export const sum = (r: Record<string, number>) => Object.values(r).reduce((a, n) => a + Math.max(0, n), 0)
 const EPS = 1e-9
 
 /** Scelte di livello di uno stato: mosse (la prima è gratis), ★ oltre il primo, livelli di vitamina. */
-function picksOf(s: PState): number {
+export function picksOf(s: PState): number {
   const lv = Object.values(s.moves)
   return (lv.length ? lv.reduce((a, n) => a + n, 0) - 1 : 0) + Object.values(s.stars).reduce((a, n) => a + n - 1, 0) + sum(s.vitamins)
 }
 const usedSlots = (s: PState) => Object.keys(s.moves).length - s.unions.length
 
 /** Lo stato massimo di una build (la build finale o la fase dopo). */
-function stateOf(b: Build): PState {
+export function stateOf(b: Build): PState {
   const fused = new Set(b.unions.flat())
   return {
     moves: Object.fromEntries(b.moves.map(k => [k, fused.has(k) ? MOVE_LEVEL : b.moveLevels?.[k] ?? MOVE_LEVEL])),
@@ -118,7 +121,7 @@ export function formAt(data: GameData, mon: Mon, level: number): Mon {
   return cur
 }
 
-function toBuild(final: Build, s: PState, level: number, monKey: string): Build {
+export function toBuild(final: Build, s: PState, level: number, monKey: string): Build {
   const order = final.moves.filter(k => k in s.moves)
   const fused = new Set(s.unions.flat())
   const moveLevels: Record<string, number> = {}
@@ -155,7 +158,11 @@ function value(ctx: Ctx, b: Build, p: number): number {
 }
 
 /** Azioni dallo stato `s` verso lo stato massimo `top`, con il loro costo in scelte di livello. */
-function actions(s: PState, top: PState, B: Budget): { next: PState; cost: number }[] {
+/**
+ * `fine`: solo passi piccoli (scala dello Speedrun, speedplan.ts): un'Unione solo tra due mosse già al livello massimo
+ * e senza i ★ insieme.
+ */
+export function actions(s: PState, top: PState, B: Budget, fine = false): { next: PState; cost: number }[] {
   const out: { next: PState; cost: number }[] = []
   const left = B.picks - picksOf(s)
   const fused = new Set(s.unions.flat())
@@ -176,13 +183,14 @@ function actions(s: PState, top: PState, B: Budget): { next: PState; cost: numbe
   if (s.unions.length < B.unions) for (const u of top.unions) {
     if (s.unions.some(x => ukey(x) === ukey(u))) continue
     const add = u.filter(k => !(k in s.moves)).length
+    if (fine && u.some(k => s.moves[k] !== MOVE_LEVEL)) continue
     const cost = u.reduce((a, k) => a + MOVE_LEVEL - (s.moves[k] ?? 0), 0) - (nMoves === 0 && add ? 1 : 0)
     if (cost > left || usedSlots(s) + add > B.slots) continue
     const fusedState = { ...s, moves: { ...s.moves, [u[0]]: MOVE_LEVEL, [u[1]]: MOVE_LEVEL }, unions: [...s.unions, u] }
     out.push({ next: { ...fusedState, stars: { ...s.stars, [ukey(u)]: 1 } }, cost: Math.max(0, cost) })
     // anche con i ★ della build dopo (quelli che ci stanno): una fusione a ★1 vale spesso meno delle due mosse
     const st = Math.min(top.stars[ukey(u)] ?? 1, 1 + left - Math.max(0, cost))
-    if (st > 1) out.push({ next: { ...fusedState, stars: { ...s.stars, [ukey(u)]: st } }, cost: Math.max(0, cost) + st - 1 })
+    if (st > 1 && !fine) out.push({ next: { ...fusedState, stars: { ...s.stars, [ukey(u)]: st } }, cost: Math.max(0, cost) + st - 1 })
   }
   // ★ di una fusione
   for (const u of s.unions) {
@@ -335,7 +343,7 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
   return { phases, reached: path.length >= 3 ? path[2]!.level : null }
 }
 
-const nameOf = (data: GameData, key: string, kind: 'mon' | 'move' | 'item'): string => {
+export const nameOf = (data: GameData, key: string, kind: 'mon' | 'move' | 'item'): string => {
   const raw = kind === 'mon' ? data.mons.find(m => m.key === key)?.name : kind === 'move' ? data.moves.find(m => m.key === key)?.name : data.items.find(i => i.key === key)?.name
   if (!raw) return key
   const t = translate(raw, data.dict ?? {})
@@ -343,7 +351,7 @@ const nameOf = (data: GameData, key: string, kind: 'mon' | 'move' | 'item'): str
 }
 
 /** Note in italiano delle fasi: forma ed evoluzioni, Unioni nuove, economia, guardiano, completezza della build finale. */
-function annotate(data: GameData, mon: Mon, final: Build, phases: BuildPhase[], path: ZoneEconomy[]): void {
+export function annotate(data: GameData, mon: Mon, final: Build, phases: BuildPhase[], path: Pick<ZoneEconomy, 'bought' | 'free' | 'level'>[]): void {
   const evo = mon.evoLevels ?? []
   const chain: Mon[] = [mon]
   for (let m = mon; m.evoFrom; ) { const p = data.mons.find(x => x.key === m.evoFrom); if (!p) break; chain.unshift(p); m = p }

@@ -95,6 +95,11 @@ const scoreSchema = z.object({
   completed: z.boolean().optional(),
   runSec: z.number().optional(),
   margin: z.number().optional(),
+  // Speedrun col farm (piani salvati prima del Round 9: assente)
+  speed: z.object({
+    zones: z.array(z.object({ travelSec: z.number(), wakeSec: z.number(), fightSec: z.number() })),
+    sanctuarySec: z.number(), legendarySec: z.number(), level: z.number(),
+  }).optional(),
 })
 
 const resultSchema = z.object({

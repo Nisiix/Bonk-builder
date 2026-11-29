@@ -78,6 +78,7 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
           <div class="rank-card__meta">
             <span v-if="e.pos === 1"><strong>Il migliore</strong></span>
             <span v-else><strong>{{ formatIt(e.gap * 100, 0) }}%</strong> rispetto al primo</span>
+            <span v-if="e.level !== undefined">Nv. {{ e.level }}</span>
             <span>DPS sui boss {{ n0(e.axes.dps) }}</span>
             <span>Resistenza {{ n0(e.axes.ehp) }}</span>
             <span>Danno alle ondate {{ n0(e.axes.clear) }}</span>

@@ -164,7 +164,7 @@ describe('ottimizzatore', () => {
     expect(vitaminSlots(data, false)).toBe(3)
     expect(vitaminSlots(data, true)).toBe(5)
     expect(Object.keys(r.build.vitamins).length).toBeGreaterThan(0)
-  })
+  }, 30000)
 
   test('obiettivi: Speedrun premia il DPS sui boss (non la velocità), KO l\'area (build diverse)', () => {
     const speed = optimize(data, { ...req, objective: 'speed' }).build

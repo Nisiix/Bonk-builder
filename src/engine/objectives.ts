@@ -14,7 +14,7 @@ import {
   difficultyOf, endlessTable, pressureTable, simulateEndless, simulateKos, simulateSpeedrun,
 } from './pressure'
 import type { PressureInput, PressureResult } from './pressure'
-import { economyEstimate, economyParts } from './economy'
+import { economyEstimate, economyParts, endlessLevel } from './economy'
 import type { EconomyParts } from './economy'
 import type { EconomyEstimate } from './economy'
 import { MOVE_LEVEL } from './stats'
@@ -49,6 +49,11 @@ export interface ScoreBreakdown {
   runSec?: number
   /** PS minimi lungo la partita / PS massimi (spareggio). */
   margin?: number
+  /**
+   * Speedrun col farm (speedplan.ts): per zona tragitto, risveglio del guardiano (s di zona) e lotta; tragitto nel
+   * santuario, lotta col leggendario e livello all'ingresso. Con il piano runSec è la durata della corsa intera.
+   */
+  speed?: { zones: { travelSec: number; wakeSec: number; fightSec: number }[]; sanctuarySec: number; legendarySec: number; level: number }
 }
 
 /**
@@ -349,6 +354,9 @@ export const DEATH_PENALTY = 20
 export interface DeathGuide { penalty: number; weight: number }
 /** Il punteggio vero dei KO (lo stesso dello Speedrun). */
 export const KO_DEATH: DeathGuide = { penalty: DEATH_PENALTY, weight: 1 }
+/** Ricerche in più di KO e Speedrun (scelte del motore, solo per la ricerca): senza penalità per la morte, oppure molto peso a quanto si resiste. */
+export const KO_SEARCH_KILLS: DeathGuide = { penalty: 0, weight: 0 }
+export const KO_SEARCH_SURVIVE: DeathGuide = { penalty: KO_DEATH.penalty, weight: 5 }
 
 /**
  * Punteggio dalla simulazione:
@@ -494,6 +502,21 @@ export function economyOf(build: Build, data: GameData, objective: Objective): E
 export function phaseProbe(build: Build, data: GameData, objective: Objective): { total: number; econ: EconomyParts | null } {
   const c = compute(build, data, objective)
   return { total: c.total, econ: c.input && build.map ? economyParts(build, data, c.input, c.input.stats as StatBlock) : null }
+}
+
+/** Livello raggiunto nella modalità senza fine con la build (Sopravvivenza dal livello della partita); null senza mappa o dati. */
+export function endlessProbe(build: Build, data: GameData): { level: number; survivedSec: number } | null {
+  const c = compute(build, data, 'survival')
+  return c.input && build.map ? endlessLevel(build, data, c.input, c.input.stats as StatBlock) : null
+}
+
+/**
+ * Ingresso della simulazione delle ondate e dei boss per la build (DPS, PS, colpi dei boss, effetti a runtime) con
+ * le sue statistiche e il punteggio della modalità; null senza Pokémon. Per la corsa a tratti dello Speedrun.
+ */
+export function pressureInputOf(build: Build, data: GameData, objective: Objective): { input: PressureInput; stats: StatBlock; total: number } | null {
+  const c = compute(build, data, objective)
+  return c.input ? { input: c.input, stats: c.input.stats as StatBlock, total: c.total } : null
 }
 
 /** Effetti raccolti della build (in cache con le statistiche). */

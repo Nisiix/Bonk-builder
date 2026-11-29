@@ -1,10 +1,12 @@
 import { FUSION_IS_ESTIMATED, FUSION_MAX_STARS } from './combat'
 import type { Unmodeled } from './effects'
-import { KO_DEATH, MAX_UNIONS, evaluate, moveLevelOf, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
+import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, endlessProbe, evaluate, moveLevelOf, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { DeathGuide, ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
 import { planPhases } from './phases'
 import type { BuildPhase } from './phases'
+import { SPEED_PLAN_FAILED, speedPhases, speedPlan, speedPlanData, withSpeedPlan } from './speedplan'
+import type { SpeedPlan } from './speedplan'
 import { MOVE_LEVEL } from './stats'
 import type { Build, GameData, ItemDef, Objective, RelicDef, VitaminDef } from './types'
 
@@ -23,10 +25,15 @@ export interface OptimizeRequest {
   ownedItems?: string[]
   beamWidth?: number
   /**
-   * KO: il livello della build finale è quello raggiunto a fine zona 3 dal percorso delle fasi (punto fisso con le
-   * bajas della build stessa, vedi optimize) invece di `level`, che fa da punto di partenza.
+   * Livello della build finale dalla partita invece di `level`, che fa da punto di partenza (punto fisso con le
+   * bajas della build stessa, vedi optimize): KO a fine zona 3 col percorso delle fasi, Sopravvivenza alla morte
+   * nella modalità senza fine, Speedrun all'ingresso del santuario col farm del piano (speedplan.ts).
    */
   levelFromRun?: boolean
+  /** Ricerche in più al livello raggiunto (levelFromRun), al più; assente = LEVEL_PASSES. */
+  levelPasses?: number
+  /** Profilo della ricerca (vedi SearchProfile); assente = «full». */
+  profile?: 'full' | 'fast'
 }
 
 export interface PlanStep { order: number; kind: 'move' | 'union' | 'item' | 'relic' | 'vitamin'; key: string; why: string }
@@ -175,6 +182,9 @@ interface Ctx {
   /** Strumenti e Reliquie passati dalla potatura in qualche completamento: candidati degli scambi (polish). */
   itemPool: Set<string>
   relicPool: Set<string>
+  profile: SearchProfile
+  /** Punteggi già calcolati in questa ricerca, per chiave canonica (lo stesso stato torna in fasi diverse). */
+  memo: Map<string, number>
 }
 
 const cmp = (a: State, b: State): number =>
@@ -210,7 +220,10 @@ function keyOf(d: Draft): string {
 }
 
 function finish(ctx: Ctx, d: Draft, key: string): State {
-  const raw = scoreTotal(toBuild(ctx, d), ctx.data, ctx.objective, ctx.guide)
+  // chi passa key = '' non tiene lo stato: la chiave serve comunque al memo
+  const mk = key || keyOf(d)
+  let raw = ctx.memo.get(mk)
+  if (raw === undefined) { raw = scoreTotal(toBuild(ctx, d), ctx.data, ctx.objective, ctx.guide); ctx.memo.set(mk, raw) }
   const size = d.moves.length + d.levels.reduce((a, n) => a + n - 1, 0) + d.unions.length + d.copies + d.relics.length + d.doses.reduce((a, n) => a + n, 0) + d.stars.reduce((a, n) => a + n - 1, 0)
   return { ...d, key, size, score: Number.isNaN(raw) ? -Infinity : raw }
 }
@@ -287,7 +300,7 @@ function noteExcluded(ctx: Ctx, d: Draft, key: string): void {
  * Un candidato applicabile senza guadagno ma con effetti non valutati finisce in ctx.excluded.
  */
 function rank<T extends { key: string }>(ctx: Ctx, beam: State[], cands: T[], apply: (s: State, c: T) => Draft | null, limit: number): T[] {
-  const top = beam.slice(0, RANK_SEEDS)
+  const top = beam.slice(0, ctx.profile.rankSeeds)
   const scored = cands.map(c => {
     let gain = -Infinity
     let probe: Draft | null = null
@@ -385,7 +398,7 @@ function complete(ctx: Ctx, seeds: State[], width: number): State[] {
   let beam = seeds.slice(0, width)
 
   // Strumenti, per rarità decrescente: per ogni strumento, 0..k copie aggiunte.
-  const items = rank(ctx, beam, data.items, (s, it) => addItem(s, it, 1), ITEM_CANDIDATES)
+  const items = rank(ctx, beam, data.items, (s, it) => addItem(s, it, 1), ctx.profile.itemCandidates)
     .sort((a, b) => (b.rarity - a.rarity) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
   for (const it of items) ctx.itemPool.add(it.key)
   for (const it of items) {
@@ -399,7 +412,7 @@ function complete(ctx: Ctx, seeds: State[], width: number): State[] {
   }
 
   // Reliquie: fino a MAX_RELICS distinte, una per giro (tenere il genitore = fermarsi).
-  const relics = rank(ctx, beam, data.relics, addRelic, RELIC_CANDIDATES)
+  const relics = rank(ctx, beam, data.relics, addRelic, ctx.profile.relicCandidates)
   for (const r of relics) ctx.relicPool.add(r.key)
   for (let round = 0; round < MAX_RELICS; round++) {
     const pool = seed(beam)
@@ -415,9 +428,9 @@ function complete(ctx: Ctx, seeds: State[], width: number): State[] {
   for (const p of beam) offer(ctx, pool, resetPicks(p))
   const reset = select(pool, width)
   const idx = ctx.vitamins.map((v, i) => ({ key: v.key, i }))
-  const vits = rank(ctx, reset, idx, (s, c) => addVitamin(ctx, s, c.i, 1), VITAMIN_CANDIDATES)
+  const vits = rank(ctx, reset, idx, (s, c) => addVitamin(ctx, s, c.i, 1), ctx.profile.vitaminCandidates)
   const done = new Map<string, State>()
-  for (const p of reset.slice(0, LEVEL_SEEDS)) { const st = allocate(ctx, p, vits.map(c => c.i)); done.set(st.key, st) }
+  for (const p of reset.slice(0, ctx.profile.levelSeeds)) { const st = allocate(ctx, p, vits.map(c => c.i)); done.set(st.key, st) }
   return [...done.values()].sort(cmp)
 }
 
@@ -489,7 +502,7 @@ function refine(ctx: Ctx, s: State): State {
     return out
   }
   let cur = s
-  for (let pass = 0; pass < REFINE_PASSES; pass++) {
+  for (let pass = 0; pass < ctx.profile.refinePasses; pass++) {
     let best: State | null = null
     for (const from of coords) {
       if (cur[from.arr][from.i]! <= from.min) continue
@@ -552,6 +565,7 @@ function dedupe(xs: State[]): State[] {
 /** Strutture ricompletate in reseed. */
 export const RESEED_TOP = 2
 
+
 /**
  * Ricompletamento: nelle fasi di strumenti e Reliquie le scelte di livello sono ancora provvisorie (★1, nessuna
  * vitamina), quindi una build incompleta che muore fa sembrare migliori gli strumenti che la salvano più di quelli
@@ -567,7 +581,7 @@ function reseed(ctx: Ctx, finals: State[], width: number, owned: string[]): Stat
     seen.add(ms)
     const d: Draft = { ...s, items: Object.fromEntries(owned.map(k => [k, 1])), copies: owned.length, relics: [] }
     seeds.push(finish(ctx, d, keyOf(d)))
-    if (seeds.length === RESEED_TOP) break
+    if (seeds.length >= ctx.profile.reseedTop) break
   }
   return seeds.length ? complete(ctx, seeds.sort(cmp), width) : []
 }
@@ -576,6 +590,29 @@ function reseed(ctx: Ctx, finals: State[], width: number, owned: string[]): Stat
 export const POLISH_TOP = 2
 /** Passate massime degli scambi di polish. */
 export const POLISH_PASSES = 4
+
+/**
+ * Profilo della ricerca: quanto si esplora oltre al fascio. «full» (predefinito) usa le costanti qui sopra; «fast»
+ * (scrematura delle classifiche, scripts/analysis/rankings.ts) pota di più i candidati, completa meno stati e
+ * salta ricompletamento, scambi e le ricerche guida in più: molto più rapido, risultati un po' peggiori.
+ */
+export interface SearchProfile {
+  itemCandidates: number; relicCandidates: number; vitaminCandidates: number; rankSeeds: number; levelSeeds: number
+  extraMoveSets: number; refineTop: number; refinePasses: number; reseedTop: number; polishTop: number; polishPasses: number
+  /** KO e Speedrun: anche le ricerche guida (KO_SEARCH_KILLS e KO_SEARCH_SURVIVE). */
+  guides: boolean
+}
+export const FULL_PROFILE: SearchProfile = {
+  itemCandidates: ITEM_CANDIDATES, relicCandidates: RELIC_CANDIDATES, vitaminCandidates: VITAMIN_CANDIDATES, rankSeeds: RANK_SEEDS,
+  levelSeeds: LEVEL_SEEDS, extraMoveSets: EXTRA_MOVE_SETS, refineTop: REFINE_TOP, refinePasses: REFINE_PASSES, reseedTop: RESEED_TOP,
+  polishTop: POLISH_TOP, polishPasses: POLISH_PASSES, guides: true,
+}
+export const FAST_PROFILE: SearchProfile = {
+  itemCandidates: 10, relicCandidates: 6, vitaminCandidates: 4, rankSeeds: 2, levelSeeds: 2, extraMoveSets: 1,
+  refineTop: 1, refinePasses: 2, reseedTop: 0, polishTop: 0, polishPasses: 0, guides: false,
+}
+/** Fascio della scrematura (profilo «fast»). */
+export const FAST_BEAM_WIDTH = 30
 
 /**
  * Scambi locali su una build completa (scelte di livello fisse): una copia di uno strumento al posto di un'altra
@@ -587,7 +624,7 @@ function polish(ctx: Ctx, s: State, owned: string[]): State {
   const relics = [...ctx.relicPool]
   const keep = new Set(owned)
   let cur = s
-  for (let pass = 0; pass < POLISH_PASSES; pass++) {
+  for (let pass = 0; pass < ctx.profile.polishPasses; pass++) {
     let best: State | null = null
     const tryD = (d: Draft) => { const st = finish(ctx, d, keyOf(d)); if (st.score > (best ? best.score : cur.score + EPS)) best = st }
     const outs: (string | null)[] = [...Object.keys(cur.items).filter(k => cur.items[k]! > (keep.has(k) ? 1 : 0)), ...(cur.copies < MAX_ITEM_COPIES ? [null] : [])]
@@ -697,34 +734,111 @@ function planSteps(data: GameData, build: Build, score: ScoreBreakdown, objectiv
  */
 export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   const slots = (req.fourthSlot || req.labMax) ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS
-  const phasesOf = (r: SearchResult) => planPhases(data, r.build, req.objective, slots, MAX_ITEM_COPIES)
   let r = optimizeAt(data, req)
+  if (req.objective === 'speed') { const sp = optimizeSpeed(data, req, slots, r); if (sp) return sp }
+  const phasesOf = (r: SearchResult) => planPhases(data, r.build, req.objective, slots, MAX_ITEM_COPIES)
+  // livello raggiunto con la build: a fine zona 3 col percorso delle fasi (KO), alla morte nella modalità senza fine (Sopravvivenza)
+  const reachedOf = (r: SearchResult, ph: ReturnType<typeof phasesOf>) =>
+    req.objective === 'survival' ? endlessProbe(r.build, data)?.level ?? null : ph.reached
   let ph = phasesOf(r)
-  const fromRun = !!req.levelFromRun && req.objective === 'damage' && ph.reached !== null
+  let reached = reachedOf(r, ph)
+  const fromRun = !!req.levelFromRun && req.objective !== 'speed' && reached !== null
   if (fromRun) {
-    // Punto fisso del livello (KO): la build al livello L deve arrivare al livello L a fine zona 3 con le sue fasi.
-    // Si ricerca al livello raggiunto (al più LEVEL_PASSES volte): una build più forte fa più KO, quindi il
-    // livello raggiunto resta di solito ≥ quello usato; sotto, si ricerca al livello più basso.
+    // Punto fisso del livello (KO e Sopravvivenza): la build al livello L deve arrivare al livello L nella sua
+    // partita. Si ricerca al livello raggiunto (al più levelPasses volte): una build più forte fa più KO, quindi
+    // il livello raggiunto resta di solito ≥ quello usato; sotto, si ricerca al livello più basso.
     // Se il livello raggiunto è più alto ma la build non usa già tutte le scelte di livello, altri livelli non
     // cambierebbero le scelte: ci si ferma (il livello usato resta raggiungibile).
-    for (let pass = 0; pass < LEVEL_PASSES && ph.reached !== null && ph.reached !== r.build.level; pass++) {
-      if (pass > 0 && ph.reached > r.build.level && buildPicks(r.build) < levelUps(r.build.level)) break
-      r = optimizeAt(data, { ...req, level: ph.reached })
+    for (let pass = 0; pass < (req.levelPasses ?? LEVEL_PASSES) && reached !== null && reached !== r.build.level; pass++) {
+      if (pass > 0 && reached > r.build.level && buildPicks(r.build) < levelUps(r.build.level)) break
+      r = optimizeAt(data, { ...req, level: reached })
       ph = phasesOf(r)
+      reached = reachedOf(r, ph)
     }
   }
-  return { ...r, phases: ph.phases, levelBasis: { requested: req.level, used: r.build.level, reached: ph.reached, fromRun } }
+  const { candidates: _c, ...out } = r
+  return { ...out, phases: ph.phases, levelBasis: { requested: req.level, used: r.build.level, reached, fromRun } }
+}
+
+/**
+ * Speedrun col farm (speedplan.ts): la ricerca trova la build finale a un livello (punteggio delle lotte con la
+ * build completa), il piano sceglie quanto restare in ogni zona. Con levelFromRun la build finale è quella che il
+ * piano dà all'ingresso del santuario, al suo livello, e si ricerca a quel livello (al più levelPasses volte): vince
+ * la corsa più rapida. Senza, la corsa deve avere tutta la build al livello dato all'ingresso del santuario. null
+ * senza piano (mappa, guardiani o lotte assenti, o nessuna corsa vinta): Speedrun delle sole lotte.
+ */
+function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, first: SearchResult): OptimizeResult | null {
+  const free = !!req.levelFromRun
+  if (!speedPlanData(data, first.build)) return null
+  const planOf = (b: Build) => speedPlan(data, b, slots, MAX_ITEM_COPIES, !free)
+  // le migliori build della ricerca (ordinate con le sole lotte) col tempo del piano: vince la corsa più rapida
+  const planAll = (r: SearchResult) => dedupeBuilds([r.build, ...r.candidates, ...r.alternatives.map(a => a.build)])
+    .flatMap(b => { const p = planOf(b); return p ? [p] : [] })
+  let r = first
+  let plans = planAll(r)
+  let best = { r, plans }
+  const top = (ps: SpeedPlan[]) => ps.reduce((a, p) => Math.min(a, p.totalSec), Infinity)
+  const tried = new Set([r.build.level])
+  if (free) {
+    for (let pass = 0; pass < (req.levelPasses ?? LEVEL_PASSES) && plans.length; pass++) {
+      const level = plans.reduce((a, p) => (p.totalSec < a.totalSec ? p : a)).level
+      if (tried.has(level)) break
+      tried.add(level)
+      r = optimizeAt(data, { ...req, level })
+      plans = planAll(r)
+      if (top(plans) < top(best.plans)) best = { r, plans }
+    }
+  }
+  const { candidates: _c, ...base } = best.r
+  if (!best.plans.length) {
+    // nessuna corsa col farm arriva alla vittoria: la build delle lotte, sotto ogni corsa vinta
+    const score: ScoreBreakdown = {
+      ...base.score, total: base.score.total - DEATH_PENALTY, completed: false,
+      unmodeled: [...base.score.unmodeled, { source: PRESSURE_SOURCE, reason: SPEED_PLAN_FAILED }],
+    }
+    const { runSec: _r, ...noRun } = score
+    return { ...base, score: noRun, phases: [], levelBasis: { requested: req.level, used: base.build.level, reached: null, fromRun: free } }
+  }
+  const planned = best.plans
+    .map(p => ({ p, score: withSpeedPlan(evaluate(p.final, data, req.objective), p) }))
+    .sort((a, b) => b.score.total - a.score.total)
+  const win = planned[0]!
+  const build = win.p.final
+  // alternative: le migliori con insiemi di mosse diversi (dal vincitore e tra loro)
+  const seen = new Set([build.moves.join(',')])
+  const alternatives: OptimizeResult['alternatives'] = []
+  for (const x of planned.slice(1)) {
+    if (alternatives.length === 2) break
+    const ms = x.p.final.moves.join(',')
+    if (seen.has(ms)) continue
+    seen.add(ms)
+    alternatives.push({ build: x.p.final, score: x.score })
+  }
+  return {
+    ...base, build, score: win.score, alternatives,
+    steps: planSteps(data, build, win.score, req.objective, new Set(req.ownedItems ?? [])),
+    phases: speedPhases(data, win.p),
+    levelBasis: { requested: req.level, used: build.level, reached: win.p.level, fromRun: free },
+  }
+}
+
+/** Build complete candidate del piano dello Speedrun (le prime). */
+export const SPEED_CANDIDATES = 6
+const dedupeBuilds = (bs: Build[]): Build[] => {
+  const seen = new Set<string>()
+  return bs.filter(b => { const k = JSON.stringify(b); if (seen.has(k)) return false; seen.add(k); return true })
 }
 
 /** Ricerche in più col livello raggiunto (punto fisso dei KO, vedi optimize). */
 export const LEVEL_PASSES = 3
 
-type SearchResult = Omit<OptimizeResult, 'phases' | 'levelBasis'>
+/** Risultato di una ricerca: con le migliori build complete distinte (candidati del piano dello Speedrun). */
+type SearchResult = Omit<OptimizeResult, 'phases' | 'levelBasis'> & { candidates: Build[] }
 
 /** Ottimizzazione a un livello dato. */
 function optimizeAt(data: GameData, req: OptimizeRequest): SearchResult {
   const first = search(data, req, KO_DEATH)
-  if (req.objective === 'survival' || first.score.completed === undefined) return first
+  if (req.objective === 'survival' || first.score.completed === undefined || req.profile === 'fast') return first
   // KO e Speedrun: il personaggio deve sopravvivere, ma le fasi golose vedono soprattutto build incomplete che
   // muoiono (lo scudo di una Reliquia e i ★ arrivano per ultimi), e col punteggio vero la ricerca le ordina male
   // (per lo Speedrun sceglieva strumenti che salvano una build a metà invece di quelli della build completa). Si
@@ -735,20 +849,18 @@ function optimizeAt(data: GameData, req: OptimizeRequest): SearchResult {
   return runs.reduce((a, b) => (b.score.total > a.score.total ? b : a))
 }
 
-/** Ricerche in più di KO e Speedrun (scelte del motore, solo per la ricerca): senza penalità per la morte, oppure molto peso a quanto si resiste. */
-export const KO_SEARCH_KILLS: DeathGuide = { penalty: 0, weight: 0 }
-export const KO_SEARCH_SURVIVE: DeathGuide = { penalty: KO_DEATH.penalty, weight: 5 }
+export { KO_SEARCH_KILLS, KO_SEARCH_SURVIVE }
 
 function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): SearchResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
-  const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : DEFAULT_BEAM_WIDTH
+  const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : req.profile === 'fast' ? FAST_BEAM_WIDTH : DEFAULT_BEAM_WIDTH
   const moveKeys = new Set(data.moves.map(m => m.key))
   const learnable = [...new Set(mon.learnable)].filter(k => moveKeys.has(k)).sort()
   const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
   const ctx: Ctx = {
     data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map(),
-    itemPool: new Set(), relicPool: new Set(),
+    itemPool: new Set(), relicPool: new Set(), profile: req.profile === 'fast' ? FAST_PROFILE : FULL_PROFILE, memo: new Map(),
     // la modalità senza fine del gioco è sempre a difficoltà Normale: la Sopravvivenza non porta un livello
     difficulty: req.objective === 'survival' ? undefined : req.difficulty,
     vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable, guide,
@@ -827,7 +939,7 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Search
     const ms = movesOf(s)
     if (present.has(ms)) continue
     if (!groups.has(ms)) {
-      if (groups.size === EXTRA_MOVE_SETS) continue
+      if (groups.size >= ctx.profile.extraMoveSets) continue
       groups.set(ms, [])
     }
     groups.get(ms)!.push(s)
@@ -835,14 +947,14 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Search
   const altWidth = Math.max(1, Math.ceil(width / ALT_WIDTH_DIVISOR))
   const first = [...final, ...[...groups.values()].flatMap(g => complete(ctx, g, altWidth))].sort(cmp)
   // Ricompletamento dalle migliori strutture trovate (vedi reseed), poi scambi di strumenti e Reliquie (polish).
-  const again = reseed(ctx, first, altWidth, owned)
+  const again = ctx.profile.reseedTop > 0 ? reseed(ctx, first, altWidth, owned) : []
   const done = dedupe([...first, ...again].sort(cmp))
   // Rifinitura delle migliori build: spostare scelte di livello da un elemento a un altro (vedi refine); le
   // migliori del primo completamento anche dopo gli scambi, e le migliori ricompletate.
   const refined = new Map<string, State>()
   const keep = (r: State) => { if (!refined.has(r.key)) refined.set(r.key, r) }
-  for (const s of first.slice(0, REFINE_TOP)) keep(refine(ctx, s))
-  for (const s of [...first.slice(0, POLISH_TOP), ...again.slice(0, POLISH_TOP)]) keep(refine(ctx, polish(ctx, s, owned)))
+  for (const s of first.slice(0, ctx.profile.refineTop)) keep(refine(ctx, s))
+  for (const s of [...first.slice(0, ctx.profile.polishTop), ...again.slice(0, ctx.profile.polishTop)]) keep(refine(ctx, polish(ctx, s, owned)))
   const all = [...refined.values(), ...done.filter(s => !refined.has(s.key))].sort(cmp)
   const best = all[0]
   const build = toBuild(ctx, best)
@@ -868,5 +980,6 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide): Search
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([, u]) => ({ source: u.source, reason: u.reason }))
 
-  return { build, steps: planSteps(data, build, score, req.objective, new Set(owned)), score, alternatives, excluded }
+  const candidates = all.slice(0, SPEED_CANDIDATES).map(s => toBuild(ctx, s))
+  return { build, steps: planSteps(data, build, score, req.objective, new Set(owned)), score, alternatives, excluded, candidates }
 }

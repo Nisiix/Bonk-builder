@@ -487,6 +487,8 @@ function normMaps(raw: Obj[] | null, species: Obj[] | null, mons: Mon[], w: Warn
     const types = (Array.isArray(m.types) ? m.types : []).filter(isPkType)
     return {
       key: m.id as string, name: str(m.name, m.id as string), desc: str(m.desc, ''), types,
+      // lato del mapa (unità del gioco): distanze dei tragitti e numero di casse
+      ...(typeof m.size === 'number' && m.size > 0 ? { size: m.size } : {}),
       late: (Array.isArray(m.late) ? m.late : []).filter(isPkType),
       enemies: [...weight].map(([mon, wt]) => ({ mon, w: wt })),
       bosses: keys(flatInts(m.bosses)), legendaries: keys(flatInts(m.legendaries)),

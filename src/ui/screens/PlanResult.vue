@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED } from '../../engine/combat'
 import { categoryLines, economyWarnings } from '../../engine/economy'
 import { OBJECTIVE_LABEL, fmtPct } from '../../engine/optimizer'
-import { PHASE_HELP, PHASE_LABEL } from '../../engine/phases'
+import { PHASE_HELP, PHASE_HELP_SPEED, PHASE_LABEL } from '../../engine/phases'
 import type { BuildPhase } from '../../engine/phases'
 import type { ScoreBreakdown } from '../../engine/objectives'
 import type { Build } from '../../engine/types'
@@ -136,6 +136,8 @@ const names = computed(() => props.names)
 const levelNote = computed(() => {
   const lb = result.value?.levelBasis
   if (!lb?.fromRun) return null
+  if (objective.value === 'speed') return `Nv. ${lb.used} della build: quello che hai all'ingresso del santuario col farm delle fasi (stima, partenza Nv. ${lb.requested}).`
+  if (objective.value === 'survival') return `Nv. ${lb.used} della build: quello che la build raggiunge nella modalità senza fine con i suoi KO (stima Nv. ${lb.reached ?? lb.used}, partenza Nv. ${lb.requested}).`
   return `Nv. ${lb.used} della build: quello che le fasi raggiungono a fine zona 3 con i loro KO (stima, partenza Nv. ${lb.requested}).`
 })
 
@@ -185,6 +187,7 @@ const summary = (b: Build) => {
         <details class="more">
           <summary>Che cosa sono le fasi</summary>
           <p v-for="line in PHASE_HELP" :key="line" class="hint">{{ line }}</p>
+          <p v-if="objective === 'speed'" class="hint">{{ PHASE_HELP_SPEED }}</p>
         </details>
         <section v-for="ph in phases" :key="ph.key" class="build-section">
           <h3 class="build-section__title">
