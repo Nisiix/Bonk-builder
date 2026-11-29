@@ -404,7 +404,7 @@ describe('ottimizzatore', () => {
       if (p && valid) expect(res.score.total).toBeCloseTo(p.total, 9)
       else expect(res.score.total).toBeCloseTo(evaluate(res.build, data, objective).total, 9)
     }
-  })
+  }, 30000) // due ottimizzazioni con elementi della mappa e fasi ricalcolate: tempo largo sotto carico
 
   test('Pokémon sconosciuto: errore chiaro', () => {
     expect(() => optimize(data, { ...req, monKey: 'missingno' })).toThrow(/Pokémon sconosciuto/)
@@ -484,5 +484,5 @@ describe('Laboratorio e mappa nella richiesta', () => {
     const four = optimize(data, { ...req, objective: 'speed', labMax: true, map: 'prato', beamWidth: 20 })
     const three = optimize(data, { ...req, objective: 'speed', map: 'prato', beamWidth: 20 })
     expect(four.score.total).toBeGreaterThan(three.score.total)
-  })
+  }, 30000) // tre ottimizzazioni a fascio 20: tempo largo sotto carico
 })

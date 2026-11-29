@@ -4,6 +4,9 @@ import { DEFAULT_TIER, difficultyOf } from '../engine/pressure'
 import type { PlanStep } from '../engine/optimizer'
 import type { GameData } from '../engine/types'
 import { blessingName } from '../engine/blessings'
+import { FOSSIL_NAME, MAP_ELEMENT_NAME } from '../engine/mapchoices'
+import type { MapChoice } from '../engine/mapchoices'
+import { MAP_SOURCE } from '../engine/mapmods'
 import { BLESSING_SOURCE, PORYGON_SOURCE } from '../engine/effects'
 
 /** Nota per la Sopravvivenza: la modalità senza fine del gioco forza il livello Normale. */
@@ -66,8 +69,20 @@ export function makeNames(data: GameData) {
   /** Nome di una sorgente di ScoreBreakdown (contributi / non valutati). */
   /** Nome italiano breve di una benedizione o di una statistica di Porygon. */
   const blessing = (key: string) => blessingName(key)
+  /** Riga di un elemento della mappa: «Ditto: copia Acqua Mistica», «Altare di Gengar: sì in zona 1» (solo nomi). */
+  const mapChoice = (c: MapChoice, endless = false): string => {
+    const name = MAP_ELEMENT_NAME[c.key]
+    const where = c.zones?.length ? ` in ${endless ? (c.zones.length > 1 ? 'tratti' : 'tratto') : (c.zones.length > 1 ? 'zone' : 'zona')} ${c.zones.join(', ')}` : ''
+    if (c.key === 'ditto') return c.items?.length ? `${name}: copia ${c.items.map(item).join(', poi ')}` : `${name}: niente da copiare`
+    if (c.key === 'fossile') return c.verdict === 'si' && c.option ? `${name}: ${FOSSIL_NAME[c.option]}${where}` : `${name}: nessun fossile`
+    if (c.key === 'altare-potere') return `${name}: non valutato (Forma Massima)`
+    if (c.verdict === 'si') return `${name}: sì${where}`
+    if (c.verdict === 'no') return `${name}: no`
+    return `${name}: non valutato`
+  }
   const source = (src: string): string => {
     if (src.startsWith('vitamin:')) return vitamin(src)
+    if (src.startsWith(MAP_SOURCE)) { const k = src.slice(MAP_SOURCE.length); return `Mappa: ${k.startsWith('fossile-') ? FOSSIL_NAME[k.slice(8) as keyof typeof FOSSIL_NAME] ?? k : MAP_ELEMENT_NAME[k as keyof typeof MAP_ELEMENT_NAME] ?? k}` }
     if (src.startsWith(BLESSING_SOURCE)) return `Benedizione: ${blessing(src.slice(BLESSING_SOURCE.length))}`
     if (src.startsWith(PORYGON_SOURCE)) return `Porygon: ${blessing(src.slice(PORYGON_SOURCE.length))}`
     if (has(data.items, src)) return item(src)
@@ -96,5 +111,5 @@ export function makeNames(data: GameData) {
     .map(t => ({ tier: t.tier, label: tr(t.name) }))
   /** Nome italiano del livello di difficoltà. */
   const difficulty = (tier: number) => difficulties.find(t => t.tier === tier)?.label ?? String(tier)
-  return { tr, mon, move, item, relic, passive, passiveDesc, map, vitamin, blessing, union, unionPair, source, step, difficulties, difficulty }
+  return { tr, mon, move, item, relic, passive, passiveDesc, map, vitamin, blessing, mapChoice, union, unionPair, source, step, difficulties, difficulty }
 }

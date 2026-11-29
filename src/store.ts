@@ -106,6 +106,7 @@ const resultSchema = z.object({
     vitamins: z.record(z.string(), z.number()), economy: z.array(z.string()), balls: z.number(), survives: z.boolean(),
     notes: z.array(z.string()),
     blessings: z.object({ keys: z.array(z.string()), count: z.number(), porygon: porygonSchema.optional() }).optional(),
+    hypno: z.string().optional(),
   })).default([]),
   levelBasis: z.object({ requested: z.number(), used: z.number(), reached: z.number().nullable(), fromRun: z.boolean() }).optional(),
   // Benedizioni consigliate (piani salvati prima del Round 12: assenti)
@@ -115,6 +116,15 @@ const resultSchema = z.object({
     phases: z.array(z.object({ zone: z.number(), keys: z.array(z.string()), count: z.number(), porygon: porygonSchema.optional() })),
     porygon: porygonSchema.extend({ count: z.number() }).nullable(),
     unmodeled: z.array(z.string()),
+  }).nullable().default(null),
+  // Elementi della mappa consigliati (piani salvati prima del Round 13: assenti)
+  mapAdvice: z.object({
+    choices: z.array(z.object({
+      key: z.enum(['ditto', 'gengar', 'altare-maledetto', 'poke-ball-maledetta', 'fossile', 'altare-sfida', 'grido-rhydon', 'altare-potere', 'gabbia']),
+      verdict: z.enum(['si', 'no', 'non-valutato']),
+      zones: z.array(z.number()).optional(), items: z.array(z.string()).optional(), option: z.enum(['helix', 'dome', 'amber']).optional(),
+    })),
+    unmodeled: z.array(z.string()), endless: z.boolean().optional(),
   }).nullable().default(null),
 })
 

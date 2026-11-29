@@ -57,6 +57,7 @@ describe('impronte dei dati', () => {
   test('la tabella delle benedizioni entra nell\'impronta del motore', () => {
     expect(ENGINE_FILES('.')).toContain('data/blessings.ts')
     expect(ENGINE_FILES('.')).toContain('src/engine/blessings.ts')
+    expect(ENGINE_FILES('.')).toEqual(expect.arrayContaining(['data/map-elements.ts', 'src/engine/mapchoices.ts', 'src/engine/mapmods.ts', 'src/engine/learn.ts']))
     expect(engineHash('.')).toMatch(/^[0-9a-f]{16}$/)
   })
   test('JSON stabile: l\'ordine delle chiavi non conta', () => {

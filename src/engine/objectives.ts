@@ -1,3 +1,4 @@
+import { resolveBuild } from './mapmods'
 import { applyModGroups, applyTypeBoost, baseStatsFor, collectEffects, finalizeStats } from './effects'
 import type { Unmodeled } from './effects'
 import {
@@ -206,7 +207,8 @@ function effectsAndStats(build: Build, data: GameData, objective: Objective, mon
   const items = Object.keys(build.items).sort().map(k => `${k}*${build.items[k]}`).join(',')
   const vits = Object.keys(build.vitamins).sort().map(k => `${k}*${build.vitamins[k]}`).join(',')
   const bl = build.blessings?.length ? JSON.stringify(build.blessings) : ''
-  const key = `${build.monKey}|${build.level}|${build.labMax ? 1 : 0}|${objective}|${items}|${build.relics.join(',')}|${vits}|${bl}`
+  const mp = build.mapPicks?.length ? JSON.stringify(build.mapPicks) : ''
+  const key = `${build.monKey}|${build.level}|${build.labMax ? 1 : 0}|${objective}|${items}|${build.relics.join(',')}|${vits}|${bl}|${mp}`
   const hit = cache.get(key)
   if (hit) return hit
   const effects = collectEffects(build, data, objective)
@@ -218,6 +220,8 @@ function effectsAndStats(build: Build, data: GameData, objective: Objective, mon
 }
 
 function compute(build: Build, data: GameData, objective: Objective, guide: DeathGuide = KO_DEATH): Computed {
+  // copie di Ditto negli strumenti (le altre letture della build le vedono così)
+  build = resolveBuild(build, data)
   const ix = indexOf(data)
   const unmodeled: Unmodeled[] = []
   const mon = ix.mons.get(build.monKey)
@@ -430,6 +434,7 @@ export function scoreAxes(build: Build, data: GameData, objective: Objective): {
 }
 
 export function evaluate(build: Build, data: GameData, objective: Objective): ScoreBreakdown {
+  build = resolveBuild(build, data)
   const full = compute(build, data, objective)
   const dict = data.dict ?? {}
   const name = (es: string) => translate(es, dict).text
@@ -495,12 +500,14 @@ export function evaluate(build: Build, data: GameData, objective: Objective): Sc
 
 /** Stima dell'economia della build (senza contributi); null senza mappa o dati. */
 export function economyOf(build: Build, data: GameData, objective: Objective): EconomyEstimate | null {
+  build = resolveBuild(build, data)
   const c = compute(build, data, objective)
   return c.input && build.map ? economyEstimate(build, data, c.input, c.input.stats as StatBlock) : null
 }
 
 /** Punteggio della modalità e zone della partita dei KO con la build (fasi della build, vedi phases.ts). */
 export function phaseProbe(build: Build, data: GameData, objective: Objective): { total: number; econ: EconomyParts | null } {
+  build = resolveBuild(build, data)
   const c = compute(build, data, objective)
   return { total: c.total, econ: c.input && build.map ? economyParts(build, data, c.input, c.input.stats as StatBlock) : null }
 }
@@ -541,6 +548,7 @@ export function withPhasedRun(score: ScoreBreakdown, p: PhasedRun): ScoreBreakdo
 
 /** Livello raggiunto nella modalità senza fine con la build (Sopravvivenza dal livello della partita); null senza mappa o dati. */
 export function endlessProbe(build: Build, data: GameData): { level: number; survivedSec: number } | null {
+  build = resolveBuild(build, data)
   const c = compute(build, data, 'survival')
   return c.input && build.map ? endlessLevel(build, data, c.input, c.input.stats as StatBlock) : null
 }
@@ -561,6 +569,7 @@ function effectsOf(build: Build, data: GameData, objective: Objective): ReturnTy
 
 /** Statistiche finali della build (base + Laboratorio + vitamine, strumenti, passiva, Reliquie), per la scheda. */
 export function buildStats(build: Build, data: GameData, objective: Objective): StatBlock | null {
+  build = resolveBuild(build, data)
   const mon = indexOf(data).mons.get(build.monKey)
   if (!mon) return null
   const effects = collectEffects(build, data, objective)

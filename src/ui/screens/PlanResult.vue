@@ -207,7 +207,7 @@ const summary = (b: Build) => {
       </Modal>
 
       <Panel title="La build">
-        <BuildCards :build="result.build" :data="store.data" :names="names" :blessings="result.blessings ?? null" />
+        <BuildCards :build="result.build" :data="store.data" :names="names" :blessings="result.blessings ?? null" :map-advice="result.mapAdvice ?? null" />
       </Panel>
 
       <details v-if="phases.length" class="panel phases">

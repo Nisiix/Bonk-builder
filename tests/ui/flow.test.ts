@@ -215,6 +215,15 @@ describe('flusso principale', () => {
     await flushPromises()
     expect(again.store.state.lastResult?.blessings?.count).toBeGreaterThan(0)
     expect(again.store.state.lastResult?.phases[0]?.blessings?.keys.length).toBeGreaterThan(0)
+    // elementi della mappa: sezione con solo nomi, consiglio e scelte della build restano dopo il ricaricamento
+    const map = w.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))
+    expect(map).toBeDefined()
+    expect(map!.text()).not.toContain('Nv.')
+    expect(map!.text()).not.toContain('%')
+    expect(again.store.state.lastResult?.mapAdvice?.choices.length).toBeGreaterThan(0)
+    const saved = JSON.parse(storage.map.get(STORAGE_KEY)!)
+    expect(again.store.state.lastResult?.build.mapPicks).toEqual(saved.lastResult.build.mapPicks)
+    expect(again.store.state.lastResult?.mapAdvice).toEqual(saved.lastResult.mapAdvice)
   }, 30000)
 
   it('"Nessuna mappa" toglie la mappa dalla richiesta', async () => {
@@ -621,6 +630,10 @@ describe('salvataggio', () => {
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.lastResult).toBeNull()
     storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'fixture', monKey: 'bulbasaur', lastResult: r, planObjective: 'damage' }))
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.lastResult).toEqual(r)
+    // piano salvato prima del Round 13 (senza elementi della mappa): si carica con il consiglio vuoto
+    const { mapAdvice: _m, ...old } = r
+    storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'fixture', monKey: 'bulbasaur', lastResult: { ...old, build: { ...r.build, mapPicks: undefined } }, planObjective: 'damage' }))
+    expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.lastResult?.mapAdvice).toBeNull()
   })
 
   it('se lo storage lancia eccezioni l\'app funziona lo stesso', async () => {

@@ -7,8 +7,12 @@ import type { DeathGuide, ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
 import { planPhases } from './phases'
 import type { BuildPhase } from './phases'
-import { SPEED_PLAN_FAILED, speedBlessings, speedPhases, speedPlan, speedPlanData, withSpeedPlan } from './speedplan'
-import type { SpeedPlan } from './speedplan'
+import { SPEED_PLAN_FAILED, speedBlessings, speedPhases, speedPlan, speedPlanData, speedRunAt, withSpeedPlan } from './speedplan'
+import type { BlessingCost, SpeedPlan } from './speedplan'
+import { learnableAt, leagueOnly } from './learn'
+import type { LearnOpts } from './learn'
+import { chooseMapPicks, mapAdviceOf, withMapPicks } from './mapchoices'
+import type { MapAdvice, MapCtx } from './mapchoices'
 import { MOVE_LEVEL } from './stats'
 import type { BlessingZone, Build, GameData, ItemDef, Objective, RelicDef, VitaminDef } from './types'
 
@@ -36,6 +40,11 @@ export interface OptimizeRequest {
   levelPasses?: number
   /** Profilo della ricerca (vedi SearchProfile); assente = «full». */
   profile?: 'full' | 'fast'
+  /**
+   * Lega completa: si possono imparare anche le mosse del kit degli altri Pokémon della Lega con un tipo in comune
+   * (learn.ts). Assente = true (come labMax, il caso del giocatore che ha sbloccato tutto).
+   */
+  fullLeague?: boolean
 }
 
 export interface PlanStep { order: number; kind: 'move' | 'union' | 'item' | 'relic' | 'vitamin'; key: string; why: string }
@@ -60,6 +69,8 @@ export interface OptimizeResult {
    * benedizioni attese sono anche nella build (`build.blessings`). null senza mappa o simulazione.
    */
   blessings: BlessingAdvice | null
+  /** Elementi della mappa consigliati (mapchoices.ts); gli elementi presi sono anche nella build (`build.mapPicks`). null senza mappa. */
+  mapAdvice: MapAdvice | null
 }
 
 /**
@@ -182,6 +193,8 @@ interface Ctx {
   slots: number
   /** Mosse apprendibili (ordinate). */
   learnable: string[]
+  /** Con mosse della Lega tra le apprendibili: quelle del Pokémon (kit e learnset), vedi selectMoves. */
+  own?: Set<string>
   /** Punteggio delle corse KO in cui si muore usato dalla ricerca (vedi optimize). */
   guide: DeathGuide
   /** Candidati esclusi perché non valutabili (vedi OptimizeResult.excluded), per chiave sorgente+motivo. */
@@ -249,6 +262,21 @@ function select(pool: Map<string, State>, width: number): State[] {
 }
 
 const seed = (beam: State[]) => new Map(beam.map(s => [s.key, s]))
+
+/**
+ * Selezione delle fasi di mosse e Unioni con le mosse della Lega: le mosse della Lega sono molte e da sole valgono
+ * spesso più di quelle che danno il meglio in un'Unione (che arriva solo dopo), quindi riempirebbero il fascio. Metà
+ * del fascio resta agli stati con le sole mosse del Pokémon (kit e learnset); il resto a tutti.
+ */
+function selectMoves(ctx: Ctx, pool: Map<string, State>, width: number, perCount: boolean): State[] {
+  const pick = perCount ? selectPerCount : select
+  const all = pick(pool, width)
+  if (!ctx.own) return all
+  const own = new Map([...pool].filter(([, st]) => st.moves.every(k => ctx.own!.has(k))))
+  const out = new Map(all.map(st => [st.key, st]))
+  for (const st of pick(own, Math.max(1, Math.ceil(width / 2)))) out.set(st.key, st)
+  return [...out.values()].sort(cmp)
+}
 
 /**
  * Selezione per numero di mosse: i migliori `width` stati per ogni numero di mosse. Le mosse si scelgono prima
@@ -768,8 +796,48 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
       reached = reachedOf(r, ph)
     }
   }
+  // elementi della mappa (Ditto, Gengar, maledizioni, fossile) per la build finale; poi fasi e partita di nuovo
+  const m = withMapChoices(data, req, slots, r, ph)
+  r = m.r; ph = m.ph
   const { candidates: _c, ...out } = r
-  return { ...out, score: withBlessingNotes(out.score, out.blessings), phases: withPhaseBlessings(ph.phases, out.blessings), levelBasis: { requested: req.level, used: r.build.level, reached, fromRun } }
+  return {
+    ...out, score: withMapNotes(withBlessingNotes(out.score, out.blessings), m.advice), phases: withPhaseBlessings(ph.phases, out.blessings),
+    levelBasis: { requested: req.level, used: r.build.level, reached, fromRun }, mapAdvice: m.advice,
+  }
+}
+
+/** Sorgente delle note «non valutato» degli elementi della mappa. */
+export const MAP_NOTES_SOURCE = 'mappa'
+function withMapNotes(score: ScoreBreakdown, advice: MapAdvice | null): ScoreBreakdown {
+  if (!advice) return score
+  const have = new Set(score.unmodeled.map(u => `${u.source}\u0000${u.reason}`))
+  const add = advice.unmodeled.filter(reason => !have.has(`${MAP_NOTES_SOURCE}\u0000${reason}`)).map(reason => ({ source: MAP_NOTES_SOURCE, reason }))
+  return add.length ? { ...score, unmodeled: [...score.unmodeled, ...add] } : score
+}
+
+/**
+ * KO e Sopravvivenza: elementi della mappa scelti per la build vincitrice (punteggio della build finale; senza fine al
+ * tempo sopravvissuto), poi fasi e partita a fasi con gli elementi. Si tengono se la partita a fasi non peggiora.
+ */
+function withMapChoices(data: GameData, req: OptimizeRequest, slots: number, r: SearchResult, ph: Phased): { r: SearchResult; ph: Phased; advice: MapAdvice | null } {
+  if (!r.build.map || !data.director) return { r, ph, advice: null }
+  const ctx: MapCtx = {
+    score: b => scoreTotal(b, data, req.objective),
+    levelOf: b => (req.objective === 'survival' ? endlessProbe(b, data)?.level : economyOf(b, data, req.objective)?.level) ?? null,
+  }
+  if (req.objective === 'survival') {
+    const pr = endlessProbe(r.build, data)
+    if (pr) { ctx.endlessSec = pr.survivedSec; ctx.endlessPhaseSecs = data.director.stageSeconds }
+  }
+  const ch = chooseMapPicks(r.build, data, req.objective, ctx)
+  const none = mapAdviceOf([], req.objective === 'survival', ch.counts)
+  if (!ch.picks.length) return { r, ph, advice: ch.advice }
+  const b = withMapPicks(r.build, ch.picks)
+  const p = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, leagueOpts(req))
+  const run = p.builds.length === 3 ? phasedRun(b, p.builds.slice(0, 2), data, req.objective) : null
+  if (!run || run.total < r.score.total - EPS) return { r, ph, advice: none }
+  const score = withPhasedRun(evaluate(b, data, req.objective), run)
+  return { r: { ...r, build: b, score }, ph: { r, phases: p.phases, reached: p.reached }, advice: ch.advice }
 }
 
 /** Sorgente delle note «non valutato» delle benedizioni. */
@@ -842,7 +910,7 @@ function phasedPick(data: GameData, req: OptimizeRequest, slots: number, r: Sear
   // profilo rapido (vaglio delle classifiche): solo la build migliore della ricerca
   const all = req.profile === 'fast' ? [r.build] : dedupeBuilds([r.build, ...r.candidates, ...r.alternatives.map(a => a.build)])
   const scored = all.map(b => {
-    const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES)
+    const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, leagueOpts(req))
     // Sopravvivenza: le fasi seguono il ritmo della partita dei KO; se quella partita si ferma prima della zona 3
     // (un guardiano che la build dell'endless non batte) le fasi non dicono nulla dell'endless: build finale da subito
     const valid = ph.builds.length === 3 && (req.objective !== 'survival' || ph.phases.slice(0, 2).every(p => p.survives))
@@ -859,7 +927,7 @@ function phasedPick(data: GameData, req: OptimizeRequest, slots: number, r: Sear
     const ch = blessingsFor(data, win.b, req.objective)
     if (ch) {
       const b = withBlessings(win.b, ch.zones)
-      const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES)
+      const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, leagueOpts(req))
       const run = ph.builds.length === 3 ? phasedRun(b, ph.builds.slice(0, 2), data, req.objective) : null
       if (run) { win = { b, ph, run }; advice = ch.advice }
     }
@@ -924,7 +992,7 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
       unmodeled: [...base.score.unmodeled, { source: PRESSURE_SOURCE, reason: SPEED_PLAN_FAILED }],
     }
     const { runSec: _r, ...noRun } = score
-    return { ...base, score: noRun, phases: [], levelBasis: { requested: req.level, used: base.build.level, reached: null, fromRun: free }, blessings: null }
+    return { ...base, score: noRun, phases: [], levelBasis: { requested: req.level, used: base.build.level, reached: null, fromRun: free }, blessings: null, mapAdvice: null }
   }
   const planned = best.plans
     .map(p => ({ p, score: withSpeedPlan(evaluate(p.final, data, req.objective), p) }))
@@ -933,9 +1001,23 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
   // benedizioni: il piano prende solo le fonti che valgono il loro tempo (speedBlessings)
   let advice: BlessingAdvice = emptyAdvice()
   const sb = speedBlessings(data, win.p.final, slots, MAX_ITEM_COPIES, !free, win.p)
+  let cost: BlessingCost[] | undefined
   if (sb) {
     const score = withSpeedPlan(evaluate(sb.plan.final, data, req.objective), sb.plan)
-    if (score.total > win.score.total) { win = { p: sb.plan, score }; advice = sb.choice.advice }
+    if (score.total > win.score.total) { win = { p: sb.plan, score }; advice = sb.choice.advice; cost = sb.cost }
+  }
+  // elementi della mappa: col tempo della corsa ai tempi di farm del piano (le chiavi del Domo con le lotte)
+  const farm = win.p.legs.map(l => l.wakeSec)
+  const runOf = (b: Build) => speedRunAt(data, b, farm, slots, MAX_ITEM_COPIES, !free, cost)
+  const ch = chooseMapPicks(win.p.final, data, req.objective, { score: b => { const run = runOf(b); return run ? -run.totalSec : -Infinity }, rank: b => scoreTotal(b, data, 'speed') })
+  let mapAdvice: MapAdvice = mapAdviceOf([], false, ch.counts)
+  if (ch.picks.length) {
+    const b = withMapPicks(win.p.final, ch.picks)
+    const best = [runOf(b), speedPlan(data, b, slots, MAX_ITEM_COPIES, !free, cost)].filter((x): x is SpeedPlan => !!x).sort((x, y) => x.totalSec - y.totalSec)[0]
+    if (best && best.totalSec < win.p.totalSec - 1e-6) {
+      win = { p: best, score: withSpeedPlan(evaluate(best.final, data, req.objective), best) }
+      mapAdvice = ch.advice
+    }
   }
   const build = win.p.final
   // alternative: le migliori con insiemi di mosse diversi (dal vincitore e tra loro)
@@ -949,11 +1031,11 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
     alternatives.push({ build: x.p.final, score: x.score })
   }
   return {
-    ...base, build, score: withBlessingNotes(win.score, advice), alternatives,
+    ...base, build, score: withMapNotes(withBlessingNotes(win.score, advice), mapAdvice), alternatives,
     steps: planSteps(data, build, win.score, req.objective, new Set(req.ownedItems ?? [])),
     phases: withPhaseBlessings(speedPhases(data, win.p), advice),
     levelBasis: { requested: req.level, used: build.level, reached: win.p.level, fromRun: free },
-    blessings: advice,
+    blessings: advice, mapAdvice,
   }
 }
 
@@ -964,41 +1046,71 @@ const dedupeBuilds = (bs: Build[]): Build[] => {
   return bs.filter(b => { const k = JSON.stringify(b); if (seen.has(k)) return false; seen.add(k); return true })
 }
 
+/** Opzioni delle mosse offerte (Lega) della richiesta. */
+export const leagueOpts = (req: Pick<OptimizeRequest, 'fullLeague'>): LearnOpts => ({ fullLeague: req.fullLeague !== false })
+
+/**
+ * Mosse della Lega provate nella ricerca (le migliori da sole, come ITEM_CANDIDATES per gli strumenti): con la Lega
+ * completa un Pokémon ne ha spesso più di 40, e ognuna moltiplica gli stati delle fasi delle mosse.
+ */
+export const LEAGUE_CANDIDATES = 12
+
 /** Ricerche in più col livello raggiunto (punto fisso dei KO, vedi optimize). */
 export const LEVEL_PASSES = 3
 
 /** Risultato di una ricerca: con le migliori build complete distinte (candidati del piano dello Speedrun). */
-type SearchResult = Omit<OptimizeResult, 'phases' | 'levelBasis'> & { candidates: Build[] }
+type SearchResult = Omit<OptimizeResult, 'phases' | 'levelBasis' | 'mapAdvice'> & { candidates: Build[] }
 
 /** Ottimizzazione a un livello dato; `seed`: benedizioni da cui parte la ricerca (quelle della ricerca prima). */
 function optimizeAt(data: GameData, req: OptimizeRequest, seed?: BlessingZone[]): SearchResult {
-  const first = search(data, req, KO_DEATH, seed)
+  // con la Lega le mosse sono molte di più e la ricerca golosa può perdere le Unioni del Pokémon (che valgono solo
+  // in coppia): si cerca anche con le sole mosse del Pokémon e vince il punteggio; l'altra build resta candidata
+  let own = false
+  let first = search(data, req, KO_DEATH, seed)
+  if (req.fullLeague !== false && hasLeague(data, req)) {
+    const alt = search(data, req, KO_DEATH, seed, true)
+    const better = alt.score.total > first.score.total
+    const [win, lose] = better ? [alt, first] : [first, alt]
+    first = { ...win, candidates: dedupeBuilds([...win.candidates, lose.build, ...lose.candidates]).slice(0, 2 * SPEED_CANDIDATES) }
+    own = better
+  }
   if (req.objective === 'survival' || first.score.completed === undefined || req.profile === 'fast') return first
   // KO e Speedrun: il personaggio deve sopravvivere, ma le fasi golose vedono soprattutto build incomplete che
   // muoiono (lo scudo di una Reliquia e i ★ arrivano per ultimi), e col punteggio vero la ricerca le ordina male
   // (per lo Speedrun sceglieva strumenti che salvano una build a metà invece di quelli della build completa). Si
   // cerca anche senza penalità per la morte e, se si muore ancora, pesando di più quanto si resiste; vince il
   // punteggio vero.
-  const runs = [first, search(data, req, KO_SEARCH_KILLS, seed)]
-  if (runs.every(r => r.score.completed === false)) runs.push(search(data, req, KO_SEARCH_SURVIVE, seed))
+  const runs = [first, search(data, req, KO_SEARCH_KILLS, seed, own)]
+  if (runs.every(r => r.score.completed === false)) runs.push(search(data, req, KO_SEARCH_SURVIVE, seed, own))
   return runs.reduce((a, b) => (b.score.total > a.score.total ? b : a))
 }
 
 export { KO_SEARCH_KILLS, KO_SEARCH_SURVIVE }
 
-function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSeed?: BlessingZone[]): SearchResult {
+/** La richiesta offre mosse della Lega a questo Pokémon (al livello della richiesta). */
+function hasLeague(data: GameData, req: OptimizeRequest): boolean {
+  const mon = data.mons.find(m => m.key === req.monKey)
+  if (!mon) return false
+  const league = leagueOnly(data, mon, leagueOpts(req))
+  return learnableAt(data, mon, req.level, leagueOpts(req)).some(k => league.has(k))
+}
+
+/** `ownOnly`: solo le mosse del Pokémon (kit e learnset), senza quelle della Lega. */
+function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSeed?: BlessingZone[], ownOnly = false): SearchResult {
   const mon = data.mons.find(m => m.key === req.monKey)
   if (!mon) throw new Error(`Pokémon sconosciuto: "${req.monKey}"`)
   const width = Number.isFinite(req.beamWidth) ? Math.max(1, Math.floor(req.beamWidth!)) : req.profile === 'fast' ? FAST_BEAM_WIDTH : DEFAULT_BEAM_WIDTH
-  const moveKeys = new Set(data.moves.map(m => m.key))
-  const learnable = [...new Set(mon.learnable)].filter(k => moveKeys.has(k)).sort()
+  // mosse che il gioco offre fino al livello della build (kit per posizione, learnset per livello, Lega)
+  const league = leagueOnly(data, mon, leagueOpts(req))
+  let learnable = learnableAt(data, mon, req.level, leagueOpts(req)).filter(k => !ownOnly || !league.has(k))
+  const own = learnable.some(k => league.has(k)) ? new Set(learnable.filter(k => !league.has(k))) : undefined
   const slots = Math.min(req.fourthSlot || req.labMax ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS, learnable.length)
   const ctx: Ctx = {
     data, objective: req.objective, monKey: mon.key, level: req.level, map: req.map, labMax: req.labMax, excluded: new Map(),
     itemPool: new Set(), relicPool: new Set(), profile: req.profile === 'fast' ? FAST_PROFILE : FULL_PROFILE, memo: new Map(),
     // la modalità senza fine del gioco è sempre a difficoltà Normale: la Sopravvivenza non porta un livello
     difficulty: req.objective === 'survival' ? undefined : req.difficulty,
-    vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable, guide,
+    vitamins: vitaminChoices(data), vitSlots: vitaminSlots(data, req.labMax), slots, learnable, guide, ...(own ? { own } : {}),
     // benedizioni (KO e Sopravvivenza; lo Speedrun le decide col piano): dalla ricerca prima, poi scelte sotto
     ...(req.objective !== 'speed' && req.map && blessSeed?.length ? { blessings: blessSeed } : {}),
   }
@@ -1014,6 +1126,15 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSe
     moves: [], levels: [], unions: [], items: Object.fromEntries(owned.map(k => [k, 1])), copies: owned.length, relics: [], doses: ctx.vitamins.map(() => 0), stars: [],
   }
   let beam = [finish(ctx, rootDraft, keyOf(rootDraft))]
+  // mosse della Lega potate come gli strumenti: restano le LEAGUE_CANDIDATES migliori da sole (le mosse del Pokémon tutte)
+  const leagueHere = learnable.filter(k => league.has(k))
+  if (leagueHere.length > LEAGUE_CANDIDATES) {
+    const ranked = leagueHere.map(k => { const d = addMove(ctx, beam[0]!, k); return { k, v: d ? finish(ctx, d, keyOf(d)).score : -Infinity } })
+      .sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1))
+    const keep = new Set(ranked.slice(0, LEAGUE_CANDIDATES).map(x => x.k))
+    learnable = learnable.filter(k => !league.has(k) || keep.has(k))
+    ctx.learnable = learnable
+  }
 
   // Fase 1: mosse (tutti gli slot che le scelte di livello permettono, almeno una: quella iniziale). Si tengono
   // gli stati di ogni numero di mosse (selectPerCount): meno mosse lasciano scelte di livello per vitamine e ★.
@@ -1024,7 +1145,7 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSe
   for (let i = 0; i < firstMoves; i++) {
     const pool = i >= keepFrom ? seed(beam) : new Map<string, State>()
     for (const p of beam) for (const k of learnable) if (!p.moves.includes(k)) { const d = addMove(ctx, p, k); if (d) offer(ctx, pool, d) }
-    beam = i >= keepFrom ? selectPerCount(pool, perCount) : select(pool, width)
+    beam = i >= keepFrom ? selectMoves(ctx, pool, perCount, true) : selectMoves(ctx, pool, width, false)
   }
 
   // Fase 2: Unioni (anche nessuna). Ogni Unione è una fusione che occupa UN solo slot: le due mosse
@@ -1036,7 +1157,7 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSe
       const d = withUnions(p, unions)
       if (unionsOk(ctx, d)) { offer(ctx, pool, d); offer(ctx, pool, maxStars(ctx, d)) }
     }
-    beam = selectPerCount(pool, perCount)
+    beam = selectMoves(ctx, pool, perCount, true)
   }
   for (let round = 0; round < EXTRA_MOVE_ROUNDS; round++) {
     // Fase 3: una mossa in più in uno slot liberato (tenere il genitore = fermarsi).
@@ -1045,7 +1166,7 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSe
       if (p.moves.length - p.unions.length >= slots) continue
       for (const k of learnable) if (!p.moves.includes(k)) { const d = addMove(ctx, p, k); if (d) offer(ctx, pool, d) }
     }
-    beam = selectPerCount(pool, perCount)
+    beam = selectMoves(ctx, pool, perCount, true)
     // Fase 4: un'Unione in più tra due mosse non ancora unite.
     pool = seed(beam)
     for (const p of beam) {
@@ -1056,7 +1177,7 @@ function search(data: GameData, req: OptimizeRequest, guide: DeathGuide, blessSe
         if (unionsOk(ctx, d)) { offer(ctx, pool, d); offer(ctx, pool, maxStars(ctx, d)) }
       }
     }
-    beam = selectPerCount(pool, perCount)
+    beam = selectMoves(ctx, pool, perCount, true)
   }
   const unionBeam = beam
 

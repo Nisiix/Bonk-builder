@@ -24,6 +24,10 @@ import type { EconomyParts, ZoneEconomy, ZonePart } from './economy'
 import { collectEffects } from './effects'
 import { translate } from './i18n'
 import { MAX_UNIONS, phaseProbe } from './objectives'
+import { kitStartFor, lineUnlocks } from './learn'
+import { mapNotes } from './mapchoices'
+import { mapPicksUpTo } from './mapmods'
+import type { LearnOpts } from './learn'
 import { MOVE_LEVEL } from './stats'
 import type { Build, GameData, Mon, Objective } from './types'
 
@@ -52,6 +56,8 @@ export interface BuildPhase {
   survives: boolean
   /** Note in italiano. */
   notes: string[]
+  /** Mossa della sola fase: si dimentica da Hypno all'inizio della zona dopo (una per zona). */
+  hypno?: string
   /** Benedizioni da prendere nella fase (chiavi in ordine, solo i nomi nella pagina) e quante (stima). */
   blessings?: { keys: string[]; count: number; porygon?: { gain: string; losses: string[] } }
 }
@@ -83,7 +89,13 @@ export interface PState {
   vitamins: Record<string, number>
 }
 
-export interface Budget { level: number; picks: number; items: number; relics: number; unions: number; slots: number }
+export interface Budget {
+  level: number; picks: number; items: number; relics: number; unions: number; slots: number
+  /** Livello da cui il gioco offre ogni mossa (learn.ts, lineUnlocks); assente = tutte da subito. */
+  unlock?: ReadonlyMap<string, number>
+}
+/** La mossa `k` si può imparare entro il budget (livello di sblocco ≤ livello della fase). */
+export const canLearn = (B: Pick<Budget, 'level' | 'unlock'>, k: string): boolean => (B.unlock?.get(k) ?? 0) <= B.level
 
 export const ups = (level: number) => Math.max(0, Math.floor(level) - 1)
 const ukey = (u: [string, string]) => `${u[0]}+${u[1]}`
@@ -128,7 +140,8 @@ export function formAt(data: GameData, mon: Mon, level: number): Mon {
  * tiene i tratti fino al suo, p + 1; assente = tutti).
  */
 export function toBuild(final: Build, s: PState, level: number, monKey: string, zones?: number): Build {
-  const order = final.moves.filter(k => k in s.moves)
+  // le mosse della build finale nel suo ordine, poi quelle della sola fase (da dimenticare da Hypno)
+  const order = [...final.moves.filter(k => k in s.moves), ...Object.keys(s.moves).filter(k => !final.moves.includes(k)).sort()]
   const fused = new Set(s.unions.flat())
   const moveLevels: Record<string, number> = {}
   for (const k of order) if (!fused.has(k) && s.moves[k]! < MOVE_LEVEL) moveLevels[k] = s.moves[k]!
@@ -139,7 +152,7 @@ export function toBuild(final: Build, s: PState, level: number, monKey: string, 
     ...(final.map ? { map: final.map } : {}), ...(final.difficulty ? { difficulty: final.difficulty } : {}), ...(final.labMax ? { labMax: true } : {}),
     moves: order, unions: s.unions.map(u => [u[0], u[1]]), items: { ...s.items }, relics: [...s.relics], vitamins: { ...s.vitamins },
     ...(Object.keys(fusionStars).length ? { fusionStars } : {}), ...(Object.keys(moveLevels).length ? { moveLevels } : {}),
-    ...blessingsUpTo(final, zones),
+    ...blessingsUpTo(final, zones), ...mapPicksUpTo(final, zones),
   }
 }
 /** Tratti delle benedizioni della build fino al `zones`-esimo (assente = tutti), come campo della build. */
@@ -181,7 +194,7 @@ export function actions(s: PState, top: PState, B: Budget, fine = false): { next
   const nMoves = Object.keys(s.moves).length
   // mossa nuova al Nv. 1 (la prima è gratis)
   for (const k of Object.keys(top.moves)) {
-    if (k in s.moves || usedSlots(s) >= B.slots) continue
+    if (k in s.moves || usedSlots(s) >= B.slots || !canLearn(B, k)) continue
     const cost = nMoves ? 1 : 0
     if (cost <= left) out.push({ next: { ...s, moves: { ...s.moves, [k]: 1 } }, cost })
   }
@@ -194,6 +207,7 @@ export function actions(s: PState, top: PState, B: Budget, fine = false): { next
   // Unione della build dopo: le due mosse (anche da imparare) al livello massimo, poi la Macchina di Bill
   if (s.unions.length < B.unions) for (const u of top.unions) {
     if (s.unions.some(x => ukey(x) === ukey(u))) continue
+    if (u.some(k => !(k in s.moves) && !canLearn(B, k))) continue
     const add = u.filter(k => !(k in s.moves)).length
     if (fine && u.some(k => s.moves[k] !== MOVE_LEVEL)) continue
     const cost = u.reduce((a, k) => a + MOVE_LEVEL - (s.moves[k] ?? 0), 0) - (nMoves === 0 && add ? 1 : 0)
@@ -250,6 +264,38 @@ function select(ctx: Ctx, top: PState, B: Budget, p: number, form: string): PSta
   return cur
 }
 
+/** Scelta del motore: mosse per Hypno valutate per intero (le migliori al primo assaggio, una al Nv. 1). */
+export const HYPNO_CANDIDATES = 3
+
+const withMove = (s: PState, k: string, lv = MOVE_LEVEL): PState => ({ ...s, moves: { ...s.moves, [k]: lv } })
+const withoutMove = (s: PState, k: string): PState => { const moves = { ...s.moves }; delete moves[k]; return { ...s, moves } }
+/** Scelte di livello spese sulla mossa `k` dello stato (perse quando Hypno la fa dimenticare). */
+const spentOn = (s: PState, k: string): number => picksOf(s) - picksOf(withoutMove(s, k))
+
+/**
+ * Hypno (gioco: una mossa o vitamina dimenticata per zona, a pagamento): la fase `p` prova una mossa che la build
+ * dopo (`next`) non ha, offerta al suo livello; la mossa si dimentica all'inizio della zona dopo. Prima un assaggio
+ * (la mossa al Nv. 1 sopra lo stato della fase) per tutte, poi la scelta golosa della fase per le migliori
+ * HYPNO_CANDIDATES. null se nessuna migliora la fase.
+ */
+function hypnoTry(ctx: Ctx, next: PState, cur: PState, B: Budget, p: number, form: string, final: PState): { state: PState; move: string } | null {
+  if (!B.unlock) return null
+  const val = (s: PState) => value(ctx, toBuild(ctx.final, s, B.level, form, p + 1), p)
+  const curV = val(cur)
+  // non le mosse della build finale (dimenticarle per reimpararle dal Nv. 1 non serve)
+  const cands = [...B.unlock.keys()].filter(k => !(k in next.moves) && !(k in final.moves) && canLearn(B, k))
+    .map(k => ({ k, v: val(withMove(cur, k, 1)) }))
+    .filter(x => x.v > curV + EPS).sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1)).slice(0, HYPNO_CANDIDATES)
+  let best: { state: PState; move: string } | null = null, bestV = curV
+  for (const { k } of cands) {
+    const st = select(ctx, withMove(next, k), B, p, form)
+    if (!(k in st.moves)) continue
+    const v = val(st)
+    if (v > bestV + EPS) { bestV = v; best = { state: st, move: k } }
+  }
+  return best
+}
+
 /** Strumenti di economia del gioco (una voce di economia, nessun effetto non valutato): candidati della fase d'inizio. */
 const econCache = new WeakMap<GameData, string[]>()
 function economyItems(data: GameData, monKey: string): string[] {
@@ -263,9 +309,14 @@ function economyItems(data: GameData, monKey: string): string[] {
   return out
 }
 
-const budgetOf = (z: ZoneEconomy | undefined, cap: number, p: number, slots: number, itemsCap: number): Budget => {
+const budgetOf = (z: ZoneEconomy | undefined, cap: number, p: number, slots: number, itemsCap: number, unlock?: ReadonlyMap<string, number>): Budget => {
   const level = Math.max(1, Math.min(cap, z?.level ?? 1))
-  return { level, picks: ups(level), items: Math.min(itemsCap, z ? z.bought + z.free : 0), relics: Math.min(3, p + 1), unions: Math.min(MAX_UNIONS, p + 1), slots }
+  return { level, picks: ups(level), items: Math.min(itemsCap, z ? z.bought + z.free : 0), relics: Math.min(3, p + 1), unions: Math.min(MAX_UNIONS, p + 1), slots, ...(unlock ? { unlock } : {}) }
+}
+
+/** Livelli di sblocco delle mosse lungo la linea per la build `final` (mossa iniziale dal kit: kitStartFor). */
+export function unlocksFor(data: GameData, mon: Mon, final: Build, opts: LearnOpts = {}): Map<string, number> {
+  return lineUnlocks(data, mon, { ...opts, kitStart: kitStartFor(data, mon, final.moves) })
 }
 
 const partOf = (ctx: Ctx, b: Build, z: number): ZonePart | undefined => probe(ctx, b).econ?.parts[z]
@@ -282,7 +333,7 @@ function addItems(s: PState, keys: string[]): PState {
  * strumenti al più. `reached`: livello a fine zona 3 del percorso (null se la stima non ci arriva). Vuoto senza
  * mappa o senza simulazione.
  */
-export function planPhases(data: GameData, final: Build, objective: Objective, slots: number, itemsCap: number): { phases: BuildPhase[]; reached: number | null; builds: Build[] } {
+export function planPhases(data: GameData, final: Build, objective: Objective, slots: number, itemsCap: number, opts: LearnOpts = {}): { phases: BuildPhase[]; reached: number | null; builds: Build[] } {
   const none = { phases: [], reached: null, builds: [] }
   const mon = data.mons.find(m => m.key === final.monKey)
   if (!mon || !final.map) return none
@@ -293,7 +344,8 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
   const cap = final.level
   const econKeys = economyItems(data, final.monKey).filter(k => !(k in final.items))
   let fold = foldZones(F.econ.parts)
-  let B0 = budgetOf(fold[0], cap, 0, slots, itemsCap), B1 = budgetOf(fold[1], cap, 1, slots, itemsCap)
+  const unlock = unlocksFor(data, mon, final, opts)
+  let B0 = budgetOf(fold[0], cap, 0, slots, itemsCap, unlock), B1 = budgetOf(fold[1], cap, 1, slots, itemsCap, unlock)
   let I: PState = top, M: PState = top, extra: string[] = [], path = fold
   // l'ultima passata usa i budget ridotti senza ricalcolarli: le fasi ci stanno sempre nei budget mostrati
   for (let pass = 0; pass <= PHASE_PASSES; pass++) {
@@ -326,11 +378,37 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
     path = pathOf(extra)
     if (pass === PHASE_PASSES) break
     // una fase che non regge la sua zona non riduce i budget (la stima della zona manca): resta segnalata
-    const n0 = path[0] ? budgetOf(path[0], cap, 0, slots, itemsCap) : B0, n1 = path[1] ? budgetOf(path[1], cap, 1, slots, itemsCap) : B1
+    const n0 = path[0] ? budgetOf(path[0], cap, 0, slots, itemsCap, unlock) : B0, n1 = path[1] ? budgetOf(path[1], cap, 1, slots, itemsCap, unlock) : B1
     // le fasi ci stanno nei budget del percorso: fine; altrimenti si ripete con i budget più piccoli
     if (n0.level >= B0.level && n0.items >= B0.items && n1.level >= B1.level && n1.items >= B1.items) break
     B0 = { ...B0, level: Math.min(B0.level, n0.level), picks: ups(Math.min(B0.level, n0.level)), items: Math.min(B0.items, n0.items) }
     B1 = { ...B1, level: Math.min(B1.level, n1.level), picks: ups(Math.min(B1.level, n1.level)), items: Math.min(B1.items, n1.items) }
+  }
+  // Hypno: una mossa in più per fase, dimenticata nella zona dopo (una per zona)
+  const forget: [string | undefined, string | undefined] = [undefined, undefined]
+  {
+    const f0 = formAt(data, mon, B0.level).key, f1 = formAt(data, mon, B1.level).key
+    const v0 = (s: PState) => value(ctx, toBuild(final, s, B0.level, f0, 1), 0), v1 = (s: PState) => value(ctx, toBuild(final, s, B1.level, f1, 2), 1)
+    // Metà: dimenticata nella zona 3; le scelte spese mancano alla build finale, che non si rifà: serve margine
+    const hm = hypnoTry(ctx, top, M, B1, 1, f1, top)
+    if (hm && picksOf(top) + spentOn(hm.state, hm.move) <= ups(final.level)) {
+      M = hm.state; forget[1] = hm.move
+      I = select(ctx, M, B0, 0, f0)
+    }
+    // Inizio: dimenticata nella zona 2; la Metà perde le scelte spese (si rifà se non ci sta più)
+    const hi = hypnoTry(ctx, M, I, B0, 0, f0, top)
+    if (hi) {
+      const w = spentOn(hi.state, hi.move)
+      let M2 = M, I2 = hi.state
+      if (picksOf(M) + w > B1.picks) {
+        M2 = select(ctx, forget[1] ? withMove(top, forget[1]) : top, { ...B1, picks: Math.max(0, B1.picks - w) }, 1, f1)
+        I2 = select(ctx, withMove(M2, hi.move), B0, 0, f0)
+      }
+      if (hi.move in I2.moves && v0(I2) > v0(I) + EPS && v1(M2) >= v1(M) - EPS) {
+        I = I2; M = M2; forget[0] = hi.move
+        if (forget[1] && !(forget[1] in M.moves)) forget[1] = undefined
+      }
+    }
   }
   const Mx = sum(M.items) + extra.length <= B1.items ? addItems(M, extra) : M
   const keptInMeta = Mx !== M
@@ -354,7 +432,18 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
   phases.push(mk('meta', Mx, 1, path[1], keptInMeta ? extra : [], B1.level))
   phases.push(mk('fine', top, 2, path[2], [], final.level))
   annotate(data, mon, final, phases, path)
+  annotateMap(data, final, phases, objective === 'survival')
+  forget.forEach((k, i) => {
+    if (!k) return
+    phases[i]!.hypno = k
+    phases[i]!.notes.push(`Mossa solo per questa fase: dimentica ${nameOf(data, k, 'move')} da Hypno nella zona ${i + 2} (una mossa per zona, a pagamento) per far posto alla build dopo.`)
+  })
   return { phases, reached: path.length >= 3 ? path[2]!.level : null, builds }
+}
+
+/** Note degli elementi della mappa scelti (Build.mapPicks) per tratto. */
+export function annotateMap(data: GameData, final: Build, phases: BuildPhase[], endless: boolean): void {
+  phases.forEach((ph, i) => ph.notes.push(...mapNotes(final.mapPicks?.[i], endless, k => nameOf(data, k, 'item'))))
 }
 
 export const nameOf = (data: GameData, key: string, kind: 'mon' | 'move' | 'item'): string => {

@@ -1,4 +1,5 @@
 import { BLESSINGS, PORYGON, PROJECTILES_DOUBLE_AT } from '../../data/blessings'
+import { MAP_SOURCE, domeZones, mapModsOf, resolveBuild } from './mapmods'
 import { RUNTIME_EFFECTS } from '../../data/runtime-effects'
 import { specialEffects } from '../../data/special-effects'
 import { ENDGAME_LEVEL, computeBaseStats, growthStage, lineStatsMon } from './stats'
@@ -337,6 +338,7 @@ export function applyTypeBoost(stats: StatBlock, boost: Partial<Record<PkType, n
 }
 
 export function collectEffects(build: Build, data: GameData, objective?: Objective): CollectedEffects {
+  build = resolveBuild(build, data)
   const plain: Mod[] = []
   const unmodeled: Unmodeled[] = []
   const neutral: Unmodeled[] = []
@@ -395,7 +397,10 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
     if (extras.length) sources.push({ key: mon.key, copies: 1, mods: extras.flatMap(e => e.mods), unmodeledReason: null, group: 1 })
   }
   // Benedizioni (mod temporanei della partita) e Porygon (ricompilatore): gruppi a parte del gioco.
-  for (const b of blessingModsOf(build.blessings)) sources.push({ key: BLESSING_SOURCE + b.key, copies: 1, mods: b.mods, unmodeledReason: null, group: 4 })
+  const blessZones = [...(build.blessings ?? []), ...domeZones(build.mapPicks)]
+  for (const b of blessingModsOf(blessZones)) sources.push({ key: BLESSING_SOURCE + b.key, copies: 1, mods: b.mods, unmodeledReason: null, group: 4 })
+  // Elementi della mappa (Gengar, altare maledetto, Poké Ball maledette, fossile): stesso gruppo dei mod temporanei.
+  for (const m of mapModsOf(build.mapPicks)) sources.push({ key: MAP_SOURCE + m.key, copies: 1, mods: m.mods, unmodeledReason: null, group: 4 })
   const pory = new Map<string, Mod[]>()
   for (const p of porygonModsOf(build.blessings)) pory.set(p.key, [...(pory.get(p.key) ?? []), ...p.mods])
   for (const [k, mods] of pory) sources.push({ key: PORYGON_SOURCE + k, copies: 1, mods, unmodeledReason: null, group: 5 })

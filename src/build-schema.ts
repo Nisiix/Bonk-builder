@@ -20,4 +20,13 @@ export const buildSchema = z.object({
     keys: z.record(z.string(), z.number()),
     porygon: z.object({ gain: z.record(z.string(), z.number()), loss: z.record(z.string(), z.number()) }).optional(),
   })).optional(),
+  /** Elementi della mappa scelti per tratto (facoltativi: le build salvate prima del Round 13 non li hanno). */
+  mapPicks: z.array(z.object({
+    ditto: z.array(z.string()).optional(),
+    gengar: z.number().optional(),
+    cursedAltar: z.number().optional(),
+    cursedBalls: z.number().optional(),
+    fossil: z.enum(['helix', 'dome', 'amber']).optional(),
+    dome: z.record(z.string(), z.number()).optional(),
+  })).optional(),
 })

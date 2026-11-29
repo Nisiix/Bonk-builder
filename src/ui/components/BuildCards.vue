@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { BlessingAdvice } from '../../engine/blessings'
+import { mapAdviceOf } from '../../engine/mapchoices'
+import type { MapAdvice } from '../../engine/mapchoices'
 import type { Build, GameData } from '../../engine/types'
 import type { Names } from '../names'
 import TypeChip from './TypeChip.vue'
 
-const props = defineProps<{ build: Build; data: GameData; names: Names; blessings?: BlessingAdvice | null }>()
+const props = defineProps<{ build: Build; data: GameData; names: Names; blessings?: BlessingAdvice | null; mapAdvice?: MapAdvice | null }>()
 
 const CLASS_LABEL = { physical: 'Fisica', special: 'Speciale', status: 'Stato' } as Record<string, string>
 // Solo i nomi (Nisiix): niente livelli né effetti, che si vedono già nel gioco.
@@ -34,6 +36,16 @@ const porygon = computed(() => {
   return `${props.names.blessing(p.gain)}${losses.length ? ` (accetta: ${losses.join(' o ')})` : ''}`
 })
 const showBlessings = computed(() => !!props.blessings || blessingKeys.value.length > 0)
+/**
+ * Cosa prendere in mappa (Ditto, altari, fossile): una riga per elemento, solo nomi. Senza il consiglio del piano
+ * (build salvate) solo gli elementi presi dalla build.
+ */
+const ALL = [1, 1, 1]
+const mapLines = computed(() => {
+  const a = props.mapAdvice
+  const choices = a ? a.choices : mapAdviceOf(props.build.mapPicks ?? [], false, { gengar: ALL, altar: ALL, balls: ALL, fossil: ALL }).choices.filter(c => c.verdict === 'si')
+  return choices.map(c => ({ key: c.key, text: props.names.mapChoice(c, !!a?.endless), taken: c.verdict === 'si' }))
+})
 </script>
 
 <template>
@@ -82,6 +94,14 @@ const showBlessings = computed(() => !!props.blessings || blessingKeys.value.len
         </li>
         <li v-if="porygon" class="info-card">
           <span class="info-card__name">Porygon: {{ porygon }}</span>
+        </li>
+      </ul>
+    </section>
+    <section v-if="mapLines.length" class="build-section">
+      <h3 class="build-section__title">Cosa prendere in mappa</h3>
+      <ul class="card-grid">
+        <li v-for="m in mapLines" :key="m.key" class="info-card">
+          <span class="info-card__name">{{ m.text }}</span>
         </li>
       </ul>
     </section>

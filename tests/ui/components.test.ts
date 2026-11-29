@@ -201,4 +201,38 @@ describe('BuildCards', () => {
     expect(t2).toContain('Danno')
     expect(t2.match(/\d/)).toBeNull()
   })
+  it('Cosa prendere in mappa: solo nomi (Ditto, Gengar, fossile), anche dalla build salvata', async () => {
+    const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
+    const { makeNames } = await import('../../src/ui/names')
+    const build = {
+      monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: { 'muscle-band': 1 }, relics: [], vitamins: {},
+      mapPicks: [{ ditto: ['muscle-band'], gengar: 1, fossil: 'dome' as const, dome: { damage: 0.4 } }],
+    }
+    const mapAdvice = {
+      choices: [
+        { key: 'ditto' as const, verdict: 'si' as const, items: ['muscle-band'], zones: [1] },
+        { key: 'gengar' as const, verdict: 'si' as const, zones: [1] },
+        { key: 'fossile' as const, verdict: 'si' as const, option: 'dome' as const, zones: [1] },
+        { key: 'altare-maledetto' as const, verdict: 'non-valutato' as const },
+        { key: 'altare-potere' as const, verdict: 'non-valutato' as const },
+      ],
+      unmodeled: [],
+    }
+    const w = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData), mapAdvice } })
+    const sec = w.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))!
+    expect(sec).toBeDefined()
+    const text = sec.text()
+    expect(text).toContain('Ditto: copia Cinta Fuerte')
+    expect(text).toContain('Altare di Gengar: sì in zona 1')
+    expect(text).toContain('Rovine del Fossile: Fossile Domo in zona 1')
+    expect(text).toContain('Altare maledetto: non valutato')
+    expect(text).not.toContain('%')
+    expect(text).not.toContain('Nv.')
+    // build salvata senza consiglio: solo gli elementi presi
+    const w2 = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData) } })
+    const t2 = w2.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))!.text()
+    expect(t2).toContain('Ditto: copia')
+    expect(t2).toContain('Altare di Gengar')
+    expect(t2).not.toContain('non valutato')
+  })
 })

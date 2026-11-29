@@ -276,6 +276,14 @@ describe('extractGameData con i file di /data/ (forme sintetiche)', () => {
     expect(mon('sp-1').learnable.sort()).toEqual(['m101', 'm103'])
     expect(mon('sp-2').learnable.sort()).toEqual(['m101', 'm102', 'm103'])
   })
+  test('kit del roster in ordine e livelli d\'apprendimento del learnset (il più basso della linea)', () => {
+    expect(mon('sp-1').kit).toEqual(['m103', 'non-del-gioco'])
+    expect(mon('sp-1').learnLevels).toEqual({ m101: 1 })
+    expect(mon('sp-2').kit).toEqual(['m103', 'non-del-gioco'])
+    expect(mon('sp-2').learnLevels).toEqual({ m101: 1, m102: 20 })
+    expect(mon('sp-3').kit).toBeUndefined()
+    expect(mon('sp-3').learnLevels).toBeUndefined()
+  })
   test('tabella dei tipi da types.json', () => {
     expect(Object.keys(d.typeChart)).toHaveLength(18)
     expect(d.typeChart.fire!.grass).toBe(2)

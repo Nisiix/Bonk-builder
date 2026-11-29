@@ -559,7 +559,8 @@ function readDataSet(files: Record<string, unknown>, w: Warnings): DataSet {
 /**
  * Pokémon da pokemon.json, come li costruisce il gioco: passiva dal roster della linea evolutiva
  * (altrimenti la prima abilità), mosse apprendibili = kit del roster + learnset della specie e delle
- * pre-evoluzioni, limitate alle mosse del gioco. Solo le specie con id ≤ maxDex della stagione.
+ * pre-evoluzioni, limitate alle mosse del gioco. Con il kit (in ordine) e il livello d'apprendimento di ogni mossa
+ * del learnset (learnsets.json, il più basso della linea): il gioco le offre solo da un certo livello. Solo le specie con id ≤ maxDex della stagione.
  */
 function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: Warnings): { mons: Mon[]; skipped: number } {
   const all = d.species ?? []
@@ -582,10 +583,15 @@ function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: War
     // una voce per mossa e roster (le evoluzioni condividono il roster del primo antenato)
     for (const k of kit) { const tag = `${k} (roster ${String(roster?.id)})`; if (!gameMoves.has(k) && !kitMissing.includes(tag)) kitMissing.push(tag) }
     const learn = new Set<string>(kit.filter(k => gameMoves.has(k)))
+    // livello d'apprendimento di ogni mossa del learnset: il più basso della linea (gioco: specie e pre-evoluzioni)
+    const learnLevels: Record<string, number> = {}
     for (const x of line) {
       for (const entry of d.learnsets?.get(x.id as number) ?? []) {
         const k = d.dexMoves?.get(entry[0] as number)?.key
-        if (typeof k === 'string' && gameMoves.has(k)) learn.add(k)
+        if (typeof k !== 'string' || !gameMoves.has(k)) continue
+        learn.add(k)
+        const lv = typeof entry[1] === 'number' && Number.isFinite(entry[1]) ? entry[1] : null
+        if (lv !== null && !kit.includes(k)) learnLevels[k] = Math.min(learnLevels[k] ?? Infinity, lv)
       }
     }
     const firstAbility = Array.isArray(s.abilities) ? d.abilities?.get(s.abilities[0] as number)?.key : undefined
@@ -593,7 +599,9 @@ function speciesToMons(d: DataSet, c: Candidates, gameMoves: Set<string>, w: War
     if (!passive) noPassive.push(key)
     if (!learn.size) noMoves.push(key)
     c.mons.set(key, s)
-    out.push({ key, name: str(s.name, key), types: monTypes(s)! as Mon['types'], base: findBaseStats(s)!, ...(passive ? { passive } : {}), learnable: [...learn], ...evoStageOf(s) })
+    out.push({ key, name: str(s.name, key), types: monTypes(s)! as Mon['types'], base: findBaseStats(s)!, ...(passive ? { passive } : {}), learnable: [...learn],
+      // kit del roster in ordine (si sbloccano per posizione) e livelli del learnset: per le mosse offerte per livello
+      ...(kit.length ? { kit: [...kit] } : {}), ...(Object.keys(learnLevels).length ? { learnLevels } : {}), ...evoStageOf(s) })
   }
   if (kitMissing.length) w.add(`mons: ${kitMissing.length} mosse del kit del roster non trovate tra le mosse del gioco (scartate): ${sample(kitMissing)}`)
   if (noPassive.length) w.add(`mons: ${noPassive.length} senza passiva (né dal roster né da abilities.json): ${sample(noPassive)}`)

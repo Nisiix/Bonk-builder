@@ -226,3 +226,14 @@ describe('Benedizioni nel risultato', () => {
     for (const ph of r.phases) expect(ph.blessings).toBeDefined()
   }, 60000)
 })
+
+describe('Porygon: perdite consigliate tra le pari', () => {
+  test('a punteggio saturo si consigliano le statistiche che la build non usa', async () => {
+    const { porygonLosses, PORYGON_LOSS_TIE } = await import('../../src/engine/blessings')
+    // danno e PS quasi pari a Esperienza e Durata (rumore del punteggio): prima Esperienza e Durata
+    expect(porygonLosses({ damage: -0.0001, maxHp: -0.0002, xpGain: -0.0005, duration: -0.0008, area: -0.3 })).toEqual(['xpGain', 'duration'])
+    // fuori dalla tolleranza vince la perdita meno dannosa
+    expect(porygonLosses({ damage: 0, xpGain: -(PORYGON_LOSS_TIE + 0.01), moveSpeed: -0.5 })).toEqual(['damage', 'xpGain'])
+    expect(porygonLosses({})).toEqual([])
+  })
+})

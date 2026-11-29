@@ -372,6 +372,24 @@ export function chooseBlessings(
 /** Benedizioni attese di un'offerta (Porygon: usi). */
 const blessingsOf = (o: Offer) => o.count * (o.source === 'porygon' ? 1 : o.picks)
 
+/**
+ * Scelta del motore: due perdite di Porygon il cui danno al punteggio differisce meno di questo sono pari (rumore del
+ * punteggio, per esempio quando il punteggio è saturo); tra pari si consigliano prima le statistiche che la build di
+ * solito non usa (PORYGON_LOSS_PREFERRED), poi le altre per danno.
+ */
+export const PORYGON_LOSS_TIE = 0.002
+export const PORYGON_LOSS_PREFERRED: readonly StatKey[] = ['xpGain', 'duration', 'statusChance', 'moveSpeed']
+
+/** Le due perdite da accettare: le meno dannose, e tra le pari quelle preferite. */
+export function porygonLosses(loss: Record<string, number>): string[] {
+  const keys = Object.keys(loss).sort((a, b) => loss[b]! - loss[a]! || (a < b ? -1 : 1))
+  if (!keys.length) return []
+  const top = loss[keys[0]!]!
+  const pref = (k: string) => { const i = PORYGON_LOSS_PREFERRED.indexOf(k as StatKey); return i < 0 ? Infinity : i }
+  const ties = keys.filter(k => loss[k]! >= top - PORYGON_LOSS_TIE).sort((a, b) => pref(a) - pref(b) || loss[b]! - loss[a]! || (a < b ? -1 : 1))
+  return [...ties, ...keys.filter(k => !ties.includes(k))].slice(0, 2)
+}
+
 /** Consiglio per la pagina: chiavi per priorità, quante, per fonte, per tratto e Porygon (solo nomi e numero). */
 export function adviceOf(zones: BlessingZone[], rankings: ZoneRanking[], schedule: Offer[][]): BlessingAdvice {
   const useful = (r: ZoneRanking | undefined, k: string) => (r?.gains[k] ?? 0) > EPS
@@ -385,7 +403,7 @@ export function adviceOf(zones: BlessingZone[], rankings: ZoneRanking[], schedul
     if (!r?.porygon || !z?.porygon) return undefined
     const gains = Object.entries(z.porygon.gain).filter(([k]) => (r.porygon!.gain[k] ?? 0) > EPS).sort((a, b) => (r.porygon!.gain[b[0]]! - r.porygon!.gain[a[0]]!))
     if (!gains.length) return undefined
-    const losses = Object.keys(r.porygon.loss).sort((a, b) => r.porygon!.loss[b]! - r.porygon!.loss[a]!).slice(0, 2)
+    const losses = porygonLosses(r.porygon.loss)
     return { gain: gains[0]![0], losses }
   }
   const phases = zones.map((z, i) => {

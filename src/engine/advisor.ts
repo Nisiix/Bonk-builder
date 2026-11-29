@@ -1,3 +1,4 @@
+import { lineUnlocks } from './learn'
 import { FUSION_IS_ESTIMATED } from './combat'
 import { economyOf, evaluate, scoreTotal } from './objectives'
 import {
@@ -38,7 +39,9 @@ function apply(data: GameData, current: Build, offer: Offer, fourthSlot: boolean
       const mon = data.mons.find(m => m.key === current.monKey)
       if (!data.moves.some(m => m.key === key)) return { reason: `mossa sconosciuta: "${key}"` }
       if (current.moves.includes(key)) return { reason: 'mossa già posseduta' }
-      if (!mon || !mon.learnable.includes(key)) return { reason: 'mossa non apprendibile da questo Pokémon' }
+      const at = mon ? lineUnlocks(data, mon).get(key) : undefined
+      if (at === undefined) return { reason: 'mossa non apprendibile da questo Pokémon' }
+      if (at > current.level) return { reason: `mossa offerta dal Nv. ${at}` }
       if (current.moves.length >= (fourthSlot ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS)) return { reason: 'slot mosse pieni' }
       return { after: { ...current, moves: [...current.moves, key] }, source: key }
     }

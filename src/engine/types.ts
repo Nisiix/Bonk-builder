@@ -11,6 +11,13 @@ export interface Mon { key: string; name: string; types: [PkType] | [PkType, PkT
   /** Pre-evoluzione nella linea della partita (chiave), se c'è. */
   evoFrom?: string
   /**
+   * Kit del roster della linea, in ordine (gioco: la mossa alla posizione i si offre dal livello KIT_LEVELS[i], vedi
+   * learn.ts). Assente nei dati vecchi: le mosse di `learnable` sono tutte disponibili.
+   */
+  kit?: string[]
+  /** Livello d'apprendimento delle mosse del learnset (il più basso della linea); assente = disponibili da subito. */
+  learnLevels?: Record<string, number>
+  /**
    * Livelli a cui la linea evolve nella partita fino a questa forma (uno per evoluzione, dalla forma base): dal
    * roster del gioco se li fissa, altrimenti dalla formula del gioco sul livello di evoluzione della specie.
    */
@@ -232,6 +239,21 @@ export interface OvertimeDef {
   drainFrom: number; healEnd: number; healFloor: number
 }
 export type StatBlock = Record<StatKey, number> & { typeBoost: Partial<Record<PkType, number>> };
+/** Elementi della mappa presi in un tratto (valori attesi; 0 o assente = non presi). */
+export interface MapZonePick {
+  /** Ditto: strumenti copiati, una copia per voce (solo strumenti già nella build e non al massimo). */
+  ditto?: string[]
+  /** Altari di Gengar presi (classica: 1 per zona). */
+  gengar?: number
+  /** Altari maledetti presi. */
+  cursedAltar?: number
+  /** Poké Ball maledette aperte. */
+  cursedBalls?: number
+  /** Fossile scelto alle Rovine. */
+  fossil?: 'helix' | 'dome' | 'amber'
+  /** Fossile Domo: benedizione ancestrale attesa (chiave → valore atteso, come BlessingZone.keys). */
+  dome?: Record<string, number>
+}
 export interface Build {
   monKey: string; level: number; moves: string[]; unions: [string, string][]; items: Record<string, number>; relics: string[]
   /** Vitamine: chiave (GameData.vitamins) → livelli presi (ogni livello a rarità comune). */
@@ -255,6 +277,11 @@ export interface Build {
    * fine: i tratti delle fasi). Valgono tutte insieme per la build; le fasi tengono solo i tratti fino al loro.
    */
   blessings?: BlessingZone[]
+  /**
+   * Elementi della mappa scelti (src/engine/mapchoices.ts), una voce per tratto come le benedizioni: copie di Ditto,
+   * altari di Gengar e maledetti, Poké Ball maledette, fossile. Le fasi tengono solo i tratti fino al loro.
+   */
+  mapPicks?: MapZonePick[]
 }
 /**
  * Benedizioni di un tratto della partita (valori attesi, campo medio). `keys`: chiave della benedizione → somma dei

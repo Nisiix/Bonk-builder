@@ -91,10 +91,10 @@ export function diffFingerprints(old: Fingerprints, cur: Fingerprints): Fingerpr
   return { elements, globals, same }
 }
 
-/** File del motore che entrano nell'impronta `engine`: il codice della valutazione e le tabelle degli effetti e delle benedizioni. */
+/** File del motore che entrano nell'impronta `engine`: il codice della valutazione e le tabelle degli effetti, delle benedizioni e degli elementi della mappa. */
 export const ENGINE_FILES = (root: string): string[] => [
   ...readdirSync(join(root, 'src/engine')).filter(f => f.endsWith('.ts') && !f.endsWith('.worker.ts')).sort().map(f => join('src/engine', f)),
-  'data/special-effects.ts', 'data/runtime-effects.ts', 'data/blessings.ts',
+  'data/special-effects.ts', 'data/runtime-effects.ts', 'data/blessings.ts', 'data/map-elements.ts',
 ]
 /** Hash del codice del motore (cambia con ogni modifica della valutazione: allora serve il ricalcolo completo). */
 export function engineHash(root = '.'): string {

@@ -28,7 +28,7 @@ import {
   CLASSIC_ZONES, DEFAULT_TIER, SPEED_UNMODELED, guardianAt, guardianSeconds, legendarySeconds, pressureTable, runClone, runDead, runFightGuardian, runNewZone, runRebind, runSegment, runStart,
 } from './pressure'
 import type { PressureInput, PressureTable, RunState } from './pressure'
-import { actions, annotate, formAt, picksOf, stateOf, sum, toBuild, ups } from './phases'
+import { actions, annotate, annotateMap, formAt, picksOf, stateOf, sum, toBuild, unlocksFor, ups } from './phases'
 import type { BuildPhase, Budget, PState } from './phases'
 import { ALTAR_TIERS, CHARGE_PER_ZONE, CHARGE_ZONE_CAP, SECRET_KEY_SPEEDUP, SNORLAX_CLASSIC } from '../../data/blessings'
 import type { AltarTier } from '../../data/blessings'
@@ -97,6 +97,8 @@ type PickPart = Pick<PState, 'moves' | 'unions' | 'stars' | 'vitamins'>
  * che contengono quelle più piccole.
  */
 export interface Ladder {
+  /** Livello da cui si offre ogni mossa (learn.ts): un passo con una mossa non ancora offerta aspetta. */
+  unlock?: ReadonlyMap<string, number>
   picks: { part: PickPart; picks: number; unions: number }[]
   items: { items: Record<string, number>; n: number }[]
   relics: string[][]
@@ -112,11 +114,14 @@ export function ladderOf(data: GameData, final: Build, slots: number): Ladder {
   let byBuild = ladders.get(data)
   if (!byBuild) { byBuild = new Map(); ladders.set(data, byBuild) }
   // la scala non dipende dalle benedizioni (le aggiunge il piano, tratto per tratto)
-  if (final.blessings) { final = { ...final }; delete final.blessings }
+  if (final.blessings || final.mapPicks) { final = { ...final }; delete final.blessings; delete final.mapPicks }
   const key = `${slots}|${JSON.stringify(final)}`
   const hit = byBuild.get(key)
   if (hit) return hit
   const top = stateOf(final)
+  // mosse offerte per livello lungo la linea (Lega completa: le mosse della build finale vengono dalla richiesta)
+  const mon = data.mons.find(m => m.key === final.monKey)
+  const unlock = mon ? unlocksFor(data, mon, final) : undefined
   const B: Budget = { level: final.level, picks: picksOf(top), items: sum(top.items), relics: top.relics.length, unions: top.unions.length, slots }
   // punteggio delle lotte che pesa quanto si resiste (le build piccole muoiono: senza, il salto della penalità decide)
   const value = (s: PState) => { const v = scoreTotal(toBuild(final, s, final.level, final.monKey), data, 'speed', KO_SEARCH_SURVIVE); return Number.isFinite(v) ? v : -1e9 }
@@ -124,8 +129,11 @@ export function ladderOf(data: GameData, final: Build, slots: number): Ladder {
   const seq: PState[] = [cur]
   for (let guard = 0; guard < 600; guard++) {
     // la partita comincia con una mossa (gioco): il primo passo è la mossa iniziale migliore
-    const acts = actions(cur, top, B, true).filter(a => Object.keys(cur.moves).length || Object.keys(a.next.moves).length)
-    if (!acts.length) break
+    const all = actions(cur, top, B, true).filter(a => Object.keys(cur.moves).length || Object.keys(a.next.moves).length)
+    if (!all.length) break
+    // prima i passi che il gioco offre già al livello minimo per pagarli (scelte + 1): la scala segue gli sblocchi
+    const now = unlock ? all.filter(a => Object.keys(a.next.moves).every(k => (unlock.get(k) ?? 0) <= picksOf({ ...a.next, items: {}, relics: [] }) + 1)) : all
+    const acts = now.length ? now : all
     // guadagno per scelta; se nessuna aggiunta guadagna, quella che perde meno (la scala arriva alla build finale)
     let best = acts[0]!, bestRate = -Infinity, bestV = -Infinity
     for (const a of acts) {
@@ -136,7 +144,7 @@ export function ladderOf(data: GameData, final: Build, slots: number): Ladder {
     cur = best.next; curV = bestV
     seq.push(cur)
   }
-  const out: Ladder = { picks: [{ part: pickPart(seq[0]!), picks: 0, unions: 0 }], items: [{ items: {}, n: 0 }], relics: [[]] }
+  const out: Ladder = { ...(unlock ? { unlock } : {}), picks: [{ part: pickPart(seq[0]!), picks: 0, unions: 0 }], items: [{ items: {}, n: 0 }], relics: [[]] }
   for (let i = 1; i < seq.length; i++) {
     const a = seq[i - 1]!, b = seq[i]!
     if (!same(a.items, b.items)) out.items.push({ items: b.items, n: sum(b.items) })
@@ -154,7 +162,8 @@ export interface RunBudget { level: number; balls: number; relics: number; union
 export function walkLadder(l: Ladder, b: RunBudget, itemsCap: number): PState {
   const picks = ups(b.level)
   let p = 0
-  while (p + 1 < l.picks.length && l.picks[p + 1]!.picks <= picks && l.picks[p + 1]!.unions <= b.unions) p++
+  const offered = (part: PickPart) => !l.unlock || Object.keys(part.moves).every(k => (l.unlock!.get(k) ?? 0) <= b.level)
+  while (p + 1 < l.picks.length && l.picks[p + 1]!.picks <= picks && l.picks[p + 1]!.unions <= b.unions && offered(l.picks[p + 1]!.part)) p++
   let i = 0
   const items = Math.min(itemsCap, b.balls)
   while (i + 1 < l.items.length && l.items[i + 1]!.n <= items) i++
@@ -373,6 +382,7 @@ export function speedPhases(data: GameData, p: SpeedPlan): BuildPhase[] {
     mk('fine', p.final, p.totalSec, p.level, p.balls),
   ]
   annotate(data, mon, p.final, phases, [...p.legs.map(l => ({ bought: l.balls, free: 0, level: l.level })).slice(0, 2), { bought: p.balls, free: 0, level: p.level }])
+  annotateMap(data, p.final, phases, false)
   // note dello Speedrun: quanto restare in ogni zona prima di svegliare il guardiano
   p.legs.forEach((l, i) => {
     const ph = phases[Math.min(i, 2)]!
@@ -442,7 +452,7 @@ export function blessingCost(offers: Offer[], zone: number, size: number, moveSp
   return { extraSec: charge + tour, minWake }
 }
 
-export interface SpeedBlessings { plan: SpeedPlan; choice: BlessingChoice; groups: SpeedSourceGroup[][] }
+export interface SpeedBlessings { plan: SpeedPlan; choice: BlessingChoice; groups: SpeedSourceGroup[][]; /** Tempo delle fonti prese per zona. */ cost: BlessingCost[] }
 
 /**
  * Benedizioni dello Speedrun: quali fonti valgono il loro tempo. Ordini delle chiavi dalla build finale (punteggio
@@ -485,5 +495,5 @@ export function speedBlessings(data: GameData, final: Build, slots: number, item
   const fixed = speedRunAt(data, p.build, farm, slots, itemsCap, complete, p.cost)
   const win = [planned, fixed].filter((x): x is SpeedPlan => !!x).sort((a, b) => a.totalSec - b.totalSec)[0]
   if (!win || win.totalSec >= base.totalSec - 1e-6) return null
-  return { plan: win, choice: p.ch, groups: sel }
+  return { plan: win, choice: p.ch, groups: sel, cost: p.cost }
 }

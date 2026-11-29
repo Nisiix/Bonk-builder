@@ -43,6 +43,8 @@ const mon = z.strictObject({
   lineBase: baseStats.optional(),
   evoFrom: z.string().optional(),
   evoLevels: z.array(z.number().int().positive()).optional(),
+  kit: z.array(z.string()).optional(),
+  learnLevels: z.record(z.string(), z.number()).optional(),
 })
 
 const moveDef = z.strictObject({
