@@ -347,3 +347,31 @@ details.more { margin-top: 10px; }
 @media (max-width: 420px) {
   .segmented__btn { padding: 6px 2px; font-size: var(--fs-sm); }
 }
+
+/*
+ * Animazioni: poche e legate a un momento preciso.
+ * 1. Il riepilogo del piano si "accende": le barre si riempiono una dopo l'altra, poi compare il punteggio.
+ * 2. Una scelta appena fatta (Pokémon, modalità, segmento) fa un piccolo scatto.
+ * 3. I riquadri che si aprono e la tendina delle mappe scivolano in posizione.
+ * 4. La carta migliore del Consigliere si illumina una volta.
+ * Con "riduci movimento" del sistema sono tutte spente (theme.css).
+ */
+:root { --ease-out: cubic-bezier(.2, .8, .2, 1); }
+
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes readout-pop { from { opacity: 0; transform: translateY(4px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes select-pop { 0% { transform: scale(.96); } 60% { transform: scale(1.015); } 100% { transform: scale(1); } }
+@keyframes reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes best-glow { 0% { box-shadow: 0 0 0 0 rgba(19, 128, 90, .45); } 100% { box-shadow: 0 0 0 10px rgba(19, 128, 90, 0); } }
+
+.readout .score-bar__fill { transform-origin: left center; animation: bar-grow .7s var(--ease-out) both; }
+.readout .score-bar:nth-child(2) .score-bar__fill { animation-delay: .1s; }
+.readout .score-bar:nth-child(3) .score-bar__fill { animation-delay: .2s; }
+.readout .score-total__value { display: inline-block; animation: readout-pop .35s .55s var(--ease-out) both; }
+
+.mon-pick--on, .choice-card--on, .segmented__btn--on, .offer-picker__kind--on { animation: select-pop .24s var(--ease-out); }
+
+details[open] > :not(summary) { animation: reveal .2s var(--ease-out); }
+.map-select__list { animation: reveal .16s var(--ease-out); }
+
+.advice--best { animation: best-glow .9s .1s ease-out 2; }

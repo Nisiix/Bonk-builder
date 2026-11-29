@@ -260,7 +260,7 @@ const summary = (b: Build) => {
           <h3 class="build-section__title">Nessun effetto in combattimento</h3>
           <ul class="tag-list"><li v-for="line in neutralLines" :key="line" class="tag">{{ line }}</li></ul>
         </section>
-        <p class="hint">Non sono nel punteggio e non contano tra gli effetti non valutati: l'economia è nella stima di Poké Ball e livello della scheda.</p>
+        <p class="hint">Sono fuori dal punteggio ma non tra i non valutati: l'economia entra nella stima di Poké Ball e livello nelle statistiche.</p>
       </Panel>
 
       <details v-if="excluded.length" class="panel excluded">
