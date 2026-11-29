@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED } from '../../engine/combat'
 import { categoryLines } from '../../engine/economy'
 import { withoutLevels } from '../plainText'
@@ -13,6 +13,8 @@ import { formatIt } from '../format'
 import type { Names } from '../names'
 import BuildCards from '../components/BuildCards.vue'
 import GameCode from '../components/GameCode.vue'
+import OverlayButton from '../components/OverlayButton.vue'
+import Modal from '../components/Modal.vue'
 import { gameIds } from '../../gameIds'
 import MapGuide from '../components/MapGuide.vue'
 import StatSheet from '../components/StatSheet.vue'
@@ -29,6 +31,9 @@ const s = props.store.state
 // Un piano si mostra solo con l'obiettivo con cui è stato calcolato.
 const plan = computed(() => (s.lastResult && s.planObjective ? { result: s.lastResult, objective: s.planObjective } : null))
 const result = computed(() => plan.value?.result ?? null)
+/** Fasi per l'overlay della build, con etichette brevi. */
+const OVERLAY_LABEL: Record<BuildPhase['key'], string> = { inizio: 'Inizio', meta: 'Metà', fine: 'Fine' }
+const overlayPhaseList = computed(() => (result.value?.phases ?? []).map(p => ({ ...p, label: OVERLAY_LABEL[p.key] })))
 const objective = computed(() => plan.value?.objective ?? s.objective)
 
 /** Le etichette delle vitamine del motore usano la chiave della statistica: qui il nome italiano. */
@@ -146,6 +151,7 @@ const ballsToOpen = computed(() => {
   return phases.value.at(-1)?.balls ?? Object.values(r.build.items).reduce((a, n) => a + Math.max(0, n), 0)
 })
 const names = computed(() => props.names)
+const statsModal = ref<InstanceType<typeof Modal> | null>(null)
 
 const summary = (b: Build) => {
   const parts = [b.moves.map(props.names.move).join(', ')]
@@ -165,7 +171,14 @@ const summary = (b: Build) => {
     </Panel>
     <template v-else>
       <section class="panel readout" aria-label="Riepilogo del piano">
-        <h2 class="panel__title">{{ names.mon(result.build.monKey) }} <span class="readout__mode">{{ OBJECTIVE_LABEL[objective] }}</span></h2>
+        <h2 class="panel__title readout__title">
+          {{ names.mon(result.build.monKey) }} <span class="readout__mode">{{ OBJECTIVE_LABEL[objective] }}</span>
+          <button type="button" class="icon-btn readout__stats" aria-label="Statistiche" title="Statistiche" @click="statsModal?.open()">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+              <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            </svg>
+          </button>
+        </h2>
         <ul class="plan-context tag-list">
           <li class="tag">{{ result.build.map ? `Mappa: ${names.map(result.build.map)}` : 'Nessuna mappa (nemico neutro)' }}</li>
           <li class="tag">Difficoltà: {{ names.difficulty(result.build.difficulty ?? 0) }}</li>
@@ -179,16 +192,23 @@ const summary = (b: Build) => {
         </p>
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
         <div class="actions">
-          <PillButton color="primary" @click="store.useAsCurrent()">Usa nel Consigliere</PillButton>
+          <PillButton color="primary" @click="store.useAsCurrent()">Consigliere</PillButton>
           <PillButton color="quiet" @click="store.go('pickMode')">Cambia modalità o mappa</PillButton>
+          <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
+          <OverlayButton :build="result.build" :phases="overlayPhaseList" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
         </div>
       </section>
+
+      <Modal ref="statsModal" title="Statistiche">
+        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" :balls="ballsToOpen" />
+      </Modal>
 
       <Panel title="La build">
         <BuildCards :build="result.build" :data="store.data" :names="names" />
       </Panel>
 
-      <Panel v-if="phases.length" title="Fasi della partita">
+      <details v-if="phases.length" class="panel phases">
+        <summary>Fasi della partita</summary>
         <details class="more">
           <summary>Che cosa sono le fasi</summary>
           <p v-for="line in PHASE_HELP" :key="line" class="hint">{{ line }}</p>
@@ -210,11 +230,7 @@ const summary = (b: Build) => {
           </ul>
           <p v-for="n in ph.notes" :key="n" class="hint">{{ n }}</p>
         </section>
-      </Panel>
-
-      <Panel title="Codice per il gioco">
-        <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
-      </Panel>
+      </details>
 
       <details class="panel plan-order">
         <summary>In che ordine prenderla <span class="summary__count">({{ result.steps.length }} passi)</span></summary>
@@ -226,15 +242,13 @@ const summary = (b: Build) => {
         </ol>
       </details>
 
-      <Panel title="Statistiche">
-        <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" :balls="ballsToOpen" />
-      </Panel>
-
-      <Panel title="Cosa fare in mappa" class="guide-panel">
+      <details class="panel guide-panel">
+        <summary>Cosa fare in mappa</summary>
         <MapGuide :build="result.build" :data="store.data" :objective="objective" :names="names" />
-      </Panel>
+      </details>
 
-      <Panel title="Cosa pesa nel punteggio">
+      <details class="panel contributions">
+        <summary>Cosa pesa nel punteggio</summary>
         <div class="top-contributions">
           <Contribution v-for="c in top" :key="c.source" :label="c.label" :delta="c.delta" :text="c.text" :tone="c.tone" />
         </div>
@@ -244,7 +258,7 @@ const summary = (b: Build) => {
             <Contribution v-for="c in rest" :key="c.source" :label="c.label" :delta="c.delta" :text="c.text" :tone="c.tone" />
           </div>
         </details>
-      </Panel>
+      </details>
 
       <details v-if="unmodeled.length" class="panel unmodeled">
         <summary><span class="warn-icon" aria-hidden="true">⚠</span>Effetti non valutati <span class="summary__count">({{ unmodeled.length }})</span></summary>
@@ -255,8 +269,8 @@ const summary = (b: Build) => {
       </details>
 
 
-      <Panel v-if="economyLines.length || neutralLines.length">
-        <h2 class="panel__title">Altri effetti</h2>
+      <details v-if="economyLines.length || neutralLines.length" class="panel other-effects">
+        <summary>Altri effetti</summary>
         <section v-if="economyLines.length" class="build-section">
           <h3 class="build-section__title">Economia: aiuta a completare la build prima</h3>
           <ul class="tag-list"><li v-for="line in economyLines" :key="line" class="tag">{{ line }}</li></ul>
@@ -266,7 +280,7 @@ const summary = (b: Build) => {
           <ul class="tag-list"><li v-for="line in neutralLines" :key="line" class="tag">{{ line }}</li></ul>
         </section>
         <p class="hint">Sono fuori dal punteggio ma non tra i non valutati: l'economia entra nella stima di Poké Ball e livello nelle statistiche.</p>
-      </Panel>
+      </details>
 
       <details v-if="excluded.length" class="panel excluded">
         <summary><span class="warn-icon" aria-hidden="true">⚠</span>Esclusi perché non valutabili <span class="summary__count">({{ excluded.length }})</span></summary>

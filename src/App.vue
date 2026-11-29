@@ -20,9 +20,9 @@ const names = computed(() => (ok.value ? makeNames(ok.value.data) : null))
 const stale = computed(() => (ok.value ? isStale(ok.value.data.extractedAt, ok.value.now) : false))
 
 const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
-  { label: 'Piano', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan'] },
+  // il Consigliere si apre solo dal pulsante «Consigliere» del piano: resta nella sezione Piano
+  { label: 'Piano', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan', 'advisor'] },
   { label: 'Classifica', screen: 'ranking', active: ['ranking'] },
-  { label: 'Consigliere', screen: 'advisor', active: ['advisor'] },
   { label: 'Info', screen: 'about', active: ['about'] },
 ]
 </script>
