@@ -65,7 +65,6 @@ const zoneList = (zones: string[][]) => zones.map((z, i) => `Zona ${i + 1}: ${z.
       <ul class="card-grid guide-weather">
         <li v-for="w in weather" :key="w.key" class="info-card" :class="`info-card--${w.tone}`">
           <span class="info-card__name">{{ w.name }} <span class="info-card__count">{{ w.share }}% delle zone</span></span>
-          <span class="info-card__desc">{{ w.effect }}</span>
         </li>
       </ul>
       <details class="more">
@@ -79,7 +78,6 @@ const zoneList = (zones: string[][]) => zones.map((z, i) => `Zona ${i + 1}: ${z.
         <ul class="card-grid">
           <li v-for="e in mapEvents" :key="e.key" class="info-card">
             <span class="info-card__name">{{ e.name }}</span>
-            <span class="info-card__desc">{{ e.reward }}<template v-if="e.cost"> · {{ e.cost }}</template></span>
           </li>
         </ul>
       </div>
@@ -94,12 +92,6 @@ const zoneList = (zones: string[][]) => zones.map((z, i) => `Zona ${i + 1}: ${z.
             <span class="guide-basis" :class="`guide-basis--${a.basis}`">{{ a.basis === 'gioco' ? 'Dal gioco' : 'Consiglio' }}</span>
           </div>
           <span class="guide-item__why">{{ a.why }}</span>
-          <details class="guide-item__more">
-            <summary>Dettagli</summary>
-            <p><strong>Come:</strong> {{ a.act.trigger }}</p>
-            <p><strong>Premio:</strong> {{ a.act.reward }}</p>
-            <p v-if="a.act.cost"><strong>Costo:</strong> {{ a.act.cost }}</p>
-          </details>
         </li>
       </ol>
     </section>

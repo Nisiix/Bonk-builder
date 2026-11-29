@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED } from '../../engine/combat'
 import { categoryLines } from '../../engine/economy'
+import { withoutLevels } from '../plainText'
 import { OBJECTIVE_LABEL, fmtPct } from '../../engine/optimizer'
 import { PHASE_HELP, PHASE_HELP_SPEED, PHASE_LABEL } from '../../engine/phases'
 import type { BuildPhase } from '../../engine/phases'
@@ -125,18 +126,17 @@ const phases = computed(() => {
     const vits = Object.entries(p.vitamins).filter(([, n]) => n > 0)
     const eco = new Set(p.economy)
     const head = [
-      `Nv. ${p.level}`,
       p.monKey !== result.value?.build.monKey ? names.value.mon(p.monKey) : null,
       balls > 0 ? `${balls} Poké Ball da aprire` : null,
     ].filter(Boolean).join(' · ')
     const groups = [
-      { title: 'Mosse', text: p.moves.map(m => `${names.value.move(m.key)} Nv. ${m.level}`).join(', ') },
+      { title: 'Mosse', text: p.moves.map(m => names.value.move(m.key)).join(', ') },
       { title: 'Unioni', text: p.unions.map(u => { const k = `${u[0]}+${u[1]}`; return `${names.value.union(k)} ★${p.fusionStars[k] ?? 1}` }).join(', ') },
       { title: 'Strumenti', text: items.map(([k, n]) => `${names.value.item(k)} ×${n}${eco.has(k) ? ' (economia)' : ''}`).join(', ') },
       { title: 'Reliquie', text: p.relics.map(names.value.relic).join(', ') },
-      { title: 'Vitamine', text: vits.map(([k, n]) => `${names.value.vitamin(k)} Nv. ${n}`).join(', ') },
+      { title: 'Vitamine', text: vits.map(([k]) => names.value.vitamin(k)).join(', ') },
     ].filter(g => g.text)
-    return { key: p.key, label: PHASE_LABEL[p.key], head, groups, notes: p.notes, economy: p.economy.length > 0, balls }
+    return { key: p.key, label: PHASE_LABEL[p.key], head, groups, notes: p.notes.map(withoutLevels), economy: p.economy.length > 0, balls }
   })
 })
 /** Poké Ball consigliate per tutta la partita: quelle della fase finale, o le copie della build senza fasi. */
@@ -146,13 +146,6 @@ const ballsToOpen = computed(() => {
   return phases.value.at(-1)?.balls ?? Object.values(r.build.items).reduce((a, n) => a + Math.max(0, n), 0)
 })
 const names = computed(() => props.names)
-const levelNote = computed(() => {
-  const lb = result.value?.levelBasis
-  if (!lb?.fromRun) return null
-  if (objective.value === 'speed') return `Nv. ${lb.used} della build: il livello che hai all'ingresso del santuario.`
-  if (objective.value === 'survival') return `Nv. ${lb.used} della build: il livello che raggiungi nella modalità senza fine.`
-  return `Nv. ${lb.used} della build: il livello che hai a fine zona 3.`
-})
 
 const summary = (b: Build) => {
   const parts = [b.moves.map(props.names.move).join(', ')]
@@ -176,7 +169,7 @@ const summary = (b: Build) => {
         <ul class="plan-context tag-list">
           <li class="tag">{{ result.build.map ? `Mappa: ${names.map(result.build.map)}` : 'Nessuna mappa (nemico neutro)' }}</li>
           <li class="tag">Difficoltà: {{ names.difficulty(result.build.difficulty ?? 0) }}</li>
-          <li class="tag">Fine partita (Nv. {{ result.build.level }}), Laboratorio al massimo</li>
+          <li class="tag">Fine partita, Laboratorio al massimo</li>
         </ul>
         <ScoreBars :axes="result.score.axes" :objective="objective" />
         <p class="score-total">
@@ -193,7 +186,6 @@ const summary = (b: Build) => {
 
       <Panel title="La build">
         <BuildCards :build="result.build" :data="store.data" :names="names" />
-        <p v-if="levelNote" class="hint">{{ levelNote }}</p>
       </Panel>
 
       <Panel v-if="phases.length" title="Fasi della partita">
@@ -229,7 +221,7 @@ const summary = (b: Build) => {
         <ol class="plan-steps">
           <li v-for="st in result.steps" :key="`${st.kind}:${st.key}`" class="plan-step">
             <span class="plan-step__label">{{ st.order }}. {{ names.step(st) }}</span>
-            <span class="plan-step__why">{{ st.why }}</span>
+            <span class="plan-step__why">{{ withoutLevels(st.why) }}</span>
           </li>
         </ol>
       </details>

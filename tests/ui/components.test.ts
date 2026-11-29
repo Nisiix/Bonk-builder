@@ -162,3 +162,16 @@ describe('StatSheet', () => {
     expect(w.text()).not.toContain('Poké Ball da aprire')
   })
 })
+
+describe('BuildCards', () => {
+  it('solo i nomi: niente «Nv.» né effetti degli strumenti', async () => {
+    const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
+    const { makeNames } = await import('../../src/ui/names')
+    const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], moveLevels: { 'razor-leaf': 3 }, unions: [], items: { 'oran-berry': 2 }, relics: [], vitamins: {} }
+    const w = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData) } })
+    expect(w.text()).toContain('×2')
+    expect(w.text()).not.toContain('Nv.')
+    expect(w.text()).not.toContain('PS')
+    expect(w.find('.info-card__desc').exists()).toBe(false)
+  })
+})
