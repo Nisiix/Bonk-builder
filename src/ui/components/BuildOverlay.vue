@@ -93,6 +93,10 @@ const pressLabel = (e: OverlayEntry) => {
         :aria-selected="i === phase" :class="{ 'segmented__btn--on': i === phase }" @click="emit('phase', i)"
       >{{ p.label }}</button>
     </div>
+    <button
+      v-if="phase < phases.length - 1" type="button" class="bo__next"
+      title="Nel gioco hai battuto il guardiano e sei nella zona dopo, anche senza avere tutto" @click="emit('phase', phase + 1)"
+    >Zona finita: passa a {{ phases[phase + 1]?.label }}</button>
     <label v-if="where === 'page'" class="bo__alpha">
       <span>Trasparenza</span>
       <input
@@ -138,6 +142,8 @@ const pressLabel = (e: OverlayEntry) => {
   background: color-mix(in srgb, var(--surface) calc(var(--bo-alpha, 1) * 100%), transparent);
 }
 .bo__where { min-height: 36px; padding: 4px 10px; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.bo__next { min-height: 36px; padding: 4px 10px; border: 2px dashed var(--line); border-radius: var(--r-sm); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.bo__next:hover { border-style: solid; }
 .bo__alpha { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--ink-soft); font-weight: 700; }
 .bo__alpha input { flex: 1; accent-color: var(--cobalt); }
 .bo__notice { margin: 0; padding: 6px 8px; border-radius: var(--r-sm); background: var(--good); color: #fff; font-size: var(--fs-xs); font-weight: 700; }

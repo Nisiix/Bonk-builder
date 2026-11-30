@@ -214,4 +214,13 @@ describe('overlay della build', () => {
     expect(box.textContent).toContain('non apre finestre a parte')
     spy.mockRestore()
   })
+  it('«Zona finita» passa alla fase dopo anche senza aver preso tutto', async () => {
+    await open()
+    button('Zona finita: passa a Metà').click(); await flushPromises()
+    expect(button('Metà').getAttribute('aria-selected')).toBe('true')
+    button('Zona finita: passa a Fine').click(); await flushPromises()
+    expect(button('Fine').getAttribute('aria-selected')).toBe('true')
+    expect(buttons().some(b => b.textContent?.includes('Zona finita'))).toBe(false)
+    expect(loadOverlayState(overlayStorageKey(build, 'KO')).phase).toBe(2)
+  })
 })
