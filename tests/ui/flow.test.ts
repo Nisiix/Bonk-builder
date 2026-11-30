@@ -196,8 +196,15 @@ describe('flusso principale', () => {
     await flushPromises()
     const sec = w.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))
     expect(sec).toBeDefined()
-    expect(sec!.text()).toMatch(/Da prendere nella partita: \d+ \(altari Unown, Snorlax, Dojo\)\./)
+    // per elemento: altari Unown, Snorlax, Dojo… con le benedizioni da scegliere
+    expect(sec!.text()).toContain('Altari Unown:')
+    expect(sec!.text()).toContain('Dojo: scegli')
     expect(sec!.text()).not.toContain('Nv.')
+    // tempo consigliato per fase (KO: fino allo sciame finale di ogni zona, poi zona 3 e Prórroga)
+    const times = w.findAll('.phase-time').map(t => t.text())
+    expect(times).toHaveLength(3)
+    expect(times[0]).toMatch(/^Tempo consigliato: fino a \d+:\d\d \(resta nella zona/)
+    expect(times[2]).toMatch(/^Tempo consigliato: da \d+:\d\d, zona 3, santuario e Prórroga$/)
     expect(sec!.text()).not.toContain('%')
     // nelle fasi: la riga Benedizioni con i nomi
     const phaseCards = w.findAll('.info-card').filter(c => c.find('.info-card__name').text() === 'Benedizioni')

@@ -7,7 +7,7 @@ import { OBJECTIVE_LABEL, fmtPct } from '../../engine/optimizer'
 import { PHASE_HELP, PHASE_HELP_SPEED, PHASE_LABEL } from '../../engine/phases'
 import type { BuildPhase } from '../../engine/phases'
 import type { ScoreBreakdown } from '../../engine/objectives'
-import type { Build } from '../../engine/types'
+import type { Build, Objective } from '../../engine/types'
 import type { Store } from '../../store'
 import type { Names } from '../names'
 import BuildCards from '../components/BuildCards.vue'
@@ -123,7 +123,8 @@ const phases = computed(() => {
   // Poké Ball da aprire entro la fine di ogni fase: le copie prese fin lì (una per Poké Ball), anche quelle
   // di economia vendute dopo; non quelle aperte nella simulazione
   const got: Record<string, number> = {}
-  return (result.value?.phases ?? []).map((p: BuildPhase) => {
+  const list = result.value?.phases ?? []
+  return list.map((p: BuildPhase, i: number) => {
     for (const [k, n] of Object.entries(p.items)) got[k] = Math.max(got[k] ?? 0, n)
     const balls = Object.values(got).reduce((a, n) => a + Math.max(0, n), 0)
     const items = Object.entries(p.items).filter(([, n]) => n > 0)
@@ -143,9 +144,23 @@ const phases = computed(() => {
       { title: 'Benedizioni', text: p.blessings?.count ? `${p.blessings.count} da prendere${p.blessings.keys.length ? `: ${p.blessings.keys.map(names.value.blessing).join(', ')}` : ''}` : '' },
       { title: 'Porygon', text: p.blessings?.porygon ? `${names.value.blessing(p.blessings.porygon.gain)}${p.blessings.porygon.losses.length ? ` (accetta: ${p.blessings.porygon.losses.map(names.value.blessing).join(' o ')})` : ''}` : '' },
     ].filter(g => g.text)
-    return { key: p.key, label: PHASE_LABEL[p.key], head, groups, notes: p.notes.map(withoutLevels), economy: p.economy.length > 0, balls }
+    const time = phaseTime(objective.value, p.key, i ? list[i - 1]!.untilSec : 0, p.untilSec)
+    return { key: p.key, label: PHASE_LABEL[p.key], time, head, groups, notes: p.notes.map(withoutLevels), economy: p.economy.length > 0, balls }
   })
 })
+/** Minuti e secondi dall'inizio della partita (m:ss). */
+const clock = (sec: number) => { const t = Math.max(0, Math.round(sec)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
+/**
+ * Tempo consigliato della fase per il record della modalità (stima del piano, orologio della partita): Speedrun
+ * entro i tempi della corsa; KO restando in ogni zona fino allo sciame finale e al guardiano; Sopravvivenza le fasi
+ * a tempo e poi il più a lungo possibile.
+ */
+function phaseTime(obj: Objective, key: BuildPhase['key'], from: number, until: number): string {
+  if (!(until > 0)) return ''
+  if (obj === 'speed') return key === 'fine' ? `Tempo consigliato: santuario entro ${clock(until)}` : `Tempo consigliato: guardiano della zona entro ${clock(until)}`
+  if (key === 'fine') return obj === 'survival' ? `Tempo consigliato: da ${clock(from)} in poi, il più a lungo possibile` : `Tempo consigliato: da ${clock(from)}, zona 3, santuario e Prórroga`
+  return obj === 'survival' ? `Tempo consigliato: fino a ${clock(until)}` : `Tempo consigliato: fino a ${clock(until)} (resta nella zona fino allo sciame finale, poi il guardiano)`
+}
 /** Poké Ball consigliate per tutta la partita: quelle della fase finale, o le copie della build senza fasi. */
 const ballsToOpen = computed(() => {
   const r = result.value
@@ -226,7 +241,8 @@ const summary = (b: Build) => {
               <li v-if="ph.economy" class="tag">economia</li>
             </ul>
           </h3>
-          <p class="hint">{{ ph.head }}</p>
+          <p v-if="ph.time" class="phase-time">{{ ph.time }}</p>
+          <p v-if="ph.head" class="hint">{{ ph.head }}</p>
           <ul class="card-grid">
             <li v-for="g in ph.groups" :key="g.title" class="info-card">
               <span class="info-card__name">{{ g.title }}</span>
