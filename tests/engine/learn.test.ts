@@ -93,14 +93,17 @@ describe('Hypno: una fase con una mossa che la build dopo non ha', () => {
     const final: Build = { monKey: 'tardivo', level: 40, map, moves: ['sludge-bomb', 'leech-seed'], unions: [], items: {}, relics: [], vitamins: {} }
     const { phases } = planPhases(d3, final, 'damage', 3, 6, { fullLeague: false })
     expect(phases).toHaveLength(3)
-    const ini = phases[0]!
+    // una fase prima della finale usa una mossa del kit e la dimentica da Hypno nella zona dopo
+    const i = phases.findIndex(p => p.hypno)
+    expect(i).toBeGreaterThanOrEqual(0)
+    expect(i).toBeLessThan(2)
+    const ini = phases[i]!
     expect(ini.level).toBeLessThan(27)
-    expect(ini.hypno).toBeDefined()
     expect(ini.moves.map(m => m.key)).toContain(ini.hypno)
     expect(final.moves).not.toContain(ini.hypno)
-    expect(ini.notes.some(n => n.includes('da Hypno') && n.includes('zona 2'))).toBe(true)
+    expect(ini.notes.some(n => n.includes('da Hypno') && n.includes(`zona ${i + 2}`))).toBe(true)
     // la fase dopo non ha più la mossa dimenticata
-    expect(phases[1]!.moves.map(m => m.key)).not.toContain(ini.hypno)
+    expect(phases[i + 1]!.moves.map(m => m.key)).not.toContain(ini.hypno)
     // ogni mossa di ogni fase è offerta al livello della fase
     const u = lineUnlocks(d3, late, { fullLeague: false })
     for (const p of phases.slice(0, 2)) for (const m of p.moves) expect(u.get(m.key)!).toBeLessThanOrEqual(p.level)

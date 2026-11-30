@@ -414,15 +414,18 @@ function newZone(r: Run): void {
   r.rescueZone = r.rescueZone.map(() => false)
 }
 
-/** Usa il primo salvataggio disponibile (ordine del gioco); restituisce i secondi di invulnerabilità, o null se non ce ne sono. */
-function useRescue(r: Run, rt: RtSim, maxHp: number): number | null {
+/**
+ * Usa il primo salvataggio disponibile (ordine del gioco); restituisce i secondi di invulnerabilità e il danno ad
+ * area che scatena (onda del drago, fiamme della rinascita), o null se non ce ne sono.
+ */
+function useRescue(r: Run, rt: RtSim, maxHp: number): { iframes: number; burst: number } | null {
   for (let i = 0; i < rt.rescues.length; i++) {
     const x = rt.rescues[i]!
     if (r.rescueZone[i] || r.t < r.rescueAt[i]!) continue
     if (x.perZone) r.rescueZone[i] = true
     r.rescueAt[i] = x.perZone ? -Infinity : r.t + x.cd
     r.hp = Math.min(r.pool, x.frac * maxHp + x.flat)
-    return x.iframes
+    return { iframes: x.iframes, burst: x.burst ?? 0 }
   }
   return null
 }
@@ -471,7 +474,9 @@ function advance(r: Run, st: Step, dt: number, input: PressureInput, d: Director
   const spawned = Math.min((normal + fixed) * dt, Math.max(0, st.cap - r.alive) + capacity)
   const kills = Math.min(r.alive + spawned, capacity)
   r.alive = Math.min(Math.max(st.cap, r.alive), r.alive + spawned - kills)
-  const hit = Math.min(bodyDmg * input.taken, d.hitCap * s.maxHp)
+  let hit = Math.min(bodyDmg * input.taken, d.hitCap * s.maxHp)
+  // riduzione fissa per colpo (Armadura Batalla): il colpo resta almeno il 25%
+  if (rt?.hitCut) hit = Math.max(0.25 * hit, hit - rt.hitCut)
   let landed = Math.min(1, r.alive * free) * cut * hitRate
   let dmgRate = landed * hit
   if (rt) {
@@ -479,7 +484,10 @@ function advance(r: Run, st: Step, dt: number, input: PressureInput, d: Director
     for (const T of rt.blocks) landed = Math.max(0, landed - 1 / T)
     let halved = 0
     for (const T of rt.halves) halved += Math.min(landed, 1 / T)
-    dmgRate = hit * (landed - 0.5 * Math.min(landed, halved)) * (1 - rt.healTaken)
+    // primi colpi ridotti di una parte (Piel Viscosa)
+    let cut = 0
+    for (const c of rt.cuts ?? []) cut += c.frac * Math.min(landed, 1 / c.every)
+    dmgRate = hit * Math.max(0, landed - 0.5 * Math.min(landed, halved) - cut) * (1 - rt.healTaken)
   }
   const killRate = kills / dt
   const heal = Math.max(0, input.heal) * st.heal + (rt ? rt.perKillHeal * killRate * st.heal + rt.shieldHps : 0)
@@ -487,7 +495,7 @@ function advance(r: Run, st: Step, dt: number, input: PressureInput, d: Director
   r.killRate = killRate; r.kills += kills * bodyKo; r.zoneElite += kills * elite
   onKills?.(kills * bodyKo, (st.xp ?? 0) * (1 + elite * (XP_ELITE - 1)), false)
   // PS nel passo: effetti a PS bassi pronti alla loro soglia, poi salvataggi a 0; altrimenti si muore
-  let left = dt
+  let left = dt, bonus = 0
   for (let guard = 0; guard < 16 && left > 1e-9; guard++) {
     if (!(net > 0)) { r.hp = Math.min(r.pool, r.hp - net * left); r.t += left; left = 0; break }
     let next = 0, which = -1
@@ -510,16 +518,18 @@ function advance(r: Run, st: Step, dt: number, input: PressureInput, d: Director
     r.hp = target; r.t += reach; left -= reach
     r.min = Math.min(r.min, r.hp / r.pool)
     if (target > 0) continue
-    const free = rt ? useRescue(r, rt, s.maxHp) : null
-    if (free === null) {
+    const used = rt ? useRescue(r, rt, s.maxHp) : null
+    if (used === null) {
       r.hp = 0; r.min = 0; r.dead = true
-      return kills * bodyKo * (1 - left / dt)
+      return (kills + bonus) * bodyKo * (1 - left / dt)
     }
-    const f = Math.min(left, free)
+    // danno ad area del salvataggio: KO in più tra i nemici addosso
+    if (used.burst > 0) { const k = Math.min(r.alive, used.burst / Math.max(bodyHp, 1e-9)); r.alive -= k; bonus += k; r.kills += k * bodyKo }
+    const f = Math.min(left, used.iframes)
     r.t += f; left -= f
   }
   r.min = Math.min(r.min, r.hp / r.pool)
-  return kills * bodyKo
+  return (kills + bonus) * bodyKo
 }
 
 /**
@@ -682,7 +692,7 @@ export function fightGuardian(data: GameData, tab: PressureTable, fight: Fight, 
       if (r.hp <= 0) {
         const free = input.rt ? useRescue(r, input.rt, input.stats.maxHp) : null
         if (free === null) { r.hp = 0; r.min = 0; r.dead = true; return false }
-        safe = tk + free
+        safe = tk + free.iframes
       }
       r.min = Math.min(r.min, r.hp / r.pool)
     }

@@ -234,7 +234,7 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
   const mix = build.map ? enemyMixOf(data, build.map) : null
   if (build.map && !mix) unmodeled.push({ source: build.map, reason: 'mappa sconosciuta nei dati di gioco: nemico neutro' })
   const bosses = build.map ? bossMixOf(data, build.map) ?? mix : null
-  const base: DpsCtx = { typeChart: data.typeChart, monTypes: mon.types, adaptability: mon.passive === 'adaptability', ...(data.archetypes ? { archetypes: data.archetypes } : {}) }
+  const base: DpsCtx = { typeChart: data.typeChart, monTypes: mon.types, adaptability: mon.passive === 'adaptability', tinted: mon.passive === 'tinted-lens', ...(data.archetypes ? { archetypes: data.archetypes } : {}) }
   const mobCtx: DpsCtx = { ...base, ...(mix ? { enemyMix: mix } : {}) }
   const bossCtx: DpsCtx = { ...base, ...(bosses ? { enemyMix: bosses } : {}), dmgMul: stats.eliteDamage, single: true }
   const est = (k: string) => { if (!estimatedSources.includes(k)) estimatedSources.push(k) }
@@ -268,7 +268,7 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
     const cd = moveCooldown(m, stats, { ...base, moveLevel })
     const h = hitsPerUse(m, stats, { ...base, moveLevel }) / cd
     mob += d; clear += c; boss += b; hits += h
-    parts.push({ key: k, type: m.type, cls: m.cls, status: m.status, statusChance: m.statusChance, mob: d, boss: b, clear: c, hits: h, cd })
+    parts.push({ key: k, arch: m.arch, type: m.type, cls: m.cls, status: m.status, statusChance: m.statusChance, mob: d, boss: b, clear: c, hits: h, cd })
     if (m.drain > 0) drain += d * m.drain
   }
   for (const u of unions) {
@@ -281,11 +281,11 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
     const h = fusionHitsPerSec(u.fusion, u.a, u.b, stats, base, stars)
     mob += d; clear += c; boss += b; hits += h
     // le fusioni non applicano stati nel motore (stato della fusione non nei dati)
-    parts.push({ key: u.key, ...fusionTypeCls(u.fusion, u.a, u.b), status: null, statusChance: 0, mob: d, boss: b, clear: c, hits: h, cd: fusionCooldown(u.fusion, stats) })
+    parts.push({ key: u.key, arch: 'fusion', ...fusionTypeCls(u.fusion, u.a, u.b), status: null, statusChance: 0, mob: d, boss: b, clear: c, hits: h, cd: fusionCooldown(u.fusion, stats) })
   }
 
   // Effetti a runtime di strumenti e Reliquie (stati, colpi extra, per baja, salvataggi…): runtime.ts
-  const rt = applyRuntime(build, data, mon, stats, parts, mobCtx, bossCtx)
+  const rt = applyRuntime(build, data, mon, stats, parts, mobCtx, bossCtx, { objective, tier: build.difficulty ?? DEFAULT_TIER })
   for (const k of rt.estimated) est(k)
   mob = rt.mob; boss = rt.boss; clear = rt.clear
 
@@ -293,12 +293,12 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
   const drainAll = drain + SHELL_BELL_DRAIN * (build.items['shell-bell'] ?? 0) * mob
   const sp = sustainParts(build, data, mon, stats, hits, drainAll)
   const heal = sp.heal + rt.heal + rt.sim.shieldHps
-  axes.ehp = (stats.maxHp + stats.shieldMax + WINDOW_SECONDS * heal) / (damageTakenFraction(stats) * sp.incoming * effects.dmgTaken)
+  axes.ehp = (stats.maxHp + stats.shieldMax + WINDOW_SECONDS * heal) / (damageTakenFraction(stats) * sp.incoming * effects.dmgTaken * rt.takenMul)
   // Ondate: per ogni mossa il DPS per bersaglio × la sua area (statistica × mods della mossa): più area,
   // più nemici colpiti (stima del motore).
   axes.clear = clear
   const input: PressureInput = {
-    clearDps: clear, stats, heal: sp.heal + rt.heal, taken: (1 - armorReduction(stats.armor)) * sp.incoming * effects.dmgTaken,
+    clearDps: clear, stats, heal: sp.heal + rt.heal, taken: (1 - armorReduction(stats.armor)) * sp.incoming * effects.dmgTaken * rt.takenMul,
     // contatore del gioco: danno al secondo sul bersaglio più colpito (le ondate); poi il DPS sui boss
     // (moltiplicatori dinamici contro i boss in uno stato prudente: vedi RuntimeOut.bossDyn)
     meterDps: mob * rt.bossDyn, bossDps: boss * rt.bossDyn, rt: rt.sim,

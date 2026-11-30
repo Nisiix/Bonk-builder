@@ -11,18 +11,29 @@
  * - i colpi extra non fissi passano per la stessa catena del danno delle mosse (extraHit) e per i moltiplicatori
  *   dei colpi qui sotto; quelli fissi (Gemelo, Prisma) prendono una parte del colpo che li genera.
  */
+import { CLASSIC_EVENT_TIMES, ENDLESS_EVENTS, EVENTS_EARLY, EVENTS_EARLY_MIN, ZONE_SECONDS } from '../../data/director-events'
+import { PASSIVE_RUNTIME } from '../../data/passive-runtime'
 import { RUNTIME_EFFECTS } from '../../data/runtime-effects'
 import { TYPE_ITEMS } from '../../data/special-effects'
+import {
+  ULT_BASE, ULT_COMMON_CAP, ULT_IFRAMES_EXTRA, ULT_MAX_STAGE, ULT_PASSIVE_SECS, ULT_PER_LEVEL, ULT_PER_STAGE, ZONE_DMG_MUL, ultOf,
+} from '../../data/ultimate'
 import { critFactor, extraHit } from './combat'
 import type { DpsCtx } from './combat'
 import { baseStatsFor } from './effects'
-import type { Build, GameData, MoveClass, Mon, PkType, StatBlock } from './types'
+import { emptyPassiveFx, passiveFx } from './passives'
+import { growthStage } from './stats'
+import type { Build, GameData, MoveClass, Mon, Objective, PkType, StatBlock } from './types'
 
 /** Una mossa (o fusione) della build: DPS per bersaglio sulle ondate e sui boss, danno alle ondate, colpi al secondo per bersaglio. */
-export interface MovePart { key: string; type: PkType; cls: MoveClass; status: string | null; statusChance: number; mob: number; boss: number; clear: number; hits: number; cd: number }
+export interface MovePart { key: string; arch: string; type: PkType; cls: MoveClass; status: string | null; statusChance: number; mob: number; boss: number; clear: number; hits: number; cd: number }
 
 /** Salvataggio da un colpo letale: PS dopo (frazione dei PS massimi + scudo, oppure PS fissi), invulnerabilità, una volta per zona o per partita, ricarica. */
-export interface Rescue { key: string; frac: number; flat: number; iframes: number; perZone: boolean; cd: number }
+export interface Rescue {
+  key: string; frac: number; flat: number; iframes: number; perZone: boolean; cd: number
+  /** Danno ad area quando scatta (somma sui bersagli delle ondate; `burstType` solo per il calcolo). */
+  burst?: number; burstType?: PkType
+}
 /** Effetto sotto una soglia di PS (frazione dei PS massimi): scudo o cura in PS, invulnerabilità, ricarica. */
 export interface LowHp { key: string; below: number; add: number; iframes: number; cd: number }
 /** Parametri dei moltiplicatori che dipendono dallo stato della partita (colpi ricevuti, bajas, PS). */
@@ -32,6 +43,10 @@ export interface Dyn {
   fast: number; lure: number
   /** Caramelo Furia nella build (un solo moltiplicatore, non per copia). */
   rage: boolean
+  /** Passive: sotto `below` dei PS danno × mul (Mar Llamas e simili). */
+  pinch?: { below: number; mul: number } | null
+  /** Passive: Impulso (cariche senza danni), Rivalidad (élite sconfitte), Aprendiz (bajas della partita). */
+  speedBoost?: boolean; rivalry?: boolean; apprentice?: boolean
 }
 /** Effetti che la simulazione delle ondate applica passo per passo (vedi pressure.ts). */
 export interface RtSim {
@@ -56,6 +71,10 @@ export interface RtSim {
   /** Scudo rigenerato al secondo (non è una cura: non scala con le cure). */
   shieldHps: number
   rescues: Rescue[]; lowHp: LowHp[]; dyn: Dyn
+  /** Riduzione fissa di ogni colpo ricevuto (PS), il colpo resta almeno il 25%. */
+  hitCut?: number
+  /** Il primo colpo ogni `every` s ridotto di `frac`. */
+  cuts?: { every: number; frac: number }[]
 }
 export interface RuntimeOut {
   mob: number; boss: number; clear: number
@@ -66,7 +85,12 @@ export interface RuntimeOut {
   bossDyn: number
   /** Sorgenti valutate con un'ipotesi del motore. */
   estimated: string[]
+  /** Danno da contatto delle ondate × questo (passive che indeboliscono i nemici vicini). */
+  takenMul: number
 }
+
+/** Modalità e difficoltà della partita (gli effetti legati agli eventi del direttore ne dipendono). */
+export interface RtCtx { objective: Objective; tier: number }
 
 /** Stato della partita per i moltiplicatori dinamici. */
 export interface DynState { lambda: number; killRate: number; kills: number; hpFrac: number; eliteKills: number }
@@ -124,6 +148,14 @@ export function dynMul(d: Dyn, st: DynState): number {
   if (d.rage) m *= 1 + RAGE_MAX * Math.min(1, Math.max(0, (1 - st.hpFrac) / RAGE_SPAN))
   // Lure Ball: +2% per copia per élite sconfitta nella zona, al più +20%
   if (d.lure) m *= 1 + Math.min(0.2, 0.02 * d.lure * st.eliteKills)
+  // passive: sotto la soglia dei PS
+  if (d.pinch && st.hpFrac < d.pinch.below) m *= d.pinch.mul
+  // Impulso: una carica ogni 20 s senza danni (+5% velocità d'attacco, al più 5), un colpo ne toglie una
+  if (d.speedBoost) m *= 1 + capped(0.05 / 20, 0.25, st.lambda)
+  // Rivalidad: ×1,01 per élite, Alfa o jefe sconfitto (fino a ×1,25; élite della zona, prudente)
+  if (d.rivalry) m *= 1 + Math.min(0.25, 0.01 * st.eliteKills)
+  // Aprendiz: +1% ogni 150 bajas della partita (fino a +15%)
+  if (d.apprentice) m *= 1 + Math.min(0.15, Math.floor(st.kills / 150) * 0.01)
   return m
 }
 
@@ -152,15 +184,47 @@ export const RAGE_SPAN = 0.6
  * Applica gli effetti a runtime ai totali delle mosse. `s` sono le statistiche finali, `mob`/`boss` i contesti
  * del danno (mappa e boss), `parts` le mosse (e fusioni) che sparano.
  */
-export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBlock, parts: MovePart[], mob: DpsCtx, boss: DpsCtx): RuntimeOut {
+export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBlock, partsIn: MovePart[], mob: DpsCtx, boss: DpsCtx, ctx: RtCtx = { objective: 'damage', tier: 0 }): RuntimeOut {
+  let parts = partsIn
   const n = (k: string) => Math.max(0, build.items[k] ?? 0)
   const relic = (k: string) => (build.relics.includes(k) ? (relicParams(data).get(k) ?? {}) : null)
   const estimated: string[] = []
   const est = (k: string) => { if (RUNTIME_EFFECTS[k]?.kind === 'estimate' && !estimated.includes(k)) estimated.push(k) }
+  const estPassive = (k: string) => { if (PASSIVE_RUNTIME[k]?.kind === 'estimate' && !estimated.includes(k)) estimated.push(k) }
   const L = Math.max(1, build.level)
   const relicDmg = (v: number) => v * (1 + 0.1 * L) // gioco: danno delle Reliquie × (1 + 0,1 × livello)
   const area = Math.max(0, s.area)
   const crit = Math.min(1, Math.max(0, s.critChance + s.megaCrit))
+  // zona della build (Speedrun a tratti); assente = fine partita: zona 3 (senza fine: l'ultimo tratto, stadio 3)
+  const zoneMul = ZONE_DMG_MUL[Math.max(1, Math.min(ZONE_DMG_MUL.length, Math.round(build.zone ?? 3))) - 1]!
+  const hitIfr = data.director?.hitIframes ?? 0.5
+
+  // ── Passiva (passives.ts): moltiplicatori per mossa prima dei totali ──
+  let pfx = emptyPassiveFx()
+  if (mon.passive) {
+    let h0 = 0, m0 = 0, c0 = 0
+    for (const p of parts) { h0 += p.hits; m0 += p.mob; c0 += p.clear }
+    pfx = passiveFx(mon.passive, {
+      mon, L, zoneMul, s, area, targets: m0 > 0 ? c0 / m0 : area, hits: h0, parts, contactRate: 1 / Math.max(1e-3, hitIfr),
+      baseMoveSpeed: baseStatsFor(build, data, mon).moveSpeed,
+    })
+    const f = pfx.partMul
+    if (f) parts = parts.map(p => { const k = f(p); return k === 1 ? p : { ...p, mob: p.mob * k, boss: p.boss * k, clear: p.clear * k } })
+    estPassive(mon.passive)
+  }
+
+  // ── Ultimate (data/ultimate.ts): usi al secondo sulle ondate (carica dalle bajas comuni) e coi jefes (solo il tempo) ──
+  const ultType: PkType = mon.types[0] ?? 'normal'
+  const ult = ultOf(ultType)
+  const hourglass = relic('u-hourglass'), clockR = relic('l-clock')
+  const ultRate = (n('soul-dew') ? 1.4 : 1) * (n('poke-flute') ? 1.25 : 1) * (mon.passive === 'lunar-blessing' ? 1.3 : 1)
+    * (hourglass ? 1 + (hourglass.ult ?? 0.15) : 1)
+  const clockUlt = clockR ? (clockR.ult ?? 0.2) / (clockR.every ?? 15) : 0
+  const usesOf = (charge: number) => (charge > 0 ? 1 / (1 / charge + ult.dur) : 0)
+  const ultMob = usesOf(ultRate * (1 / ULT_PASSIVE_SECS + ULT_COMMON_CAP) + clockUlt)
+  const ultBoss = usesOf(ultRate / ULT_PASSIVE_SECS + clockUlt)
+  const ultDmg = ULT_BASE * (1 + ULT_PER_LEVEL * L) * zoneMul * (1 + ULT_PER_STAGE * Math.min(ULT_MAX_STAGE, growthStage(L, mon.evoStage ?? 0)))
+  for (const k of ['soul-dew', 'poke-flute', 'u-hourglass', 'l-clock']) if (n(k) || build.relics.includes(k)) est(k)
 
   let mobT = 0, bossT = 0, clearT = 0, hits = 0
   for (const p of parts) { mobT += p.mob; bossT += p.boss; clearT += p.clear; hits += p.hits }
@@ -182,13 +246,14 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   for (const p of parts) {
     const st = p.status ? STATUS_OF[p.status] : undefined
     if (!st || !(p.statusChance > 0) || !(p.hits > 0)) continue
+    if (pfx.noStatus && st !== 'wet') continue
     // gioco: probabilità = stato della mossa × probabilità di stati × 1,1 con lo strumento del tipo
     const c = Math.min(1, p.statusChance * s.statusChance * (heldTypes.has(p.type) ? 1.1 : 1))
     add(srcMob, st, p.hits * c, p.mob / p.hits, p.boss / p.hits)
     add(srcBoss, st, p.hits * c, p.mob / p.hits, p.boss / p.hits)
   }
   for (const [k, [st, per]] of Object.entries(ITEM_PROCS)) {
-    if (!n(k)) continue
+    if (!n(k) || pfx.noStatus) continue
     const rate = hits * Math.min(1, per * n(k) * s.statusChance)
     add(srcMob, st, rate, avgHit(mobT), avgHit(bossT)); add(srcBoss, st, rate, avgHit(mobT), avgHit(bossT)); est(k)
   }
@@ -199,6 +264,23 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   const storm = relic('u-storm')
   if (storm) add(srcBoss, 'paralysis', 0.3 / (storm.every ?? 5), 0, 0)
   if (n('clear-bell')) { add(srcMob, 'burn', 0.8 / 15, 0, 0); add(srcBoss, 'burn', 0.8 / 15, 0, 0) }
+  // Piedra Solar: ogni 6 s raggio sul più forte e bruciatura (70%) intorno
+  if (n('sun-stone')) { add(srcMob, 'burn', 0.7 * Math.min(1, s.statusChance) / 6, 0, 0); add(srcBoss, 'burn', 0.7 * Math.min(1, s.statusChance) / 6, 0, 0) }
+  // stati delle passive: colpi periodici (bersagli: n più vicini o area) e stati senza danno
+  const sc = Math.min(1, Math.max(0, s.statusChance))
+  for (const t of pfx.ticks) {
+    if (!t.status || !t.chance) continue
+    const st = STATUS_OF[t.status] ?? t.status
+    const cover = t.n === null ? 1 : Math.min(1, t.n / Math.max(1, targets))
+    const c = Math.min(1, t.chance * sc)
+    add(srcMob, st, t.rate * c * cover, extraHit(t.v, t.type, t.cls, s, mob), extraHit(t.v, t.type, t.cls, s, boss))
+    if (t.boss) add(srcBoss, st, t.rate * c, extraHit(t.v, t.type, t.cls, s, mob), extraHit(t.v, t.type, t.cls, s, boss))
+  }
+  for (const pr of pfx.procs) {
+    const st = STATUS_OF[pr.st] ?? pr.st
+    if (pr.mob) add(srcMob, st, pr.rate, 0, 0)
+    if (pr.boss) add(srcBoss, st, pr.rate, 0, 0)
+  }
 
   const sludge = 1 + 0.25 * n('black-sludge')
   const keep = n('awakening') ? Math.min(0.7, 0.25 + 0.15 * n('awakening')) : 0
@@ -255,6 +337,30 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   // ── Moltiplicatori dei colpi (non fissi) ──
   let mobMul = sm.mul, bossMul = sb.mul
   const both = (k: number) => { mobMul *= k; bossMul *= k }
+  // passiva: moltiplicatori fissi, dagli stati, critici sicuri, cariche dalle paralisi
+  mobMul *= pfx.mobMul; bossMul *= pfx.bossMul
+  if (pfx.byStatus) { mobMul *= pfx.byStatus(sm.u, 'mob'); bossMul *= pfx.byStatus(sb.u, 'boss') }
+  if (pfx.critTime > 0) {
+    const forced = critFactor(s, Math.max(0, 1 - s.critChance - s.megaCrit))
+    both(((1 - pfx.critTime) * critFactor(s) + pfx.critTime * forced) / critFactor(s))
+  }
+  if (pfx.motor) both(1 + 0.02 * Math.min(15, (srcMob.paralysis?.rate ?? 0) * targets * 4))
+  // Ultimate: Máscara Ritual ×1,25 per 8 s dopo il lancio; Poké Flauta +30% velocità d'attacco per 6 s
+  const mask = relic('u-mask')
+  if (mask) {
+    const k = mask.mul ?? 0.25, secs = mask.secs ?? 8
+    mobMul *= 1 + k * Math.min(1, secs * ultMob); bossMul *= 1 + k * Math.min(1, secs * ultBoss)
+    est('u-mask')
+  }
+  if (n('poke-flute')) { mobMul *= 1 + 0.3 * Math.min(1, 6 * ultMob); bossMul *= 1 + 0.3 * Math.min(1, 6 * ultBoss) }
+  // Corona dell'Alfa: +5% per Alfa, Dominante, Invocatore o jefe sconfitto nella zona (al più +30%), a parte
+  const crownR = relic('e-crown')
+  if (crownR) {
+    const st = crownStacks(ctx, data)
+    const step = crownR.step ?? 0.05, max = crownR.max ?? 0.3
+    mobMul *= 1 + Math.min(max, step * st.mob); bossMul *= 1 + Math.min(max, step * st.boss)
+    est('e-crown')
+  }
   if (n('stick')) both(1 + 7 * Math.min(1, 0.03 * n('stick'))) // ¡Bonk!: 3% per copia di ×8
   if (n('level-ball')) both(1 + Math.min(0.25, 0.005 * L) * n('level-ball'))
   if (n('heavy-ball')) both(1 + Math.min(0.3, Math.max(0, s.maxHp - 100) / 2500) * n('heavy-ball'))
@@ -299,6 +405,13 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
     for (const p of parts) { const f = Math.min(1, p.cd / every) / 2; mob2 += p.mob * mobMul * f; boss2 += p.boss * bossMul * f; clear2 += p.clear * mobMul * f }
     est('l-clock')
   }
+  // Poké Flauta: al lancio della Ultimate le mosse si ricaricano (come il Reloj del Bosque, a ogni lancio)
+  if (n('poke-flute') && ultMob > 0) {
+    for (const p of parts) {
+      const fm = Math.min(1, p.cd * ultMob) / 2, fb = Math.min(1, p.cd * ultBoss) / 2
+      mob2 += p.mob * mobMul * fm; boss2 += p.boss * bossMul * fb; clear2 += p.clear * mobMul * fm
+    }
+  }
 
   // ── Colpi extra periodici e su critico ──
   const hitM = (v: number, t: PkType, c: MoveClass) => extraHit(v, t, c, s, mob) * mobMul
@@ -334,6 +447,26 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
     clear2 += Math.min(critRate, 1 / (prism.cd ?? 0.3)) * (prism.n ?? 2) * (prism.share ?? 0.35) * critHit
     est('e-prism')
   }
+  // Ultimate: colpi sui nemici comuni nella portata (area) e sul jefe; come gli altri colpi ad area non entra nel
+  // contatore del danno sul bersaglio più colpito (mob), che fa la vita dei guardiani
+  {
+    const vm = hitM(ultDmg * ult.mob, ultType, ult.cls), vb = hitB(ultDmg * ult.boss, ultType, ult.cls)
+    clear2 += ultMob * vm * area; boss2 += ultBoss * vb
+  }
+  // Ámbar Viejo: un Aerodactyl in picchiata ogni 25 s e a ogni Ultimate, 40 × (1 + 0,09 L) ad area (aturde 40%)
+  if (n('old-amber')) { aoe(1 / 25 + ultMob, 40 * (1 + 0.09 * L), 'rock', 'physical'); est('old-amber') }
+  // Piedra Solar: ogni 6 s, 60 × copie × (1 + 0,09 L) sul più forte e intorno
+  if (n('sun-stone')) { aoe(1 / 6, 60 * n('sun-stone') * (1 + 0.09 * L), 'fire', 'special'); est('sun-stone') }
+  // Ala Plateada: ogni 5 s raffica di 22 × (1 + 0,08 L) intorno
+  if (n('silver-wing')) { aoe(1 / 5, 22 * (1 + 0.08 * L), 'flying', 'special'); est('silver-wing') }
+  // Lustresfera: ogni 8 s una grieta attira e scoppia, 30 × (1 + 0,08 L)
+  if (n('lustrous-orb')) { aoe(1 / 8, 30 * (1 + 0.08 * L), 'dragon', 'special'); est('lustrous-orb') }
+  // colpi periodici della passiva
+  for (const t of pfx.ticks) {
+    const cnt = t.n === null ? area : t.n
+    clear2 += t.rate * hitM(t.v, t.type, t.cls) * cnt
+    if (t.boss) boss2 += t.rate * hitB(t.v, t.type, t.cls)
+  }
 
   // ── Cure ──
   const healing = Math.max(0, s.healing)
@@ -342,8 +475,18 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   if (crimson) heal += Math.min(critRate, 1 / (crimson.cd ?? 0.25)) * (crimson.heal ?? 0.01) * s.maxHp * healing
   // Baya Ziuela: ogni 30 s, 12% dei PS + 4% per copia in più
   if (n('lum-berry')) { heal += (0.12 + 0.04 * (n('lum-berry') - 1)) * s.maxHp / 30 * healing; est('lum-berry') }
+  // passiva: cure e scudi; Bendición Lunar: 15% dei PS a ogni Ultimate
+  heal += pfx.heal * healing + (pfx.healByStatus ? pfx.healByStatus(sm.u) * healing : 0)
+  if (mon.passive === 'lunar-blessing') heal += 0.15 * s.maxHp * ultMob * healing
   const aegis = relic('r-aegis')
-  const shieldHps = aegis ? (aegis.shield ?? 0.12) * s.maxHp / (aegis.every ?? 12) : 0
+  let shieldHps = aegis ? (aegis.shield ?? 0.12) * s.maxHp / (aegis.every ?? 12) : 0
+  shieldHps += pfx.shieldHps
+  if (pfx.dodgeShield > 0) {
+    // scudo a ogni schivata: schivate al secondo quando si è circondati
+    const ev = Math.min(0.95, Math.max(0, s.evasion))
+    const cycle = (1 - ev) * hitIfr + ev * (data.director?.dodgeIframes ?? 0.25)
+    shieldHps += pfx.dodgeShield * s.maxHp * ev / Math.max(1e-3, cycle)
+  }
 
   // ── Per baja ──
   const lv8 = 1 + 0.08 * L
@@ -368,6 +511,10 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
     perKill += sm.u.poison * (venom.n ?? 3) * poisonDot * STATUS_SECS.poison!.secs * Math.max(0, s.duration) * sludge
     est('u-venom')
   }
+  if (pfx.perKill) {
+    const pk = pfx.perKill
+    perKill += (pk.burned ? sm.u.burn! : 1) * pk.chance * hitM(pk.v, pk.type, pk.cls) * area
+  }
   const horn = relic('u-horn')
   if (horn) { perKillElite += hitM(relicDmg(horn.dmg ?? 30), 'normal', 'physical') * area; est('u-horn') }
 
@@ -387,6 +534,8 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   const eclock = relic('e-clock')
   if (eclock) { contactCut = 1 - (1 - contactCut) * (1 - (eclock.secs ?? 1.5) / (eclock.every ?? 15)); est('e-clock') }
   if (n('adamant-orb')) { contactCut = 1 - (1 - contactCut) * (1 - 3 / 20); est('adamant-orb') }
+  // Ultimate: invulnerabile per la sua durata + 0,6 s
+  contactCut = 1 - (1 - contactCut) * (1 - Math.min(1, (ult.dur + ULT_IFRAMES_EXTRA) * ultMob))
   // nemici fermi (storditi, congelati, addormentati) non ti toccano (stima): contano solo i nemici liberi
   const ccCut = 1 - (1 - sm.u.stun) * (1 - sm.u.frozen) * (1 - sm.u.sleep)
   const fang = relic('c-fang')
@@ -394,15 +543,23 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   // ── Salvataggi e PS bassi ──
   const rescues: Rescue[] = []
   const dragon = relic('l-dragon')
-  if (dragon) rescues.push({ key: 'l-dragon', frac: dragon.hp ?? 0.4, flat: 0, iframes: dragon.secs ?? 3, perZone: true, cd: 0 })
+  // l'onda del drago colpisce tutto intorno (9 m): danno della Reliquia, tipo Drago
+  if (dragon) { rescues.push({ key: 'l-dragon', frac: dragon.hp ?? 0.4, flat: 0, iframes: dragon.secs ?? 3, perZone: true, cd: 0, burst: hitM(relicDmg(dragon.dmg ?? 100), 'dragon', 'special') * area }); est('l-dragon') }
   // ordine del gioco: Dragón, Banda Focus a 1 PS (sash), Cinta Focus, Ala Arcoíris, Revivir, Revivir Máximo
   if (n('focus-sash')) rescues.push({ key: 'focus-sash', frac: 0, flat: 1, iframes: 1.5, perZone: true, cd: 0 })
   // Banda Focus: probabilità 1 − 0,85^copie di restare a 1 PS → PS attesi
   if (n('focus-band')) { rescues.push({ key: 'focus-band', frac: 0, flat: 1 - 0.85 ** n('focus-band'), iframes: 0, perZone: false, cd: 20 }); est('focus-band') }
-  if (n('rainbow-wing')) rescues.push({ key: 'rainbow-wing', frac: 0.5, flat: 0, iframes: 3, perZone: true, cd: 0 })
+  // rinascita in fiamme: (40 + 6 × livello) × zona di Fuoco a 7 m (brucia)
+  if (n('rainbow-wing')) { rescues.push({ key: 'rainbow-wing', frac: 0.5, flat: 0, iframes: 3, perZone: true, cd: 0, burst: hitM((40 + 6 * L) * zoneMul, 'fire', 'special') * area }); est('rainbow-wing') }
   // Revivir e Revivir Máximo: ogni copia è un uso (lo strumento si consuma), con 2,5 e 3 s di invulnerabilità
   for (let i = 0; i < n('revive'); i++) rescues.push({ key: 'revive', frac: 0.35, flat: 0, iframes: 2.5, perZone: false, cd: Infinity })
   for (let i = 0; i < n('max-revive'); i++) rescues.push({ key: 'max-revive', frac: 0.6, flat: 0, iframes: 3, perZone: false, cd: Infinity })
+  if (pfx.rescue) {
+    const r = pfx.rescue
+    // Fénix: una volta per zona; nella Sopravvivenza ogni 5 min
+    const endless = ctx.objective === 'survival'
+    rescues.push({ key: r.key, frac: r.frac, flat: r.flat, iframes: r.iframes, perZone: !endless, cd: endless ? r.cd : 0, burst: hitM(r.burst ?? 0, r.burstType ?? 'fire', 'special') * area })
+  }
   const lowHp: LowHp[] = []
   const heart = relic('u-heart')
   if (heart) lowHp.push({ key: 'u-heart', below: heart.below ?? 0.35, add: (heart.shield ?? 0.2) * s.maxHp, iframes: 0, cd: heart.cd ?? 40 })
@@ -417,18 +574,47 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
     claw: claw ? { kills: claw.kills ?? 20, step: claw.step ?? 0.03, max: claw.max ?? 0.15 } : null,
     amber: amber ? { above: amber.above ?? 0.8, dmg: amber.dmg ?? 0.07 } : null,
     abyss: abyss ? { step: abyss.step ?? 0.01, max: abyss.max ?? 0.25, secs: abyss.secs ?? 6 } : null,
+    pinch: pfx.pinch, speedBoost: pfx.speedBoost, rivalry: pfx.rivalry, apprentice: pfx.apprentice,
   }
   for (const k of DYN_KEYS) if (n(k) || build.relics.includes(k)) est(k)
   // contro i boss: stato prudente (colpito di continuo, nessuna baja, PS pieni)
-  const iframes = data.director?.hitIframes ?? 0.5
-  const bossDyn = dynMul({ ...dyn, reaper: 0 }, { lambda: 1 / Math.max(1e-3, iframes), killRate: 0, kills: 0, hpFrac: 1, eliteKills: 0 })
+  const bossDyn = dynMul({ ...dyn, reaper: 0, apprentice: false }, { lambda: 1 / Math.max(1e-3, hitIfr), killRate: 0, kills: 0, hpFrac: 1, eliteKills: 0 })
 
   return {
-    mob: mob2, boss: boss2, clear: clear2, heal, bossDyn, estimated,
+    mob: mob2, boss: boss2, clear: clear2, heal, bossDyn, estimated, takenMul: pfx.takenMul,
     sim: {
       perKill, perKillElite, perKillHeal, perDodge, dodgeCap: mirror ? 1 / (mirror.cd ?? 0.5) : 0, thorns, blocks, halves, contactCut, ccCut,
-      eliteMul: fang ? 1 + (fang.elite ?? 0.12) : 1, healTaken: n('clear-bell') ? 0.75 * Math.min(6, 15) / 15 : 0, shieldHps,
+      eliteMul: (fang ? 1 + (fang.elite ?? 0.12) : 1) * pfx.eliteMul, healTaken: n('clear-bell') ? 0.75 * Math.min(6, 15) / 15 : 0, shieldHps,
       rescues, lowHp, dyn,
+      ...(pfx.hitCut > 0 ? { hitCut: pfx.hitCut } : {}), ...(pfx.cuts.length ? { cuts: pfx.cuts } : {}),
     },
   }
+}
+
+/**
+ * Accumuli attesi della Corona dell'Alfa (data/director-events.ts) sulle ondate (media sul tempo di una zona) e
+ * contro il jefe (quelli della zona quando arriva). Speedrun: il guardiano si sveglia appena entri nella zona,
+ * quindi nessun accumulo. KO: si resta nella zona fino allo sciame finale (gli eventi arrivano prima con la
+ * difficoltà). Sopravvivenza (sempre Normale): eventi della modalità senza fine, media su tratti di una zona.
+ */
+export function crownStacks(ctx: RtCtx, data: GameData): { mob: number; boss: number } {
+  const T = data.director?.stageSeconds ?? ZONE_SECONDS
+  if (ctx.objective === 'speed') return { mob: 0, boss: 0 }
+  let times: number[]
+  if (ctx.objective === 'survival') {
+    times = []
+    for (const e of Object.values(ENDLESS_EVENTS)) for (let t = e.first; t < T; t += e.every) times.push(t)
+  } else {
+    const tier = Math.max(0, Math.min(EVENTS_EARLY.length - 1, Math.floor(ctx.tier)))
+    const early = EVENTS_EARLY[tier]!
+    const raw: number[] = [...CLASSIC_EVENT_TIMES.alpha, ...CLASSIC_EVENT_TIMES.totem, ...CLASSIC_EVENT_TIMES.summoner]
+    if (tier >= CLASSIC_EVENT_TIMES.totemLate.fromTier) raw.push(CLASSIC_EVENT_TIMES.totemLate.at)
+    times = raw.map(t => Math.max(EVENTS_EARLY_MIN, t - early))
+  }
+  times = times.filter(t => t < T).sort((a, b) => a - b)
+  // ogni evento aggiunge un accumulo dal suo istante alla fine della zona (contano i primi 6)
+  let area = 0
+  times.forEach((t, i) => { if (i < 6) area += T - t })
+  const mob = area / T
+  return { mob, boss: ctx.objective === 'survival' ? mob : Math.min(6, times.length) }
 }

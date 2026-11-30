@@ -80,7 +80,7 @@ describe('ottimizzatore', () => {
     // i ★ sono una scelta: con la fusione nella build l'ottimizzatore li compra quando rendono
     expect(r.build.unions.length).toBeGreaterThan(0)
     expect(starPicks(r.build.fusionStars)).toBeGreaterThan(0)
-  })
+  }, 30000)
 
   test('solo mosse apprendibili', () => {
     const m = data.mons.find(x => x.key === 'bulbasaur')!

@@ -1,6 +1,8 @@
 import { BLESSINGS, PORYGON, PROJECTILES_DOUBLE_AT } from '../../data/blessings'
 import { MAP_SOURCE, domeZones, mapModsOf, resolveBuild } from './mapmods'
+import { PASSIVE_RUNTIME } from '../../data/passive-runtime'
 import { RUNTIME_EFFECTS } from '../../data/runtime-effects'
+import type { RuntimeClass } from '../../data/runtime-effects'
 import { specialEffects } from '../../data/special-effects'
 import { ENDGAME_LEVEL, computeBaseStats, growthStage, lineStatsMon } from './stats'
 import type { BlessingZone, Build, GameData, ItemDef, Mod, Mon, Objective, PassiveDef, PkType, RelicDef, SpeciesExtra, StatBlock, StatKey, VitaminDef } from './types'
@@ -347,8 +349,8 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   const sources: Source[] = []
   const ix = lookupOf(data)
   /** Effetto a runtime classificato (data/runtime-effects.ts): voce nella sua categoria; true se classificato. */
-  const runtime = (key: string): boolean => {
-    const rc = RUNTIME_EFFECTS[key]
+  const runtime = (key: string, table: Readonly<Record<string, RuntimeClass>> = RUNTIME_EFFECTS): boolean => {
+    const rc = table[key]
     if (!rc) return false
     const what = rc.reason ?? rc.note
     if (rc.kind === 'unmodeled') unmodeled.push({ source: key, reason: what })
@@ -386,7 +388,9 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
       // Gruppo della passiva (gioco): i suoi mods più quelli legati alla specie (forme di Johto, passiva + specie).
       const extras = (ix.extras.get(mon.key) ?? []).filter(e => !e.passive || e.passive === passive.key)
       const mods = [...passive.mods, ...extras.flatMap(e => e.mods)]
-      sources.push({ key: passive.key, copies: 1, mods, unmodeledReason: passiveReason(passive), group: 1 })
+      // effetti a runtime della passiva: data/passive-runtime.ts (valutati in passives.ts)
+      const classified = runtime(passive.key, PASSIVE_RUNTIME)
+      sources.push({ key: passive.key, copies: 1, mods, unmodeledReason: classified ? null : passiveReason(passive), group: 1 })
       if (extras.some(e => e.rain?.length)) unmodeled.push({ source: passive.key, reason: REASON_RAIN })
       for (const t of Object.keys(passive.typeBoost ?? {}) as PkType[]) typeBoost[t] = (typeBoost[t] ?? 0) + (passive.typeBoost![t] ?? 0)
       if (passive.dmgTaken !== undefined) dmgTaken *= passive.dmgTaken

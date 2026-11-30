@@ -13,13 +13,13 @@
 export type RuntimeKind = 'modelled' | 'estimate' | 'neutral' | 'economy' | 'unmodeled'
 export interface RuntimeClass { kind: RuntimeKind; note: string; reason?: string; rest?: string }
 
-const ULT = 'la Ultimate non è simulata'
 const ALLIES = 'gli Alfa di supporto (alleati) non sono simulati'
 const SLIDE = 'scivolata e salti non sono simulati'
 const LEVELUP = 'dipende dal ritmo dei livelli durante la partita, non simulato'
 const POSITION = 'dipende dalla posizione dei nemici rispetto a te, non simulata'
 const EVENTS = 'Alfa, Dominanti, Invocatori ed eventi del direttore non sono simulati'
-const NO_DMG = 'il danno di questo effetto non è nei dati estratti'
+/** Come il motore stima la Ultimate (data/ultimate.ts). */
+const ULT_EST = 'Ultimate stimata: quella del primo tipo, carica dal tempo e dalle bajas comuni'
 
 export const RUNTIME_EFFECTS: Readonly<Record<string, RuntimeClass>> = {
   // ── Strumenti senza mods (effetti condizionali) ──
@@ -64,8 +64,8 @@ export const RUNTIME_EFFECTS: Readonly<Record<string, RuntimeClass>> = {
   'silph-scope': { kind: 'estimate', note: 'ogni 6 s marca il nemico più forte: ×(1 + 0,4 per copia) su di lui' },
   'max-revive': { kind: 'modelled', note: 'rinasci una volta con il 60% dei PS' },
   'tm-case': { kind: 'unmodeled', note: 'mosse fino al livello 10 e fusioni fino a ★6', reason: 'il motore usa il tetto senza Estuche MT (livello 8, ★5)' },
-  'old-amber': { kind: 'unmodeled', note: 'un Aerodactyl in picchiata con la Ultimate e ogni 25 s', reason: NO_DMG },
-  'poke-flute': { kind: 'unmodeled', note: 'Ultimate più rapida; dopo, mosse ricaricate e +30% velocità d\'attacco 6 s', reason: ULT },
+  'old-amber': { kind: 'estimate', note: 'un Aerodactyl in picchiata (40 × (1 + 0,09 L) ad area) ogni 25 s e a ogni Ultimate', rest: 'stordimento della picchiata non valutato' },
+  'poke-flute': { kind: 'estimate', note: `Ultimate ×1,25 più rapida; dopo, mosse ricaricate e +30% velocità d'attacco 6 s (${ULT_EST})` },
   'love-ball': { kind: 'estimate', note: '5% per copia di incantare; gli incantati ricevono ×1,15', rest: 'colpo più debole degli incantati e Furia Dragón non valutati' },
   'level-ball': { kind: 'modelled', note: '×(1 + min(0,25, 0,005 × livello)) per copia' },
   'friend-ball': { kind: 'unmodeled', note: '×1,06 per Alfa di supporto', reason: ALLIES },
@@ -82,7 +82,7 @@ export const RUNTIME_EFFECTS: Readonly<Record<string, RuntimeClass>> = {
   'ice-stone': { kind: 'estimate', note: 'un congelato o raffreddato che muore: schegge di Ghiaccio ad area' },
   'clear-bell': { kind: 'estimate', note: 'ogni 15 s recuperi il 75% dei PS persi negli ultimi 6 s e un\'onda di Fuoco ad area' },
   'heavy-ball': { kind: 'modelled', note: '×(1 + min(0,3, (PS − 100) / 2500)) per copia' },
-  'rainbow-wing': { kind: 'modelled', note: 'una volta per zona rinasci con il 50% dei PS e 3 s di invulnerabilità', rest: 'danno delle fiamme della rinascita non valutato' },
+  'rainbow-wing': { kind: 'estimate', note: 'una volta per zona rinasci con il 50% dei PS e 3 s di invulnerabilità; le fiamme ((40 + 6 L) × zona, Fuoco) colpiscono le ondate intorno' },
   'lum-berry': { kind: 'estimate', note: 'ogni 30 s, se ti mancano PS, ti cura il 12%' },
   'lure-ball': { kind: 'estimate', note: '+2% danno per élite sconfitta fino alla fine della zona (al più +20%)' },
   'bicycle': { kind: 'modelled', note: '+1% danno ogni 2% di velocità in più (fino a ×1,35 per copia)' },
@@ -92,12 +92,12 @@ export const RUNTIME_EFFECTS: Readonly<Record<string, RuntimeClass>> = {
   'burn-heal': { kind: 'unmodeled', note: 'i bruciati contagiano la bruciatura ai vicini', reason: 'contagio tra nemici vicini non simulato' },
   'fresh-water': { kind: 'unmodeled', note: 'la cura in eccesso diventa un getto d\'Acqua', reason: 'dipende dalla cura in eccesso a PS pieni, non simulata' },
   'iron-ball': { kind: 'unmodeled', note: 'onda sismica atterrando o scivolando', reason: SLIDE },
-  'lustrous-orb': { kind: 'unmodeled', note: 'ogni 8 s una grieta che attira e scoppia', reason: NO_DMG },
-  'silver-wing': { kind: 'unmodeled', note: 'ogni 5 s una raffica che colpisce e allontana', reason: 'raffica a corto raggio: bersagli vicini non simulati' },
-  'sun-stone': { kind: 'unmodeled', note: 'ogni 6 s un raggio solare sul nemico più forte', reason: NO_DMG },
+  'lustrous-orb': { kind: 'estimate', note: 'ogni 8 s una grieta che attira e scoppia: 30 × (1 + 0,08 L) Drago ad area' },
+  'silver-wing': { kind: 'estimate', note: 'ogni 5 s una raffica intorno (6 m): 22 × (1 + 0,08 L) Volante ad area' },
+  'sun-stone': { kind: 'estimate', note: 'ogni 6 s un raggio solare sul più forte e intorno: 60 × copie × (1 + 0,09 L) Fuoco, brucia (70%)' },
   'smoke-ball': { kind: 'unmodeled', note: 'colpo ricevuto: 25% di diventare invisibile 1,5 s', reason: 'invisibilità: i nemici che perdono il bersaglio non sono simulati' },
   'bright-powder': { kind: 'unmodeled', note: 'schivata: +15% velocità 1,5 s', reason: 'la velocità di movimento non entra nella simulazione' },
-  'soul-dew': { kind: 'unmodeled', note: 'Ultimate più rapida', reason: ULT },
+  'soul-dew': { kind: 'estimate', note: `Ultimate ×1,4 più rapida (${ULT_EST})` },
   'dragon-scale': { kind: 'unmodeled', note: 'reazioni elementali ×1,3 (+0,3 per copia in più)', reason: 'reazioni elementali tra stati non simulate' },
   'master-ball': { kind: 'neutral', note: 'cattura garantita negli Incontri Selvatici', reason: 'catture negli Incontri Selvatici' },
   'big-nugget': { kind: 'economy', note: 'Poké Ball −8% per copia (fino a −40%)' },
@@ -115,7 +115,7 @@ export const RUNTIME_EFFECTS: Readonly<Record<string, RuntimeClass>> = {
   'u-scale': { kind: 'modelled', note: 'il primo colpo ogni 8 s è dimezzato' },
   'u-storm': { kind: 'modelled', note: 'ogni 5 s un fulmine sul nemico più resistente (30% di paralisi)' },
   'u-heart': { kind: 'modelled', note: 'sotto il 35% dei PS uno scudo del 20% dei PS (ogni 40 s)' },
-  'u-hourglass': { kind: 'unmodeled', note: 'Ultimate più rapida', reason: ULT },
+  'u-hourglass': { kind: 'estimate', note: `Ultimate ×1,15 più rapida (${ULT_EST})` },
   'u-horn': { kind: 'estimate', note: 'élite sconfitta: onda ad area' },
   'u-clover': { kind: 'economy', note: 'Poké Ball −12%' },
   'u-dew': { kind: 'unmodeled', note: 'sconfiggendo un Alfa, Dominante o Invocatore recuperi il 30% dei PS', reason: EVENTS },
@@ -126,27 +126,27 @@ export const RUNTIME_EFFECTS: Readonly<Record<string, RuntimeClass>> = {
   'r-aegis': { kind: 'modelled', note: 'ogni 12 s uno scudo del 12% dei PS' },
   'r-lantern': { kind: 'estimate', note: 'ogni baja: 10% di una fiamma ad area' },
   'r-comet': { kind: 'unmodeled', note: 'salendo di livello cadono 5 stelle', reason: LEVELUP },
-  'e-crown': { kind: 'modelled', note: 'jefes ×1,25', rest: 'accumuli per jefe/Alfa sconfitto non valutati (eventi non simulati)' },
+  'e-crown': { kind: 'estimate', note: 'jefes ×1,25; +5% per Alfa, Dominante, Invocatore o jefe sconfitto nella zona (al più +30%), dagli orari degli eventi del direttore per modalità e difficoltà (Speedrun: nessuno)' },
   'e-prism': { kind: 'estimate', note: 'i critici lanciano 2 raggi al 35% del colpo su altri nemici' },
   'e-clock': { kind: 'estimate', note: 'ogni 15 s i nemici vicini (non jefes) si fermano 1,5 s' },
   'e-volcano': { kind: 'estimate', note: 'un bruciato che muore esplode ad area e brucia' },
   'e-swarm': { kind: 'unmodeled', note: '+1% danno ogni 8 nemici vicini', reason: POSITION },
   'l-heart': { kind: 'economy', note: 'Grietas sempre Rare o meglio e 4 Reliquie tra cui scegliere' },
   'l-star': { kind: 'modelled', note: 'ogni 10 s una stella cadente ad area sul gruppo più denso' },
-  'l-dragon': { kind: 'modelled', note: 'una volta per zona un colpo letale ti lascia al 40% dei PS con 3 s di invulnerabilità', rest: 'danno dell\'onda di drago non valutato' },
+  'l-dragon': { kind: 'estimate', note: 'una volta per zona un colpo letale ti lascia al 40% dei PS con 3 s di invulnerabilità; l\'onda di drago (100 × (1 + 0,1 L)) colpisce le ondate intorno' },
   'c-die': { kind: 'modelled', note: '+1% critico ogni 10 di fortuna (fino a +12%)' },
   'c-moss': { kind: 'modelled', note: '×1,02 per punto di rigenerazione (fino a ×1,16)' },
   'c-knuckle': { kind: 'unmodeled', note: 'nemici a meno di 4 m ×1,1', reason: POSITION },
   'u-mirror': { kind: 'estimate', note: 'schivata: un lampo ad area sull\'attaccante (al più 2 al secondo)' },
   'u-venom': { kind: 'estimate', note: 'un avvelenato che muore passa il veleno a 3 vicini' },
-  'u-mask': { kind: 'unmodeled', note: 'dopo la Ultimate ×1,25 per 8 s', reason: ULT },
+  'u-mask': { kind: 'estimate', note: `dopo la Ultimate ×1,25 per 8 s (${ULT_EST})` },
   'r-lens': { kind: 'unmodeled', note: 'nemici a più di 9 m ×1,2', reason: POSITION },
   'r-scythe': { kind: 'estimate', note: 'nemici sotto il 35% dei PS ×1,25' },
   'r-frost': { kind: 'unmodeled', note: 'con lo scudo chi ti colpisce si raffredda; quando lo scudo si rompe una nova di ghiaccio', reason: 'dipende da quando lo scudo si rompe, non simulato' },
   'e-whistle': { kind: 'unmodeled', note: 'Alfa di supporto più forti; ×1,07 per alleato', reason: ALLIES },
   'e-cyclone': { kind: 'modelled', note: 'ogni 5 s un ciclone di 3 s che colpisce 4 volte al secondo ad area' },
   'e-twin': { kind: 'estimate', note: '10% che un colpo si ripeta a metà danno (al più 8 al secondo)' },
-  'l-clock': { kind: 'estimate', note: 'ogni 15 s le mosse si ricaricano', rest: 'carica della Ultimate non valutata (Ultimate non simulata)' },
+  'l-clock': { kind: 'estimate', note: 'ogni 15 s le mosse si ricaricano e la Ultimate prende +20% di carica' },
   'l-chalice': { kind: 'modelled', note: '×1,01 ogni 5 di fortuna (fino a ×1,5)' },
   'l-abyss': { kind: 'estimate', note: 'remata i nemici comuni sotto il 12% dei PS; ogni remate +1% danno per 6 s (fino a +25%)' },
 }

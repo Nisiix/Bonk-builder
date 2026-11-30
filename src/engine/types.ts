@@ -262,6 +262,11 @@ export interface Build {
   map?: string
   /** Livello di difficoltà della partita (`tier` di GameData.difficulties). Assente = Normale (0). */
   difficulty?: number
+  /**
+   * Zona (1–4, 4 = santuario) in cui si valuta la build: il moltiplicatore del danno della zona del gioco vale per la
+   * Ultimate e i colpi periodici delle passive. Assente = fine partita (zona 3). Lo usa la corsa a tratti dello Speedrun.
+   */
+  zone?: number
   /** Laboratorio al massimo: i potenziamenti con statistica si sommano alla base. */
   labMax?: boolean
   /** Livello ★ delle fusioni (chiave dell'Unione "a+b" → 1–5; assente = ★1). Ogni ★ in più costa una scelta di livello. */

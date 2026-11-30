@@ -91,6 +91,8 @@ export interface DpsCtx {
   monTypes?: PkType[]
   /** Passiva Adattabilità: STAB ×1,5625, anche sulle mosse Normale. */
   adaptability?: boolean
+  /** Passiva Cromolente: i colpi poco efficaci (efficacia tra 0 e 1) fanno danno normale. */
+  tinted?: boolean
   /** Livello delle mosse (predefinito MOVE_LEVEL, il massimo del gioco). */
   moveLevel?: number
   /** Moltiplicatore in più su tutto il danno (es. `eliteDamage` contro élite e jefes). */
@@ -264,21 +266,23 @@ export function critFactor(s: StatBlock, critBonus = 0): number {
 // Cache per tabella dei tipi e per elenco di nemici (entrambi immutabili): la stessa mix con un'altra tabella non riusa i valori.
 const mixCache = new WeakMap<GameData['typeChart'], WeakMap<EnemyMix[], Map<string, [number, number]>>>()
 /** Parti dell'efficacia media sotto e sopra 1 (la seconda prende `superEffective`). */
-function mixSplit(attack: PkType, mix: EnemyMix[], chart: GameData['typeChart']): [number, number] {
+function mixSplit(attack: PkType, mix: EnemyMix[], chart: GameData['typeChart'], tinted = false): [number, number] {
   let byMix = mixCache.get(chart)
   if (!byMix) { byMix = new WeakMap(); mixCache.set(chart, byMix) }
   let byType = byMix.get(mix)
   if (!byType) { byType = new Map(); byMix.set(mix, byType) }
-  let v = byType.get(attack)
+  const key = tinted ? `${attack}!` : attack
+  let v = byType.get(key)
   if (!v) {
     let lo = 0, hi = 0
     for (const e of mix) {
-      const c = typeEffectiveness(attack, e.types, chart)
+      const raw = typeEffectiveness(attack, e.types, chart)
+      const c = tinted && raw > 0 && raw < 1 ? 1 : raw
       if (c > 1) hi += e.w * c
       else lo += e.w * c
     }
     v = [lo, hi]
-    byType.set(attack, v)
+    byType.set(key, v)
   }
   return v
 }
@@ -286,11 +290,12 @@ function mixSplit(attack: PkType, mix: EnemyMix[], chart: GameData['typeChart'])
 /** Efficacia del tipo d'attacco contro i bersagli del contesto (con `superEffective` sui colpi superefficaci). */
 function effectiveness(type: PkType, s: StatBlock, ctx: DpsCtx): number {
   if (ctx.enemyMix) {
-    const [lo, hi] = mixSplit(type, ctx.enemyMix, ctx.typeChart)
+    const [lo, hi] = mixSplit(type, ctx.enemyMix, ctx.typeChart, ctx.tinted)
     return lo + hi * s.superEffective
   }
   if (ctx.targetTypes) {
-    const chart = typeEffectiveness(type, ctx.targetTypes, ctx.typeChart)
+    const raw = typeEffectiveness(type, ctx.targetTypes, ctx.typeChart)
+    const chart = ctx.tinted && raw > 0 && raw < 1 ? 1 : raw
     return (chart > 1 ? s.superEffective : 1) * chart
   }
   return 1

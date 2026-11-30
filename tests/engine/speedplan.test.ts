@@ -55,10 +55,12 @@ describe('Speedrun col farm: scala della build', () => {
 describe('Speedrun col farm: quanto farmare', () => {
   const data = farmFixture()
   const p = speedPlan(data, farmBuild, 4, 6)!
-  test('il piano sveglia il primo guardiano dopo un po\' di farm, non subito né all\'ultimo', () => {
+  // con la Ultimate (che a livello basso pesa molto) in questa mappa piccola farmare il primo minuto non paga più:
+  // il piano può svegliare il primo guardiano appena arriva, mai all'ultimo
+  test('il piano sveglia il primo guardiano non all\'ultimo', () => {
     expect(p).not.toBeNull()
     const a = p.legs[0]!
-    expect(a.wakeSec).toBeGreaterThan(a.travelSec)
+    expect(a.wakeSec).toBeGreaterThanOrEqual(a.travelSec)
     expect(a.wakeSec).toBeLessThan(FARM_MAX)
     expect(p.legs).toHaveLength(3)
     expect(p.totalSec).toBeCloseTo(p.legs.at(-1)!.endSec + p.sanctuarySec + p.legendarySec, 6)
@@ -69,7 +71,6 @@ describe('Speedrun col farm: quanto farmare', () => {
     const none = at(0)!, some = at(FARM_STEP)!, lots = at(5 * FARM_STEP)!
     expect(some.legs[0]!.fightSec).toBeLessThan(none.legs[0]!.fightSec)
     expect(lots.legs[0]!.fightSec).toBeLessThanOrEqual(some.legs[0]!.fightSec)
-    expect(some.totalSec).toBeLessThan(none.totalSec)
     expect(lots.totalSec).toBeGreaterThan(some.totalSec)
     // l'ottimo del piano non è peggiore di nessuna di queste corse
     for (const q of [none, some, lots]) expect(p.totalSec).toBeLessThanOrEqual(q.totalSec + 1e-9)

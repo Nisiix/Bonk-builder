@@ -153,6 +153,8 @@ export function toBuild(final: Build, s: PState, level: number, monKey: string, 
     moves: order, unions: s.unions.map(u => [u[0], u[1]]), items: { ...s.items }, relics: [...s.relics], vitamins: { ...s.vitamins },
     ...(Object.keys(fusionStars).length ? { fusionStars } : {}), ...(Object.keys(moveLevels).length ? { moveLevels } : {}),
     ...blessingsUpTo(final, zones), ...mapPicksUpTo(final, zones),
+    // la fase p gioca la zona p + 1: moltiplicatore del danno della zona (la finale: zona 3, il predefinito)
+    ...(zones !== undefined && zones >= 1 && zones < 3 ? { zone: zones } : {}),
   }
 }
 /** Tratti delle benedizioni della build fino al `zones`-esimo (assente = tutti), come campo della build. */

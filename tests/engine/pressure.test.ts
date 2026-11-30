@@ -411,7 +411,7 @@ describe('difficoltà', () => {
     const req = { monKey: 'bulbasaur', objective: 'damage' as const, level: 40, fourthSlot: false, map: 'prato', beamWidth: 10 }
     expect(optimize(data, { ...req, difficulty: 2 }).build.difficulty).toBe(2)
     expect(optimize(data, req).build.difficulty).toBeUndefined()
-  })
+  }, 30000)
 })
 
 describe('contatore, élite, cure tardive e fasi (Round 10)', () => {

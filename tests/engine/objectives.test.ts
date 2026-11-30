@@ -134,7 +134,9 @@ describe('fusioni nella build (gioco)', () => {
     const fused: Build = { ...plain, unions: [['razor-leaf', 'solar-beam']] }
     const s = buildStats(fused, data, 'damage')!
     const ctx = { typeChart: data.typeChart, monTypes: ['normal' as const], adaptability: false, dmgMul: s.eliteDamage, archetypes: data.archetypes, single: true }
-    expect(evaluate(fused, data, 'damage').axes.dps).toBeCloseTo(fusionDps(fu1, mv('razor-leaf'), mv('solar-beam'), s, ctx) + moveDps(mv('tackle'), s, ctx))
+    // la Ultimate (uguale con o senza mosse) si toglie con la stessa build senza mosse
+    const ult = evaluate({ ...fused, moves: [], unions: [] }, data, 'damage').axes.dps
+    expect(evaluate(fused, data, 'damage').axes.dps - ult).toBeCloseTo(fusionDps(fu1, mv('razor-leaf'), mv('solar-beam'), s, ctx) + moveDps(mv('tackle'), s, ctx))
   })
   test('la stessa fusione non si crea due volte (tranne la glitch); mossa in due Unioni rifiutata', () => {
     const d: GameData = { ...data, moves: [...data.moves, { ...mv('razor-leaf'), key: 'razor-2' }, { ...mv('solar-beam'), key: 'solar-2' }] }
@@ -165,10 +167,12 @@ describe('assi del punteggio', () => {
   test('sulla mappa i boss contano per il DPS, tutti i nemici per le ondate', () => {
     // prato: boss squirtle (Acqua), nemici Planta/Veleno e Acqua; Ascuas (Fuoco) è poco efficace sui boss
     const fire: Build = { ...plain, moves: ['ember'], map: 'prato' }
-    const r = evaluate(fire, data, 'damage')
-    const neutral = evaluate({ ...fire, map: undefined }, data, 'damage')
-    expect(r.axes.dps / neutral.axes.dps).toBeCloseTo(0.8)
-    expect(r.axes.clear / neutral.axes.clear).toBeGreaterThan(0.8)
+    // senza la Ultimate (la stessa build senza mosse): solo Ascuas
+    const moves = (b: Build) => { const r = evaluate(b, data, 'damage').axes, u = evaluate({ ...b, moves: [] }, data, 'damage').axes; return { dps: r.dps - u.dps, clear: r.clear - u.clear } }
+    const r = moves(fire)
+    const neutral = moves({ ...fire, map: undefined })
+    expect(r.dps / neutral.dps).toBeCloseTo(0.8)
+    expect(r.clear / neutral.clear).toBeGreaterThan(0.8)
   })
 })
 

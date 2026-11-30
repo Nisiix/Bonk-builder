@@ -108,6 +108,22 @@ const empty = (): PState => ({ moves: {}, unions: [], stars: {}, items: {}, reli
 const pickPart = (s: PState): PickPart => ({ moves: s.moves, unions: s.unions, stars: s.stars, vitamins: s.vitamins })
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+/**
+ * Un salto di più livelli della stessa mossa, vitamina o ★ (la golosa lo sceglie per guadagno medio) diventa una
+ * scala di passi da una scelta: con un budget a metà del salto si prende la parte che ci sta, non il passo prima.
+ */
+function unitSteps(a: PickPart, b: PickPart): PickPart[] {
+  for (const f of ['moves', 'vitamins', 'stars'] as const) {
+    const ka = a[f] as Record<string, number>, kb = b[f] as Record<string, number>
+    const diff = Object.keys(kb).filter(k => kb[k] !== ka[k])
+    if (diff.length !== 1 || !(diff[0]! in ka) || !same({ ...b, [f]: ka }, a)) continue
+    const k = diff[0]!, out: PickPart[] = []
+    for (let v = ka[k]! + 1; v <= kb[k]!; v++) out.push({ ...a, [f]: { ...ka, [k]: v } })
+    return out
+  }
+  return [b]
+}
+
 /** Scala della build `final` (in cache per build). */
 const ladders = new WeakMap<GameData, Map<string, Ladder>>()
 export function ladderOf(data: GameData, final: Build, slots: number): Ladder {
@@ -149,7 +165,7 @@ export function ladderOf(data: GameData, final: Build, slots: number): Ladder {
     const a = seq[i - 1]!, b = seq[i]!
     if (!same(a.items, b.items)) out.items.push({ items: b.items, n: sum(b.items) })
     else if (!same(a.relics, b.relics)) out.relics.push(b.relics)
-    else out.picks.push({ part: pickPart(b), picks: picksOf({ ...b, items: {}, relics: [] }), unions: b.unions.length })
+    else for (const part of unitSteps(pickPart(a), pickPart(b))) out.picks.push({ part, picks: picksOf({ ...part, items: {}, relics: [] }), unions: part.unions.length })
   }
   byBuild.set(key, out)
   return out
@@ -203,9 +219,9 @@ export interface BlessingCost { extraSec: number; minWake: number }
  * Build e ingresso della simulazione per lo stato della scala al livello `level` (in cache). `zones`: tratti delle
  * benedizioni già presi (assente = tutti).
  */
-function inputAt(ctx: Ctx, s: PState, level: number, zones?: number) {
+function inputAt(ctx: Ctx, s: PState, level: number, zones?: number, zone?: number) {
   const form = formAt(ctx.data, ctx.mon, level).key
-  const build = toBuild(ctx.final, s, level, form, zones)
+  const build: Build = { ...toBuild(ctx.final, s, level, form, zones), ...(zone ? { zone } : {}) }
   const key = JSON.stringify(build)
   if (ctx.inputs.has(key)) return ctx.inputs.get(key)!
   const p = pressureInputOf(build, ctx.data, 'speed')
@@ -223,7 +239,7 @@ function now(ctx: Ctx, e: Econ, zone: number, t: number, fight = false) {
   const level = levelFromXp(e.xp)
   // la build per i prezzi: quella del budget prima degli acquisti (fortuna, Pepite, Zahorí, Trifoglio)
   const unions = Math.min(MAX_UNIONS, zone + 1), relics = Math.min(3, zone + 1)
-  const before = inputAt(ctx, walkLadder(ctx.ladder, { level, balls: e.bought + freeAt(e, t), relics, unions }, ctx.itemsCap), level, zones)
+  const before = inputAt(ctx, walkLadder(ctx.ladder, { level, balls: e.bought + freeAt(e, t), relics, unions }, ctx.itemsCap), level, zones, zone + 1)
   if (before) {
     const c = chestParams(before.build, ctx.data, before.stats)
     const here = Math.floor(reach(e, t) * (e.chests + (zone > 0 ? DOWSING_CHESTS * c.dowsing : 0)) + 1e-9)
@@ -231,7 +247,7 @@ function now(ctx: Ctx, e: Econ, zone: number, t: number, fight = false) {
     e.spent += n.spent; e.bought += n.count; e.boughtZone += n.count
   }
   const budget: RunBudget = { level, balls: e.bought + freeAt(e, t), relics, unions }
-  return { budget, at: inputAt(ctx, walkLadder(ctx.ladder, budget, ctx.itemsCap), level, zones) }
+  return { budget, at: inputAt(ctx, walkLadder(ctx.ladder, budget, ctx.itemsCap), level, zones, zone + 1) }
 }
 
 /** Raccoglie i KO di un pezzo di corsa nell'economia (oro ed esperienza con le statistiche della build). */
@@ -310,7 +326,7 @@ function sanctuary(ctx: Ctx, e: Econ, legs: SpeedLeg[]): void {
   const budget: RunBudget = { level, balls: e.bought + e.free, relics: 3, unions: MAX_UNIONS }
   const s = walkLadder(ctx.ladder, budget, ctx.itemsCap)
   if (ctx.complete && !(level >= ctx.final.level && same(s, ctx.top))) return
-  const at = ctx.complete ? inputAt(ctx, s, ctx.final.level) : inputAt(ctx, s, level)
+  const at = ctx.complete ? inputAt(ctx, s, ctx.final.level, undefined, 4) : inputAt(ctx, s, level, undefined, 4)
   if (!at) return
   const end = legs[legs.length - 1]!.endSec
   let walk = 0, fight = 0
@@ -341,7 +357,7 @@ function plan(data: GameData, final: Build, slots: number, itemsCap: number, com
     ladder: ladderOf(data, final, slots), itemsCap, size: mapSize(data, final.map), inputs: new Map(), best: null, complete,
     ...(fixed ? { fixed } : {}), ...(bless ? { bless } : {}),
   }
-  const first = inputAt(ctx, walkLadder(ctx.ladder, { level: 1, balls: 0, relics: 1, unions: 1 }, itemsCap), 1, 0)
+  const first = inputAt(ctx, walkLadder(ctx.ladder, { level: 1, balls: 0, relics: 1, unions: 1 }, itemsCap), 1, 0, 1)
   if (!first) return null
   zoneFrom(ctx, 0, runStart(first.input), { gold: 0, spent: 0, bought: 0, boughtZone: 0, free: 0, xp: 0, kills: 0, chests: 0, freeZone: 0, sweep: 0 }, 0, [])
   return ctx.best
