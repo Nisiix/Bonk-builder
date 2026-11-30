@@ -2,8 +2,8 @@ import { describe, test, expect } from 'vitest'
 import { KO_LOW_SHARE, chestCost, foldZones, levelFromXp } from '../../src/engine/economy'
 import type { ZonePart } from '../../src/engine/economy'
 import { DEATH_PENALTY, evaluate } from '../../src/engine/objectives'
-import { speedPlan, withSpeedPlan } from '../../src/engine/speedplan'
-import { MAX_ITEM_COPIES, MOVE_SLOTS_WITH_LAB, buildPicks, levelUps, optimize } from '../../src/engine/optimizer'
+import { growthRun, speedPlan, withSpeedPlan } from '../../src/engine/speedplan'
+import { MAX_ITEM_COPIES, MOVE_SLOTS_WITH_LAB, buildPicks, levelUps, optimize, phaseOpts } from '../../src/engine/optimizer'
 import { PHASE_HELP, formAt, planPhases } from '../../src/engine/phases'
 import type { BuildPhase } from '../../src/engine/phases'
 import type { Build, GameData, Mon } from '../../src/engine/types'
@@ -71,6 +71,20 @@ describe('economia zona per zona', () => {
 
 describe('fasi della build', () => {
   const req = { monKey: 'bulbasaur', level: 40, fourthSlot: true, labMax: true, map } as const
+  test('KO: livelli delle fasi dalla partita con la build che cresce (basso dell\'intervallo)', () => {
+    const q = { ...req, objective: 'damage' as const }
+    const r = optimize(farmData, q)
+    const g = growthRun(farmData, r.build, MOVE_SLOTS_WITH_LAB, MAX_ITEM_COPIES, farmData.director!.stageSeconds)
+    expect(g).not.toBeNull()
+    expect(g!.legs.map(l => l.level)).toEqual([...g!.legs.map(l => l.level)].sort((a, b) => a - b))
+    const ph = planPhases(farmData, r.build, 'damage', MOVE_SLOTS_WITH_LAB, MAX_ITEM_COPIES, phaseOpts(farmData, q, MOVE_SLOTS_WITH_LAB))
+    const low = (xp: number) => Math.min(r.build.level, levelFromXp(xp * KO_LOW_SHARE))
+    expect(ph.phases[0]!.level).toBeLessThanOrEqual(low(g!.legs[0]!.xp!))
+    expect(ph.reached).toBe(levelFromXp(g!.xp! * KO_LOW_SHARE))
+    // la build di fine fase giocata da subito darebbe un livello almeno uguale
+    const old = planPhases(farmData, r.build, 'damage', MOVE_SLOTS_WITH_LAB, MAX_ITEM_COPIES)
+    expect(old.phases[0]!.level).toBeGreaterThanOrEqual(ph.phases[0]!.level)
+  }, 120000)
   for (const objective of ['damage', 'speed', 'survival'] as const) {
     test(`${objective}: Inizio ⊆ Metà ⊆ build finale, nei budget delle zone`, () => {
       // Speedrun col farm: con le ondate della fixture di base nessuna corsa arriva alla vittoria (vedi farmFixture)

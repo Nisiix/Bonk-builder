@@ -20,7 +20,7 @@
  * - Forma: le evoluzioni della partita ai livelli di Mon.evoLevels (dal roster del gioco o dalla specie).
  */
 import { FUSION_MAX_STARS } from './combat'
-import { foldZones } from './economy'
+import { KO_LOW_SHARE, foldZones, levelFromXp } from './economy'
 import type { EconomyParts, ZoneEconomy, ZonePart } from './economy'
 import { collectEffects } from './effects'
 import { translate } from './i18n'
@@ -30,6 +30,7 @@ import { mapNotes } from './mapchoices'
 import { mapPicksUpTo } from './mapmods'
 import type { LearnOpts } from './learn'
 import { MOVE_LEVEL } from './stats'
+import type { SpeedPlan } from './speedplan'
 import type { Build, GameData, Mon, Objective } from './types'
 
 export type PhaseKey = 'inizio' | 'meta' | 'fine'
@@ -332,7 +333,14 @@ function addItems(s: PState, keys: string[]): PState {
 }
 
 /** Opzioni delle fasi: mosse offerte (LearnOpts) e `hypno: false` per fasi senza mosse da dimenticare (più rapide). */
-export interface PhaseOpts extends LearnOpts { hypno?: boolean }
+export interface PhaseOpts extends LearnOpts {
+  hypno?: boolean
+  /**
+   * Partita con la build che cresce (speedplan.ts, growthRun): se c'è, livelli e Poké Ball delle fasi e il livello
+   * raggiunto vengono da lì (la build di fine fase giocata dal primo secondo li gonfia).
+   */
+  growth?: (final: Build) => SpeedPlan | null
+}
 
 /**
  * Fasi della build `final` per la modalità `objective`: Inizio e Metà partita scelte dentro la build finale con i
@@ -351,6 +359,12 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
   const cap = final.level
   const econKeys = economyItems(data, final.monKey).filter(k => !(k in final.items))
   let fold = foldZones(F.econ.parts)
+  // la partita con la build che cresce: livello (basso dell'intervallo, KO_LOW_SHARE) e Poké Ball a ogni guardiano
+  const grown = opts.growth?.(final) ?? null
+  const lowOf = (xp: number | undefined, level: number) => (xp !== undefined ? levelFromXp(xp * KO_LOW_SHARE) : level)
+  if (grown && grown.legs.length >= 2) {
+    fold = grown.legs.map(l => ({ zone: l.zone, endSec: l.endSec, kills: 0, gold: 0, bought: l.balls, free: 0, level: l.level, levelLow: lowOf(l.xp, l.level) }))
+  }
   const unlock = unlocksFor(data, mon, final, opts)
   let B0 = budgetOf(fold[0], cap, 0, slots, itemsCap, unlock), B1 = budgetOf(fold[1], cap, 1, slots, itemsCap, unlock)
   let I: PState = top, M: PState = top, extra: string[] = [], path = fold
@@ -445,7 +459,9 @@ export function planPhases(data: GameData, final: Build, objective: Objective, s
     phases[i]!.hypno = k
     phases[i]!.notes.push(`Mossa solo per questa fase: dimentica ${nameOf(data, k, 'move')} da Hypno nella zona ${i + 2} (una mossa per zona, a pagamento) per far posto alla build dopo.`)
   })
-  return { phases, reached: path.length >= 3 ? path[2]!.level : null, builds }
+  // livello raggiunto: con la partita che cresce, il basso dell'intervallo all'ingresso del santuario (stessa regola delle fasi)
+  const reached = grown ? lowOf(grown.xp, grown.level) : path.length >= 3 ? path[2]!.level : null
+  return { phases, reached, builds }
 }
 
 /** Note degli elementi della mappa scelti (Build.mapPicks) per tratto. */

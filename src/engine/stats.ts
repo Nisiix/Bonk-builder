@@ -91,10 +91,11 @@ export function growthStage(level: number, evoStage = 0, pendingEvo = false): nu
  * esperienza per livello = round(8 + 5,5 L + L^1,8), nessun tetto di livello nella partita classica (la modalità
  * senza fine moltiplica l'esperienza richiesta con la sua curva). Con l'esperienza dei nemici del gioco (Round 8,
  * vedi economy.ts) una build che sconfigge tutto e resta in ogni zona fino allo sciame finale arriva molto più in
- * alto (circa Nv. 38 già a fine zona 1 col Laboratorio al massimo): per i KO, che giocano proprio così, il livello
- * viene dalla partita stimata (punto fisso, vedi optimize con levelFromRun). Lo Speedrun non resta nelle zone e la
- * Sopravvivenza ha la sua curva: lì resta 40 (decisione del progetto). Conta per la crescita (Madurez a 24 e 44) e
- * per le scelte di livello disponibili (una per livello).
+ * alto (circa Nv. 38 già a fine zona 1 col Laboratorio al massimo, con la build che cresce: speedplan.ts, growthRun):
+ * con levelFromRun il livello viene dalla partita stimata (punto fisso, vedi optimize), per i KO al basso
+ * dell'intervallo (economy.ts, KO_LOW_SHARE) all'ingresso del santuario, per la Sopravvivenza alla morte nella
+ * modalità senza fine. Lo Speedrun usa il livello del suo piano. Conta per la crescita (Madurez a 24 e 44) e per le
+ * scelte di livello disponibili (una per livello).
  */
 export const ENDGAME_LEVEL = 40
 

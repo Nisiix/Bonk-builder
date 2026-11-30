@@ -188,6 +188,15 @@ export function altarTiers(A: number, luck: number): Record<AltarTier['key'], nu
 /** Snorlax dà una benedizione con questa probabilità (gioco). */
 export const snorlaxChance = (luck: number): number => Math.min(SNORLAX_CHANCE_MAX, SNORLAX_CHANCE * (1 + Math.max(0, luck) / 100))
 
+/**
+ * Chiavi `keys` che la build di una fase può usare (requisiti con le sue mosse e Unioni): una benedizione per mosse
+ * che la fase non ha ancora non si propone lì.
+ */
+export function phaseBlessingKeys(data: GameData, ph: { monKey: string; level: number; moves: { key: string }[]; unions: [string, string][] }, keys: string[]): string[] {
+  const ok = new Set(eligibleBlessings({ monKey: ph.monKey, level: ph.level, moves: ph.moves.map(m => m.key), unions: ph.unions, items: {}, relics: [], vitamins: {} }, data).map(b => b.key))
+  return keys.filter(k => ok.has(k))
+}
+
 /** Requisiti della build per le chiavi (gioco: classi e archetipi delle mosse del giocatore, fusioni comprese). */
 export function eligibleBlessings(build: Build, data: GameData): BlessingDef[] {
   const fused = validUnions(build, data)

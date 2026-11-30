@@ -1,13 +1,13 @@
 import { FUSION_IS_ESTIMATED, FUSION_MAX_STARS } from './combat'
 import type { Unmodeled } from './effects'
-import { CLASSIC_BLESSING_ELEMENTS, chooseBlessings, emptyAdvice, withBlessings } from './blessings'
+import { CLASSIC_BLESSING_ELEMENTS, chooseBlessings, emptyAdvice, phaseBlessingKeys, withBlessings } from './blessings'
 import type { BlessingAdvice, BlessingChoice } from './blessings'
 import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, economyOf, endlessProbe, evaluate, moveLevelOf, phasedRun, withPhasedRun, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { DeathGuide, ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
 import { planPhases } from './phases'
-import type { BuildPhase } from './phases'
-import { SPEED_PLAN_FAILED, speedBlessings, speedPhases, speedPlan, speedPlanData, speedRunAt, withSpeedPlan } from './speedplan'
+import type { BuildPhase, PhaseOpts } from './phases'
+import { SPEED_PLAN_FAILED, growthRun, speedBlessings, speedPhases, speedPlan, speedPlanData, speedRunAt, withSpeedPlan } from './speedplan'
 import type { BlessingCost, SpeedPlan } from './speedplan'
 import { learnableAt, leagueOnly } from './learn'
 import type { LearnOpts } from './learn'
@@ -807,7 +807,7 @@ export function optimize(data: GameData, req: OptimizeRequest): OptimizeResult {
   r = m.r; ph = m.ph
   const { candidates: _c, ...out } = r
   return {
-    ...out, score: withMapNotes(withBlessingNotes(out.score, out.blessings), m.advice), phases: withPhaseBlessings(ph.phases, out.blessings),
+    ...out, score: withMapNotes(withBlessingNotes(out.score, out.blessings), m.advice), phases: withPhaseBlessings(data, ph.phases, out.blessings),
     levelBasis: { requested: req.level, used: r.build.level, reached, fromRun }, mapAdvice: m.advice,
   }
 }
@@ -839,7 +839,7 @@ function withMapChoices(data: GameData, req: OptimizeRequest, slots: number, r: 
   const none = mapAdviceOf([], req.objective === 'survival', ch.counts)
   if (!ch.picks.length) return { r, ph, advice: ch.advice }
   const b = withMapPicks(r.build, ch.picks)
-  const p = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, leagueOpts(req))
+  const p = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, phaseOpts(data, req, slots))
   const run = p.builds.length === 3 ? phasedRun(b, p.builds.slice(0, 2), data, req.objective) : null
   if (!run || run.total < r.score.total - EPS) return { r, ph, advice: none }
   const score = withPhasedRun(evaluate(b, data, req.objective), run)
@@ -857,11 +857,13 @@ function withBlessingNotes(score: ScoreBreakdown, advice: BlessingAdvice | null)
 }
 
 /** Fasi con le benedizioni del loro tratto (zona 1, 2, 3; senza fine: i tratti delle fasi). */
-function withPhaseBlessings(phases: BuildPhase[], advice: BlessingAdvice | null): BuildPhase[] {
+function withPhaseBlessings(data: GameData, phases: BuildPhase[], advice: BlessingAdvice | null): BuildPhase[] {
   if (!advice) return phases
   return phases.map((p, i) => {
     const a = advice.phases[i]
-    return a ? { ...p, blessings: { keys: a.keys, count: a.count, ...(a.porygon ? { porygon: a.porygon } : {}) } } : p
+    // nelle fasi prima della finale solo le chiavi che le mosse della fase possono usare
+    const keys = p.key === 'fine' ? a?.keys : a && phaseBlessingKeys(data, p, a.keys)
+    return a ? { ...p, blessings: { keys: keys!, count: a.count, ...(a.porygon ? { porygon: a.porygon } : {}) } } : p
   })
 }
 
@@ -903,6 +905,14 @@ export function blessingsFor(data: GameData, b: Build, objective: Objective): Bl
   return ch
 }
 
+/**
+ * Opzioni delle fasi: mosse offerte (Lega) e la partita con la build che cresce (growthRun), restando in ogni zona
+ * fino allo sciame finale (stageSeconds) come nei KO.
+ */
+export function phaseOpts(data: GameData, req: OptimizeRequest, slots: number): PhaseOpts {
+  return { ...leagueOpts(req), ...(data.director ? { growth: (b: Build) => growthRun(data, b, slots, MAX_ITEM_COPIES, data.director!.stageSeconds, req.objective) } : {}) }
+}
+
 /** Fasi della build scelta, col risultato aggiornato. */
 interface Phased { r: SearchResult; phases: BuildPhase[]; reached: number | null }
 
@@ -919,7 +929,7 @@ function phasedPick(data: GameData, req: OptimizeRequest, slots: number, r: Sear
   // con più candidate l'ordine si fa con le fasi senza Hypno (la parte più cara delle fasi); la vincitrice si rifà con Hypno
   const quick = all.length > 1
   const plan = (b: Build, hypno: boolean) => {
-    const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, { ...leagueOpts(req), hypno })
+    const ph = planPhases(data, b, req.objective, slots, MAX_ITEM_COPIES, { ...phaseOpts(data, req, slots), hypno })
     // Sopravvivenza: le fasi seguono il ritmo della partita dei KO; se quella partita si ferma prima della zona 3
     // (un guardiano che la build dell'endless non batte) le fasi non dicono nulla dell'endless: build finale da subito
     const valid = ph.builds.length === 3 && (req.objective !== 'survival' || ph.phases.slice(0, 2).every(p => p.survives))
@@ -1043,7 +1053,7 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
   return {
     ...base, build, score: withMapNotes(withBlessingNotes(win.score, advice), mapAdvice), alternatives,
     steps: planSteps(data, build, win.score, req.objective, new Set(req.ownedItems ?? [])),
-    phases: withPhaseBlessings(speedPhases(data, win.p), advice),
+    phases: withPhaseBlessings(data, speedPhases(data, win.p), advice),
     levelBasis: { requested: req.level, used: build.level, reached: win.p.level, fromRun: free },
     blessings: advice, mapAdvice,
   }

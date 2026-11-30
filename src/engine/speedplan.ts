@@ -40,7 +40,7 @@ import type { AltarTier } from '../../data/blessings'
 import { DOJO_TRIAL_SEC, chooseBlessings, totemTimes, withBlessings } from './blessings'
 import type { BlessingChoice, Offer } from './blessings'
 import { MOVE_LEVEL } from './stats'
-import type { Build, GameData, Mon, StatBlock } from './types'
+import type { Build, GameData, Mon, Objective, StatBlock } from './types'
 
 /** Passo della griglia del tempo nella zona prima del guardiano, e massimo (scelte del motore). */
 export const FARM_STEP = 60
@@ -61,6 +61,8 @@ export interface SpeedLeg {
   zone: number; travelSec: number; wakeSec: number; fightSec: number; endSec: number
   /** Livello e Poké Ball aperte alla lotta; la build della lotta. */
   level: number; balls: number; build: Build
+  /** Esperienza raccolta fin qui (dopo il guardiano della zona). */
+  xp?: number
 }
 export interface SpeedPlan {
   /** Durata della corsa: zone, tragitto nel santuario e lotta col leggendario. */
@@ -74,6 +76,8 @@ export interface SpeedPlan {
   final: Build; form: string; level: number; balls: number
   /** KO della corsa (ondate durante il farm e le lotte coi guardiani). */
   kos: number
+  /** Esperienza raccolta all'ingresso del santuario. */
+  xp?: number
 }
 
 /** Parte della build che costa scelte di livello (mosse, Unioni, ★, vitamine). */
@@ -112,14 +116,17 @@ function unitSteps(a: PickPart, b: PickPart): PickPart[] {
   return [b]
 }
 
-/** Scala della build `final` (in cache per build). */
+/**
+ * Scala della build `final` (in cache per build). `order`: la modalità che ordina le aggiunte (Speedrun: lotte coi
+ * guardiani; KO e Sopravvivenza, per la partita che cresce: il loro punteggio).
+ */
 const ladders = new WeakMap<GameData, Map<string, Ladder>>()
-export function ladderOf(data: GameData, final: Build, slots: number): Ladder {
+export function ladderOf(data: GameData, final: Build, slots: number, order: Objective = 'speed'): Ladder {
   let byBuild = ladders.get(data)
   if (!byBuild) { byBuild = new Map(); ladders.set(data, byBuild) }
   // la scala non dipende dalle benedizioni (le aggiunge il piano, tratto per tratto)
   if (final.blessings || final.mapPicks) { final = { ...final }; delete final.blessings; delete final.mapPicks }
-  const key = `${slots}|${JSON.stringify(final)}`
+  const key = `${order}|${slots}|${JSON.stringify(final)}`
   const hit = byBuild.get(key)
   if (hit) return hit
   const top = stateOf(final)
@@ -128,7 +135,7 @@ export function ladderOf(data: GameData, final: Build, slots: number): Ladder {
   const unlock = mon ? unlocksFor(data, mon, final) : undefined
   const B: Budget = { level: final.level, picks: picksOf(top), items: sum(top.items), relics: top.relics.length, unions: top.unions.length, slots }
   // punteggio delle lotte che pesa quanto si resiste (le build piccole muoiono: senza, il salto della penalità decide)
-  const value = (s: PState) => { const v = scoreTotal(toBuild(final, s, final.level, final.monKey), data, 'speed', KO_SEARCH_SURVIVE); return Number.isFinite(v) ? v : -1e9 }
+  const value = (s: PState) => { const v = scoreTotal(toBuild(final, s, final.level, final.monKey), data, order, KO_SEARCH_SURVIVE); return Number.isFinite(v) ? v : -1e9 }
   let cur = empty(), curV = value(cur)
   const seq: PState[] = [cur]
   for (let guard = 0; guard < 600; guard++) {
@@ -308,7 +315,7 @@ function zoneFrom(ctx: Ctx, zone: number, run: RunState, econ: Econ, t0: number,
     now(ctx, fe, zone, w + secs, true)
     fe.free = freeAt(fe, w + secs)
     runNewZone(fr)
-    const leg: SpeedLeg = { zone, travelSec: travel, wakeSec: wake, fightSec: secs, endSec: t0 + wake + secs, level: budget.level, balls: budget.balls, build: at.build }
+    const leg: SpeedLeg = { zone, travelSec: travel, wakeSec: wake, fightSec: secs, endSec: t0 + wake + secs, level: budget.level, balls: budget.balls, build: at.build, xp: fe.xp }
     if (zone + 1 < CLASSIC_ZONES) zoneFrom(ctx, zone + 1, fr, fe, t0 + wake + secs, [...legs, leg])
     else sanctuary(ctx, fe, [...legs, leg])
   }
@@ -331,7 +338,7 @@ function sanctuary(ctx: Ctx, e: Econ, legs: SpeedLeg[]): void {
   }
   const total = end + walk + fight
   if (ctx.best && total >= ctx.best.totalSec) return
-  ctx.best = { totalSec: total, legs, sanctuarySec: walk, legendarySec: fight, final: ctx.complete ? ctx.final : { ...at.build, monKey: ctx.final.monKey }, form: at.build.monKey, level, balls: budget.balls, kos: e.kills }
+  ctx.best = { totalSec: total, legs, sanctuarySec: walk, legendarySec: fight, final: ctx.complete ? ctx.final : { ...at.build, monKey: ctx.final.monKey }, form: at.build.monKey, level, balls: budget.balls, kos: e.kills, xp: e.xp }
 }
 
 /** Il piano dello Speedrun si può fare: mappa con guardiani e lotte nei dati. */
@@ -341,14 +348,14 @@ export function speedPlanData(data: GameData, b: Pick<Build, 'map' | 'difficulty
 /** Nessuna corsa col farm arriva alla vittoria (vedi optimizer). */
 export const SPEED_PLAN_FAILED = 'Speedrun: nessuna corsa col farm (fino a 10 minuti per zona) regge ondate e guardiani fino alla vittoria; punteggio delle sole lotte, sotto ogni corsa vinta'
 
-function plan(data: GameData, final: Build, slots: number, itemsCap: number, complete: boolean, fixed?: readonly number[], bless?: BlessingCost[]): SpeedPlan | null {
+function plan(data: GameData, final: Build, slots: number, itemsCap: number, complete: boolean, fixed?: readonly number[], bless?: BlessingCost[], order: Objective = 'speed'): SpeedPlan | null {
   const mon = data.mons.find(m => m.key === final.monKey)
   if (!mon || !final.map) return null
   const tab = pressureTable(data, final.map, final.difficulty ?? DEFAULT_TIER)
   if (!tab?.guardians || !data.bossFights) return null
   const ctx: Ctx = {
-    data, tab, final, top: walkLadder(ladderOf(data, final, slots), { level: Infinity, balls: Infinity, relics: 3, unions: MAX_UNIONS }, itemsCap), mon,
-    ladder: ladderOf(data, final, slots), itemsCap, size: mapSize(data, final.map), inputs: new Map(), best: null, complete,
+    data, tab, final, top: walkLadder(ladderOf(data, final, slots, order), { level: Infinity, balls: Infinity, relics: 3, unions: MAX_UNIONS }, itemsCap), mon,
+    ladder: ladderOf(data, final, slots, order), itemsCap, size: mapSize(data, final.map), inputs: new Map(), best: null, complete,
     ...(fixed ? { fixed } : {}), ...(bless ? { bless } : {}),
   }
   const first = inputAt(ctx, walkLadder(ctx.ladder, { level: 1, balls: 0, relics: 1, unions: 1 }, itemsCap), 1, 0, 1)
@@ -368,8 +375,33 @@ export function speedPlan(data: GameData, final: Build, slots: number, itemsCap:
 }
 
 /** Corsa con i secondi di farm imposti per zona (`farm[z]`, almeno il tragitto); null se non arriva alla vittoria. */
-export function speedRunAt(data: GameData, final: Build, farm: readonly number[], slots: number, itemsCap: number, complete = false, bless?: BlessingCost[]): SpeedPlan | null {
-  return plan(data, final, slots, itemsCap, complete, farm, bless)
+export function speedRunAt(data: GameData, final: Build, farm: readonly number[], slots: number, itemsCap: number, complete = false, bless?: BlessingCost[], order: Objective = 'speed'): SpeedPlan | null {
+  return plan(data, final, slots, itemsCap, complete, farm, bless, order)
+}
+
+/**
+ * KO e Sopravvivenza: la partita con la build che cresce lungo la scala della build finale (come lo Speedrun), restando
+ * in ogni zona fino a `stay` s prima di svegliare il guardiano (KO: fino allo sciame finale). Livelli e Poké Ball delle
+ * fasi vengono da qui, non dalla build di fine fase giocata dal primo secondo. Se la corsa non regge, si riprova
+ * restando meno (GROWTH_STAYS × `stay`, come i KO che vanno prima dal guardiano); null se nessuna arriva in fondo.
+ * In cache per build.
+ */
+export const GROWTH_STAYS: readonly number[] = [59 / 60, 0.95, 0.9, 0.8, 2 / 3, 0.5, 0.3]
+const growthCache = new WeakMap<GameData, Map<string, SpeedPlan | null>>()
+export function growthRun(data: GameData, final: Build, slots: number, itemsCap: number, stay: number, order: Objective = 'damage'): SpeedPlan | null {
+  let m = growthCache.get(data)
+  if (!m) { m = new Map(); growthCache.set(data, m) }
+  const key = `${order}|${slots}|${itemsCap}|${stay}|${JSON.stringify(final)}`
+  if (m.has(key)) return m.get(key)!
+  if (m.size > 500) m.clear()
+  let out: SpeedPlan | null = null
+  for (const f of GROWTH_STAYS) {
+    const t = Math.round(stay * f)
+    out = speedRunAt(data, final, [t, t, t], slots, itemsCap, false, undefined, order)
+    if (out) break
+  }
+  m.set(key, out)
+  return out
 }
 
 const mmss = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }

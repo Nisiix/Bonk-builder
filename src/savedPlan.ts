@@ -8,7 +8,7 @@
  * e i passi ricopiano optimizer.ts, e tests/saved-plan.test.ts li confronta con optimize.
  */
 import { FUSION_IS_ESTIMATED } from './engine/combat'
-import { CLASSIC_BLESSING_ELEMENTS, adviceOf, emptyAdvice } from './engine/blessings'
+import { CLASSIC_BLESSING_ELEMENTS, adviceOf, emptyAdvice, phaseBlessingKeys } from './engine/blessings'
 import type { BlessingAdvice } from './engine/blessings'
 import { translate } from './engine/i18n'
 import { chooseMapPicks, mapAdviceOf, withMapPicks } from './engine/mapchoices'
@@ -16,7 +16,7 @@ import type { MapAdvice, MapCtx } from './engine/mapchoices'
 import { DEATH_PENALTY, PRESSURE_SOURCE, economyOf, endlessProbe, evaluate, moveLevelOf, phasedRun, scoreTotal, withPhasedRun } from './engine/objectives'
 import type { ScoreBreakdown } from './engine/objectives'
 import {
-  BLESSINGS_SOURCE, MAP_NOTES_SOURCE, MAX_ITEM_COPIES, MOVE_SLOTS, MOVE_SLOTS_WITH_LAB, OBJECTIVE_LABEL, blessingsFor, fmtPct, leagueOpts,
+  BLESSINGS_SOURCE, MAP_NOTES_SOURCE, MAX_ITEM_COPIES, MOVE_SLOTS, MOVE_SLOTS_WITH_LAB, OBJECTIVE_LABEL, blessingsFor, fmtPct, phaseOpts,
 } from './engine/optimizer'
 import type { OptimizeRequest, OptimizeResult, PlanStep } from './engine/optimizer'
 import { planPhases } from './engine/phases'
@@ -41,7 +41,7 @@ export function planFromBuild(data: GameData, req: OptimizeRequest, build: Build
   const slots = (req.fourthSlot || req.labMax) ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS
   const obj = req.objective
   if (obj === 'speed' && speedPlanData(data, build)) return speedFromBuild(data, req, build, slots, hint)
-  const ph = planPhases(data, build, obj, slots, MAX_ITEM_COPIES, leagueOpts(req))
+  const ph = planPhases(data, build, obj, slots, MAX_ITEM_COPIES, phaseOpts(data, req, slots))
   const valid = ph.builds.length === 3 && (obj !== 'survival' || ph.phases.slice(0, 2).every(p => p.survives))
   const run = valid ? phasedRun(build, ph.builds.slice(0, 2), data, obj) : null
   const base = evaluate(build, data, obj)
@@ -52,7 +52,7 @@ export function planFromBuild(data: GameData, req: OptimizeRequest, build: Build
   return {
     build, score: withMapNotes(withBlessingNotes(score, blessings), mapAdvice), alternatives: [], excluded: [],
     steps: planSteps(data, build, score, obj, new Set(req.ownedItems ?? [])),
-    phases: withPhaseBlessings(ph.phases, blessings),
+    phases: withPhaseBlessings(data, ph.phases, blessings),
     levelBasis: { requested: req.level, used: build.level, reached, fromRun: !!req.levelFromRun },
     blessings, mapAdvice, fromSaved: true,
   }
@@ -126,7 +126,7 @@ function speedFromBuild(data: GameData, req: OptimizeRequest, build: Build, slot
     return {
       build: p.final, score: withMapNotes(withBlessingNotes(score, advice), mapAdvice), alternatives: [], excluded: [],
       steps: planSteps(data, p.final, score, 'speed', new Set(req.ownedItems ?? [])),
-      phases: withPhaseBlessings(speedPhases(data, p), advice),
+      phases: withPhaseBlessings(data, speedPhases(data, p), advice),
       levelBasis: { requested: req.level, used: p.final.level, reached: p.level, fromRun: free },
       blessings: advice, mapAdvice, fromSaved: true,
     }
@@ -189,11 +189,13 @@ function withBlessingNotes(score: ScoreBreakdown, advice: BlessingAdvice | null)
   return add.length ? { ...score, unmodeled: [...score.unmodeled, ...add] } : score
 }
 
-function withPhaseBlessings(phases: BuildPhase[], advice: BlessingAdvice | null): BuildPhase[] {
+function withPhaseBlessings(data: GameData, phases: BuildPhase[], advice: BlessingAdvice | null): BuildPhase[] {
   if (!advice) return phases
   return phases.map((p, i) => {
     const a = advice.phases[i]
-    return a ? { ...p, blessings: { keys: a.keys, count: a.count, ...(a.porygon ? { porygon: a.porygon } : {}) } } : p
+    // nelle fasi prima della finale solo le chiavi che le mosse della fase possono usare
+    const keys = p.key === 'fine' ? a?.keys : a && phaseBlessingKeys(data, p, a.keys)
+    return a ? { ...p, blessings: { keys: keys!, count: a.count, ...(a.porygon ? { porygon: a.porygon } : {}) } } : p
   })
 }
 

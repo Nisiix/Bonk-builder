@@ -2,7 +2,7 @@ import { describe, test, expect } from 'vitest'
 import { ALTAR_TIERS, BLESSINGS, BLESSING_RARITY_MULT, PORYGON } from '../../data/blessings'
 import {
   CLASSIC_BLESSING_ELEMENTS, emptyAdvice,
-  altarTiers, blessingSchedule, chooseBlessings, eligibleBlessings, offerValue, pickWeights, porygonWeights, rarityDist, snorlaxChance, withBlessings,
+  altarTiers, blessingSchedule, chooseBlessings, phaseBlessingKeys, eligibleBlessings, offerValue, pickWeights, porygonWeights, rarityDist, snorlaxChance, withBlessings,
 } from '../../src/engine/blessings'
 import { reachShare, sweepSeconds } from '../../src/engine/economy'
 import { applyModGroups, blessingAmount, blessingModsOf, collectEffects, porygonModsOf } from '../../src/engine/effects'
@@ -290,5 +290,13 @@ describe('velocità: giro della mappa per raggiungere le fermate', () => {
     expect(total(at(1.5), 'altare')).toBeGreaterThan(total(at(1), 'altare'))
     const small = (v: number) => blessingSchedule(base, fixtureData, true, [0, 0, 0], { levels: [40, 40, 40], endlessSec: 1800, endlessPhaseSecs: 600 }, v)[1]!
     expect(total(small(1.5), 'snorlax')).toBeCloseTo(total(small(1), 'snorlax'), 9)
+  })
+})
+
+describe('benedizioni per fase', () => {
+  test('una fase senza mosse speciali non propone il danno speciale', () => {
+    const ph = { monKey: 'bulbasaur', level: 10, moves: [{ key: 'razor-leaf' }], unions: [] as [string, string][] }
+    expect(phaseBlessingKeys(fixtureData, ph, ['special', 'physical'])).toEqual(['physical'])
+    expect(phaseBlessingKeys(fixtureData, { ...ph, moves: [{ key: 'razor-leaf' }, { key: 'solar-beam' }] }, ['special', 'physical'])).toEqual(['special', 'physical'])
   })
 })
