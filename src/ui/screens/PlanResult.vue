@@ -10,12 +10,12 @@ import type { ScoreBreakdown } from '../../engine/objectives'
 import type { Build, Objective } from '../../engine/types'
 import type { Store } from '../../store'
 import type { Names } from '../names'
-import BuildCards from '../components/BuildCards.vue'
+import { BLESSING_ELEMENT_NAME } from '../../engine/blessings'
+import MapTake from '../components/MapTake.vue'
 import GameCode from '../components/GameCode.vue'
 import OverlayButton from '../components/OverlayButton.vue'
 import Modal from '../components/Modal.vue'
 import { gameIds } from '../../gameIds'
-import MapGuide from '../components/MapGuide.vue'
 import StatSheet from '../components/StatSheet.vue'
 import Contribution from '../components/Contribution.vue'
 import type { ContributionTone } from '../components/Contribution.vue'
@@ -123,7 +123,11 @@ const phases = computed(() => {
   // Poké Ball da aprire entro la fine di ogni fase: le copie prese fin lì (una per Poké Ball), anche quelle
   // di economia vendute dopo; non quelle aperte nella simulazione
   const got: Record<string, number> = {}
-  const list = result.value?.phases ?? []
+  const r = result.value
+  // senza fasi (nessuna stima della partita): la sola build finale come fase finale
+  const list: BuildPhase[] = r?.phases?.length ? r.phases : r ? [finalOnly(r.build)] : []
+  // elementi delle benedizioni da prendere (altari Unown, Snorlax, Dojo…), per la riga delle fasi
+  const from = (r?.blessings?.elements ?? []).filter(e => e.take && e.source !== 'porygon').map(e => BLESSING_ELEMENT_NAME[e.source])
   return list.map((p: BuildPhase, i: number) => {
     for (const [k, n] of Object.entries(p.items)) got[k] = Math.max(got[k] ?? 0, n)
     const balls = Object.values(got).reduce((a, n) => a + Math.max(0, n), 0)
@@ -139,14 +143,28 @@ const phases = computed(() => {
       { title: 'Unioni', text: p.unions.map(u => { const k = `${u[0]}+${u[1]}`; return `${names.value.union(k)} ★${p.fusionStars[k] ?? 1}` }).join(', ') },
       { title: 'Strumenti', text: items.map(([k, n]) => `${names.value.item(k)} ×${n}${eco.has(k) ? ' (economia)' : ''}`).join(', ') },
       { title: 'Reliquie', text: p.relics.map(names.value.relic).join(', ') },
-      { title: 'Vitamine', text: vits.map(([k]) => names.value.vitamin(k)).join(', ') },
-      // benedizioni della fase: solo i nomi e quante (altari, Snorlax, Dojo); Porygon col guadagno e la perdita
-      { title: 'Benedizioni', text: p.blessings?.count ? `${p.blessings.count} da prendere${p.blessings.keys.length ? `: ${p.blessings.keys.map(names.value.blessing).join(', ')}` : ''}` : '' },
+      // benedizioni della fase: solo i nomi e quante, dagli elementi da prendere; Porygon col guadagno e la perdita
+      { title: 'Benedizioni', text: p.blessings?.count ? `${p.blessings.count} da prendere${from.length ? ` (${from.join(', ')})` : ''}${p.blessings.keys.length ? `: ${p.blessings.keys.map(names.value.blessing).join(', ')}` : ''}` : '' },
       { title: 'Porygon', text: p.blessings?.porygon ? `${names.value.blessing(p.blessings.porygon.gain)}${p.blessings.porygon.losses.length ? ` (accetta: ${p.blessings.porygon.losses.map(names.value.blessing).join(' o ')})` : ''}` : '' },
+      { title: 'Vitamine', text: vits.map(([k]) => names.value.vitamin(k)).join(', ') },
     ].filter(g => g.text)
     const time = phaseTime(objective.value, p.key, i ? list[i - 1]!.untilSec : 0, p.untilSec)
     return { key: p.key, label: PHASE_LABEL[p.key], time, head, groups, notes: p.notes.map(withoutLevels), economy: p.economy.length > 0, balls }
   })
+})
+/** La build finale come fase (piano senza fasi). */
+function finalOnly(b: Build): BuildPhase {
+  const fused = new Set(b.unions.flat())
+  return {
+    key: 'fine', untilSec: 0, level: b.level, monKey: b.monKey,
+    moves: b.moves.map(k => ({ key: k, level: fused.has(k) ? 0 : b.moveLevels?.[k] ?? 0 })), unions: b.unions, fusionStars: { ...(b.fusionStars ?? {}) },
+    items: b.items, relics: b.relics, vitamins: b.vitamins, economy: [], balls: 0, survives: true, notes: [],
+  }
+}
+/** C'è qualcosa da dire sugli elementi della mappa (consiglio del piano o scelte della build). */
+const hasMapAdvice = computed(() => {
+  const r = result.value
+  return !!r && !!(r.mapAdvice?.choices.length || r.blessings?.elements?.length || r.build.mapPicks?.length)
 })
 /** Minuti e secondi dall'inizio della partita (m:ss). */
 const clock = (sec: number) => { const t = Math.max(0, Math.round(sec)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
@@ -215,12 +233,7 @@ const summary = (b: Build) => {
         <StatSheet :build="result.build" :data="store.data" :objective="objective" :axes="result.score.axes" :balls="ballsToOpen" />
       </Modal>
 
-      <Panel title="La build">
-        <BuildCards :build="result.build" :data="store.data" :names="names" :blessings="result.blessings ?? null" :map-advice="result.mapAdvice ?? null" />
-      </Panel>
-
-      <details v-if="phases.length" class="panel phases">
-        <summary>Fasi della partita</summary>
+      <Panel v-if="phases.length" title="Fasi della partita" class="phases">
         <div class="phases__top">
           <button type="button" class="icon-btn phases__help" aria-label="Che cosa sono le fasi" title="Che cosa sono le fasi" @click="phaseHelp?.open()">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
@@ -251,7 +264,11 @@ const summary = (b: Build) => {
           </ul>
           <p v-for="n in ph.notes" :key="n" class="hint">{{ n }}</p>
         </section>
-      </details>
+      </Panel>
+
+      <Panel v-if="hasMapAdvice" title="Cosa prendere in mappa" class="map-take">
+        <MapTake :build="result.build" :names="names" :blessings="result.blessings ?? null" :map-advice="result.mapAdvice ?? null" />
+      </Panel>
 
       <details class="panel plan-order">
         <summary>In che ordine prenderla <span class="summary__count">({{ result.steps.length }} passi)</span></summary>
@@ -263,10 +280,6 @@ const summary = (b: Build) => {
         </ol>
       </details>
 
-      <details class="panel guide-panel">
-        <summary>Cosa fare in mappa</summary>
-        <MapGuide :build="result.build" :data="store.data" :objective="objective" :names="names" />
-      </details>
 
       <details class="panel contributions">
         <summary>Cosa pesa nel punteggio</summary>

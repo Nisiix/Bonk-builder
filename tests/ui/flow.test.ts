@@ -169,16 +169,24 @@ describe('flusso principale', () => {
     expect(seen).toEqual([{ monKey: 'bulbasaur', objective: 'speed', level: ENDGAME_LEVEL, fourthSlot: true, labMax: true, levelFromRun: true, map: fixtureData.maps![0].key }])
     expect(w.text()).toContain(`Mappa: ${fixtureData.maps![0].name}`)
     expect(w.findAll('.build-section').length).toBeGreaterThan(0)
-    // «La build» aperta; subito dopo le fasi della build, chiuse come le altre sezioni, con le etichette e la spiegazione
-    const build = w.findAll('.panel').find(p => p.find('.panel__title').exists() && p.find('.panel__title').text() === 'La build')!
-    expect(build.element.nextElementSibling?.querySelector(':scope > summary')?.textContent).toBe('Fasi della partita')
+    // niente «La build» né «Cosa fare in mappa»: per prima le fasi della partita (aperte), con le etichette e la spiegazione
+    const titles = w.findAll('.panel__title').map(t => t.text())
+    expect(titles).not.toContain('La build')
+    expect(titles).not.toContain('Statistiche')
+    expect(titles.slice(0, 2)).toEqual([expect.stringContaining('Bulbasaur'), 'Fasi della partita'])
     const sections = w.findAll('details.panel')
-    expect(sections.map(d => d.find('summary').text())).toEqual(expect.arrayContaining(['Fasi della partita', 'Cosa fare in mappa', 'Cosa pesa nel punteggio']))
+    expect(sections.map(d => d.find('summary').text())).not.toContain('Cosa fare in mappa')
+    expect(sections.map(d => d.find('summary').text())).toEqual(expect.arrayContaining(['Cosa pesa nel punteggio']))
     expect(sections.every(d => d.attributes('open') === undefined)).toBe(true)
-    expect(w.findAll('.panel__title').map(t => t.text())).not.toContain('Statistiche')
     for (const label of ['Inizio partita', 'Metà partita', 'Fine partita (build finale)']) expect(w.findAll('.tag').some(t => t.text() === label)).toBe(true)
+    // ogni fase: mosse, unioni, strumenti, reliquie, benedizioni e vitamine in quest'ordine
+    const phasesPanel = w.find('.panel.phases')
+    const order = ['Mosse', 'Unioni', 'Strumenti', 'Reliquie', 'Benedizioni', 'Porygon', 'Vitamine']
+    for (const sec of phasesPanel.findAll('.build-section')) {
+      const got = sec.findAll('.info-card__name').map(n => n.text())
+      expect(got).toEqual([...got].sort((a, b) => order.indexOf(a) - order.indexOf(b)))
+    }
     // la spiegazione delle fasi si apre dal pulsante di aiuto in alto nella sezione, non da una sottosezione
-    const phasesPanel = sections.find(d => d.find('summary').text() === 'Fasi della partita')!
     expect(phasesPanel.find('.phases__top .phases__help[aria-label="Che cosa sono le fasi"]').exists()).toBe(true)
     expect(phasesPanel.find('details.more').exists()).toBe(false)
     // le fusioni liberano slot: le mosse imparate possono essere più di 4 (4 slot occupati al massimo)
@@ -187,38 +195,37 @@ describe('flusso principale', () => {
     expect(w.findAll('.plan-step').filter(s => s.text().includes('Mossa:'))).toHaveLength(res.build.moves.length)
   }, 30000)
 
-  it('KO: sezione «Benedizioni» nella build e nelle fasi, solo nomi e numero; resta dopo il ricaricamento', async () => {
+  it('KO: benedizioni nelle fasi, solo nomi e numero, dagli elementi da prendere; resta dopo il ricaricamento', async () => {
     const storage = memoryStorage()
     const { wrapper: w } = setup({ storage })
     await byText(w, '.mon-pick', 'Bulbasaur').trigger('click')
     await byText(w, '.choice-card', 'KO').trigger('click')
     await byText(w, 'button', 'Calcola').trigger('click')
     await flushPromises()
-    const sec = w.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))
-    expect(sec).toBeDefined()
-    // per elemento: altari Unown, Snorlax, Dojo… con le benedizioni da scegliere
-    expect(sec!.text()).toContain('Altari Unown:')
-    expect(sec!.text()).toContain('Dojo: scegli')
-    expect(sec!.text()).not.toContain('Nv.')
+    // altari Unown, Snorlax, Dojo… negli elementi da prendere in mappa
+    const take = w.find('.map-take .map-advice__box--take')
+    expect(take.text()).toContain('Altari Unown')
+    expect(take.text()).toContain('Dojo')
     // tempo consigliato per fase (KO: fino allo sciame finale di ogni zona, poi zona 3 e Prórroga)
     const times = w.findAll('.phase-time').map(t => t.text())
     expect(times).toHaveLength(3)
     expect(times[0]).toMatch(/^Tempo consigliato: fino a \d+:\d\d \(resta nella zona/)
     expect(times[2]).toMatch(/^Tempo consigliato: da \d+:\d\d, zona 3, santuario e Prórroga$/)
-    expect(sec!.text()).not.toContain('%')
     // nelle fasi: la riga Benedizioni con i nomi
     const phaseCards = w.findAll('.info-card').filter(c => c.find('.info-card__name').text() === 'Benedizioni')
     expect(phaseCards.length).toBe(3)
     for (const c of phaseCards) expect(c.text()).not.toContain('Nv.')
+    for (const c of phaseCards) expect(c.text()).not.toContain('%')
+    expect(phaseCards.some(c => c.text().includes('Altari Unown'))).toBe(true)
     const again = setup({ storage })
     await flushPromises()
     expect(again.store.state.lastResult?.blessings?.count).toBeGreaterThan(0)
     expect(again.store.state.lastResult?.phases[0]?.blessings?.keys.length).toBeGreaterThan(0)
     // elementi della mappa: sezione con solo nomi, consiglio e scelte della build restano dopo il ricaricamento
-    const map = w.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))
-    expect(map).toBeDefined()
-    expect(map!.text()).not.toContain('Nv.')
-    expect(map!.text()).not.toContain('%')
+    const map = w.find('.map-take')
+    expect(map.exists()).toBe(true)
+    expect(map.text()).not.toContain('Nv.')
+    expect(map.text()).not.toContain('%')
     expect(again.store.state.lastResult?.mapAdvice?.choices.length).toBeGreaterThan(0)
     const saved = JSON.parse(storage.map.get(STORAGE_KEY)!)
     expect(again.store.state.lastResult?.build.mapPicks).toEqual(saved.lastResult.build.mapPicks)
@@ -852,44 +859,4 @@ describe('classifica', () => {
     expect(store.state.difficulty).toBe(2)
     expect(w.find('.plan-context').text()).toContain('Difficoltà: Incubo')
   }, 30000)
-})
-
-describe('cosa fare in mappa', () => {
-  const r = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 50, fourthSlot: true, labMax: true, map: 'prato' })
-  async function plan(objective: 'damage' | 'speed' | 'survival', build = r.build) {
-    const s = setup()
-    s.store.state.lastResult = { ...r, build }
-    s.store.state.planObjective = objective
-    s.store.go('plan')
-    await flushPromises()
-    return s.wrapper.find('.map-guide')
-  }
-  it('mostra cosa fare, cosa valutare e cosa evitare, distinguendo i fatti del gioco dai consigli', async () => {
-    const g = await plan('speed')
-    expect(g.text()).toContain('Da fare')
-    expect(g.text()).toContain('Da evitare')
-    expect(g.text()).toContain('Percorso classico')
-    expect(g.text()).toContain('Grido di Rhydon')
-    expect(g.findAll('.guide-basis--gioco').length).toBeGreaterThan(0)
-    expect(g.findAll('.guide-basis--consiglio').length).toBeGreaterThan(0)
-  })
-  it('la Macchina di Bill compare solo se la build ha Unioni', async () => {
-    expect((await plan('damage', { ...r.build, unions: [] })).text()).not.toContain('Macchina di Bill')
-    expect((await plan('damage', { ...r.build, unions: [['razor-leaf', 'solar-beam']] })).text()).toContain('Macchina di Bill')
-  })
-  it('in Sopravvivenza niente santuario né attività della sola partita classica', async () => {
-    const t = (await plan('survival')).text()
-    expect(t).toContain('Frammento di cometa')
-    expect(t).not.toContain('Santuario')
-    expect(t).not.toContain('Altare di Gengar')
-  })
-  it('per una mappa del gioco mostra santuario, leggendario e clima rispetto alle mosse', async () => {
-    const t = (await plan('speed', { ...r.build, map: 'forest' })).text()
-    expect(t).toContain('Santuario del Bosco')
-    expect(t).toContain('Pioggia')
-    expect(t).toMatch(/delle zone/)
-  })
-  it('KO spiega che la classifica conta i KO', async () => {
-    expect((await plan('damage')).text()).toContain('conta i KO')
-  })
 })

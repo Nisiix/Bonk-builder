@@ -163,74 +163,9 @@ describe('StatSheet', () => {
   })
 })
 
-describe('BuildCards', () => {
-  it('solo i nomi: niente «Nv.» né effetti degli strumenti', async () => {
-    const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
-    const { makeNames } = await import('../../src/ui/names')
-    const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], moveLevels: { 'razor-leaf': 3 }, unions: [], items: { 'oran-berry': 2 }, relics: [], vitamins: {} }
-    const w = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData) } })
-    expect(w.text()).toContain('×2')
-    expect(w.text()).not.toContain('Nv.')
-    expect(w.text()).not.toContain('PS')
-    expect(w.find('.info-card__desc').exists()).toBe(false)
-  })
-  it('Benedizioni: solo i nomi in italiano e il numero consigliato, Porygon col guadagno e la perdita', async () => {
-    const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
-    const { makeNames } = await import('../../src/ui/names')
-    const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: {}, relics: [], vitamins: {}, blessings: [{ keys: { damage: 3.45, regen: 1.2 } }] }
-    const blessings = {
-      order: ['damage', 'critChance', 'regen'], count: 21, sources: [{ source: 'altare' as const, count: 15 }], phases: [],
-      porygon: { gain: 'damage', losses: ['xpGain', 'duration'], count: 3 }, unmodeled: [],
-    }
-    const w = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData), blessings } })
-    const sec = w.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))!
-    expect(sec).toBeDefined()
-    const text = sec.text()
-    expect(text).toContain('Danno')
-    expect(text).toContain('Probabilità di brutto colpo')
-    expect(text).toContain('Rigenerazione')
-    expect(text).toContain('Porygon: Danno (accetta: Esperienza o Durata)')
-    expect(text).toContain('21')
-    // nessun altro numero (effetti, rarità, livelli)
-    expect(text.replace('21', '').match(/\d/)).toBeNull()
-    expect(text).not.toContain('%')
-    expect(text).not.toContain('Nv.')
-    // senza consiglio (build salvata): i nomi dalle benedizioni della build, nessun numero
-    const w2 = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData) } })
-    const t2 = w2.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))!.text()
-    expect(t2).toContain('Danno')
-    expect(t2.match(/\d/)).toBeNull()
-  })
-  it('Benedizioni per elemento, solo degli elementi da prendere; gli elementi anche in «Cosa prendere in mappa»', async () => {
-    const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
-    const { makeNames } = await import('../../src/ui/names')
-    const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: {}, relics: [], vitamins: {} }
-    const blessings = {
-      order: ['damage', 'regen'], count: 9, sources: [{ source: 'altare' as const, count: 6 }, { source: 'dojo' as const, count: 3 }], phases: [], porygon: null, unmodeled: [],
-      elements: [
-        { source: 'altare' as const, take: true, keys: ['damage', 'regen'] },
-        { source: 'snorlax' as const, take: false, keys: [] },
-        { source: 'dojo' as const, take: true, keys: ['damage'] },
-        { source: 'porygon' as const, take: false, keys: [] },
-      ],
-    }
-    const w = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData), blessings } })
-    const sec = w.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))!
-    expect(sec.findAll('.info-card').map(c => c.text())).toEqual(['Altari Unown: Danno, Rigenerazione', 'Dojo: scegli Danno'])
-    expect(sec.text()).not.toContain('Snorlax')
-    const map = w.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))!
-    expect(map.find('.map-advice__box--take').text()).toContain('Altari Unown')
-    expect(map.find('.map-advice__box--take').text()).toContain('Dojo')
-    expect(map.find('.map-advice__box--skip').text()).toContain('Snorlax')
-    expect(map.find('.map-advice__box--skip').text()).toContain('Altare di Porygon')
-    // nessuno da prendere (Speedrun): la nota, tutti da evitare
-    const none = { ...blessings, count: 0, sources: [], order: [], elements: blessings.elements.map(e => ({ ...e, take: false, keys: [] })) }
-    const w2 = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData), blessings: none } })
-    expect(w2.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))!.text()).toContain('Nessuna: in questa modalità non valgono il tempo.')
-    expect(w2.find('.map-advice__box--take').exists()).toBe(false)
-  })
-  it('Cosa prendere in mappa: da prendere (verde) e da evitare (rossa), solo nomi, anche dalla build salvata', async () => {
-    const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
+describe('Cosa prendere in mappa', () => {
+  it('da prendere (verde) e da evitare (rossa), solo nomi; elementi delle benedizioni; anche dalla build salvata', async () => {
+    const { default: MapTake } = await import('../../src/ui/components/MapTake.vue')
     const { makeNames } = await import('../../src/ui/names')
     const build = {
       monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: { 'muscle-band': 1 }, relics: [], vitamins: {},
@@ -242,32 +177,33 @@ describe('BuildCards', () => {
         { key: 'gengar' as const, verdict: 'si' as const, zones: [1] },
         { key: 'fossile' as const, verdict: 'si' as const, option: 'dome' as const, zones: [1] },
         { key: 'altare-maledetto' as const, verdict: 'non-valutato' as const },
-        { key: 'altare-potere' as const, verdict: 'non-valutato' as const },
         { key: 'gabbia' as const, verdict: 'no' as const },
       ],
       unmodeled: [],
     }
-    const w = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData), mapAdvice } })
-    const sec = w.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))!
-    expect(sec).toBeDefined()
-    const text = sec.text()
-    const take = sec.find('.map-advice__box--take').text(), skip = sec.find('.map-advice__box--skip').text()
+    const blessings = {
+      order: ['damage'], count: 9, sources: [{ source: 'altare' as const, count: 6 }], phases: [], porygon: null, unmodeled: [],
+      elements: [{ source: 'altare' as const, take: true, keys: ['damage'] }, { source: 'snorlax' as const, take: false, keys: [] }],
+    }
+    const w = mount(MapTake, { props: { build, names: makeNames(fixtureData), mapAdvice, blessings } })
+    const take = w.find('.map-advice__box--take').text(), skip = w.find('.map-advice__box--skip').text()
     expect(take).toContain('Da prendere')
     expect(take).toContain('Ditto: copia Cinta Fuerte')
     expect(take).toContain('Altare di Gengar in zona 1')
     expect(take).toContain('Rovine del Fossile: Fossile Domo in zona 1')
+    expect(take).toContain('Altari Unown')
     expect(skip).toContain('Da evitare')
     expect(skip).toContain('Gabbia')
+    expect(skip).toContain('Snorlax')
     expect(skip).not.toContain('Gengar')
-    expect(text).toContain('Non valutati: Altare maledetto')
-    expect(text).not.toContain('%')
-    expect(text).not.toContain('Nv.')
+    expect(w.text()).toContain('Non valutati: Altare maledetto')
+    expect(w.text()).not.toContain('%')
+    expect(w.text()).not.toContain('Nv.')
     // build salvata senza consiglio: solo gli elementi presi
-    const w2 = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData) } })
-    const t2 = w2.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))!.text()
-    expect(t2).toContain('Ditto: copia')
-    expect(t2).toContain('Altare di Gengar')
-    expect(t2).not.toContain('Non valutati')
+    const w2 = mount(MapTake, { props: { build, names: makeNames(fixtureData) } })
+    expect(w2.text()).toContain('Ditto: copia')
+    expect(w2.text()).toContain('Altare di Gengar')
+    expect(w2.text()).not.toContain('Non valutati')
     expect(w2.find('.map-advice__box--skip').exists()).toBe(false)
   })
 })

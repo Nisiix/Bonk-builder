@@ -255,23 +255,6 @@ details.more { margin-top: 10px; }
 }
 
 /* Guida in mappa */
-.map-guide { display: grid; gap: 16px; }
-.map-guide > .hint { margin: 0; }
-.guide-weather { margin-top: 10px; }
-.guide-zones { margin: 6px 0; font-size: var(--fs-sm); }
-.guide-sub { margin: 12px 0 6px; font-size: var(--fs-sm); }
-.guide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.guide-item { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line-soft); border-left: 5px solid var(--warn-ink); }
-.guide-list--fai .guide-item { border-left-color: var(--good); }
-.guide-list--evita .guide-item { border-left-color: var(--bad); }
-.guide-item__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
-.guide-item__why { font-size: var(--fs-sm); }
-.guide-item__more summary { min-height: 36px; font-family: var(--font-body); font-weight: 700; font-size: var(--fs-sm); }
-.guide-item__more summary::before { width: 18px; height: 18px; border-radius: var(--r-xs); font-size: var(--fs-xs); }
-.guide-item__more p { margin: 4px 0; font-size: var(--fs-sm); color: var(--ink-soft); }
-.guide-basis { padding: 1px 8px; border-radius: var(--r-xs); font-size: var(--fs-2xs); font-weight: 700; border: 1px solid currentColor; }
-.guide-basis--gioco { color: var(--teal); background: var(--teal-soft); }
-.guide-basis--consiglio { color: var(--warn-ink); background: var(--warn-bg); }
 
 /* Filtri: selettori a segmenti e tendina delle mappe */
 .filter-row { display: grid; gap: 6px; margin-top: 14px; }
@@ -323,8 +306,7 @@ details.more { margin-top: 10px; }
 .warn-icon { color: var(--warn-ink); }
 
 /* Titoli di sezione dentro i pannelli: più piccoli e nel carattere del testo, sotto il titolo del pannello */
-.build-section__title, .guide-sub {
-  font-family: var(--font-body); font-weight: 700; font-size: var(--fs-sm); letter-spacing: 0; color: var(--ink-soft);
+.build-section__title,   font-family: var(--font-body); font-weight: 700; font-size: var(--fs-sm); letter-spacing: 0; color: var(--ink-soft);
 }
 .segmented__btn { white-space: nowrap; }
 @media (max-width: 420px) {
