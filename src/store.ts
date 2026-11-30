@@ -14,7 +14,7 @@ import type { Build, GameData, Objective } from './engine/types'
 export const STORAGE_KEY = 'bonk-builder:v4'
 export { ENDGAME_LEVEL }
 
-export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'advisor' | 'about'
+export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'advisor' | 'about' | 'settings'
 
 /** Stato salvato in localStorage. */
 export interface Persisted {

@@ -9,7 +9,7 @@ import App from './App.vue'
 import type { Boot } from './boot'
 import rawRankings from '../data/rankings.json'
 import { dataError, gameData, isFixtureData } from './data'
-import { parseRankings } from './rankings'
+import { parseRankings, rankingStatus } from './rankings'
 import { browserStorage, createStore, directRunner } from './store'
 import { createWorkerRunner } from './workerRunner'
 
@@ -21,6 +21,7 @@ const boot: Boot = gameData
       isFixture: isFixtureData,
       now: new Date(),
       rankings: parseRankings(rawRankings, gameData),
+      rankingStatus: rankingStatus(rawRankings, gameData),
     }
   : { ok: false, error: dataError ?? 'errore sconosciuto' }
 

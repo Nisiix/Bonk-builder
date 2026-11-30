@@ -16,8 +16,8 @@ import { handleMessage } from '../../src/engine/optimizer.worker'
 import type { WorkerRequest, WorkerResponse, WorkerState } from '../../src/engine/optimizer.worker'
 import type { Build, GameData } from '../../src/engine/types'
 import { farmFixture, fixtureData } from '../fixtures/game-data.fixture'
-import { parseRankings } from '../../src/rankings'
-import type { Rankings } from '../../src/rankings'
+import { parseRankings, rankingStatus } from '../../src/rankings'
+import type { RankingStatus, Rankings } from '../../src/rankings'
 
 const FOOTER = 'Strumento non ufficiale, non affiliato a PokéBonk né a Nintendo / The Pokémon Company / Game Freak. Dati di gioco © Charcher. Pokémon © Nintendo.'
 const DAY = 86_400_000
@@ -32,12 +32,12 @@ const throwingStorage: StorageLike = {
   setItem: () => { throw new Error('QuotaExceededError') },
 }
 
-interface Setup { data?: GameData; runner?: Runner; storage?: StorageLike | null; isFixture?: boolean; now?: Date; rankings?: Rankings | null }
+interface Setup { data?: GameData; runner?: Runner; storage?: StorageLike | null; isFixture?: boolean; now?: Date; rankings?: Rankings | null; rankingStatus?: RankingStatus | null }
 function setup(o: Setup = {}) {
   const data = o.data ?? fixtureData
   const store = createStore({ data, runner: o.runner ?? directRunner(data), storage: o.storage === undefined ? memoryStorage() : o.storage })
   const wrapper = mount(App, {
-    props: { boot: { ok: true as const, data, store, isFixture: o.isFixture ?? false, now: o.now ?? new Date(extracted + DAY), rankings: o.rankings ?? null } },
+    props: { boot: { ok: true as const, data, store, isFixture: o.isFixture ?? false, now: o.now ?? new Date(extracted + DAY), rankings: o.rankings ?? null, rankingStatus: o.rankingStatus ?? null } },
   })
   return { store, wrapper }
 }
@@ -557,11 +557,13 @@ describe('dati e info', () => {
     expect(t).toContain('consenso')
   })
 
-  it('la navigazione in alto porta a Classifica e Info, senza il Consigliere', async () => {
+  it('la navigazione in alto porta a Classifica, Impostazioni e Info, senza il Consigliere', async () => {
     const { wrapper: w, store } = setup()
-    expect(w.findAll('.top-nav button').map(b => b.text())).toEqual(['Piano', 'Classifica', 'Info'])
+    expect(w.findAll('.top-nav button').map(b => b.text())).toEqual(['Piano', 'Classifica', 'Impostazioni', 'Info'])
     await byText(w, '.top-nav button', 'Classifica').trigger('click')
     expect(store.state.screen).toBe('ranking')
+    await byText(w, '.top-nav button', 'Impostazioni').trigger('click')
+    expect(store.state.screen).toBe('settings')
     await byText(w, '.top-nav button', 'Info').trigger('click')
     expect(store.state.screen).toBe('about')
     await byText(w, '.top-nav button', 'Piano').trigger('click')
@@ -825,6 +827,27 @@ describe('classifica', () => {
     expect(store.state.lastResult?.build).toEqual(saved)
     expect(w.text()).not.toContain('Ricalcola')
   }, 60000)
+
+  it('Impostazioni: stato della classifica e ricalcolo completo da chiedere, nessun pulsante di calcolo', async () => {
+    const build = { monKey: 'bulbasaur', level: 40, moves: [], unions: [], items: {}, relics: [], vitamins: {}, map }
+    const withBuild = { ...raw, maps: { [map]: { ...raw.maps[map], 0: { ...normal, damage: [{ ...e('bulbasaur', 2), build }, e('machop', 1.9)] } } } }
+    const st = rankingStatus(withBuild, fixtureData)
+    expect(st).toMatchObject({ valid: true, dataVersion: fixtureData.version, maps: 1, entries: 7, withBuild: 1, stale: [] })
+    const { wrapper: w } = setup({ rankings: parseRankings(withBuild, fixtureData), rankingStatus: st })
+    await byText(w, '.top-nav__btn', 'Impostazioni').trigger('click')
+    expect(w.text()).toContain('Aggiornata con i dati del gioco')
+    expect(w.text()).toContain('Build salvate: 1 su 7')
+    expect(w.text()).toContain('chiedilo a Claude nel progetto Bonk builder')
+    expect(w.find('.settings').findAll('button')).toHaveLength(0)
+    // classifica di altri dati: si vede da quali, e va ricalcolata
+    const old = rankingStatus({ ...raw, dataVersion: 'v0.0.1' }, fixtureData)
+    expect(old).toMatchObject({ valid: false, dataVersion: 'v0.0.1' })
+    const { wrapper: w2 } = setup({ rankingStatus: old })
+    await byText(w2, '.top-nav__btn', 'Impostazioni').trigger('click')
+    expect(w2.text()).toContain('Da ricalcolare')
+    expect(w2.text()).toContain('sui dati v0.0.1')
+    expect(rankingStatus({ nulla: 1 }, fixtureData)).toMatchObject({ valid: false, dataVersion: null, entries: 0 })
+  })
 
   it('senza classifica valida lo dice', async () => {
     const { wrapper: w, store } = setup()

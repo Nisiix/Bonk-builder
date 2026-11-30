@@ -40,7 +40,7 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
 <template>
   <div class="screen-stack ranking">
     <Panel v-if="!rankings" title="Classifica non disponibile">
-      <p>Ricalcola la classifica per questi dati con <code>scripts/analysis/rankings.ts</code>.</p>
+      <p>Lo stato della classifica è nelle Impostazioni: il ricalcolo completo si chiede a Claude nel progetto.</p>
     </Panel>
     <template v-else>
       <Panel title="I Pokémon migliori">

@@ -12,6 +12,7 @@ import PickMode from './ui/screens/PickMode.vue'
 import PickMon from './ui/screens/PickMon.vue'
 import PlanResult from './ui/screens/PlanResult.vue'
 import Ranking from './ui/screens/Ranking.vue'
+import Settings from './ui/screens/Settings.vue'
 
 const props = defineProps<{ boot: Boot }>()
 
@@ -23,6 +24,7 @@ const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
   // il Consigliere si apre solo dal pulsante «Consigliere» del piano: resta nella sezione Piano
   { label: 'Piano', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan', 'advisor'] },
   { label: 'Classifica', screen: 'ranking', active: ['ranking'] },
+  { label: 'Impostazioni', screen: 'settings', active: ['settings'] },
   { label: 'Info', screen: 'about', active: ['about'] },
 ]
 </script>
@@ -64,6 +66,7 @@ const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
         <PlanResult v-else-if="ok.store.state.screen === 'plan'" :store="ok.store" :names="names" />
         <Ranking v-else-if="ok.store.state.screen === 'ranking'" :store="ok.store" :names="names" :rankings="ok.rankings ?? null" />
         <Advisor v-else-if="ok.store.state.screen === 'advisor'" :store="ok.store" :names="names" />
+        <Settings v-else-if="ok.store.state.screen === 'settings'" :data="ok.data" :status="ok.rankingStatus ?? null" />
         <About v-else :data="ok.data" :now="ok.now" :is-fixture="ok.isFixture" />
       </template>
     </main>

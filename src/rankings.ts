@@ -74,3 +74,34 @@ export function parseRankings(raw: unknown, data: GameData): Rankings | null {
   }
   return r.data
 }
+
+/** Stato della classifica per le Impostazioni: anche quella non valida per questi dati (si vede da quali dati viene). */
+export interface RankingStatus {
+  /** La classifica vale per i dati di gioco della pagina (parseRankings). */
+  valid: boolean
+  dataVersion: string | null
+  generatedAt: string | null
+  maps: number
+  entries: number
+  /** Voci con la build salvata: «Vedi la build» le apre senza ricalcolare. */
+  withBuild: number
+  /** Parti non ricalcolate di un aggiornamento parziale. */
+  stale: string[]
+}
+
+export function rankingStatus(raw: unknown, data: GameData): RankingStatus {
+  const valid = parseRankings(raw, data)
+  const r = (valid ?? (schema.safeParse(raw).success ? raw : null)) as Rankings | null
+  const head = (raw && typeof raw === 'object' ? raw : {}) as Partial<Rankings>
+  let entries = 0, withBuild = 0
+  for (const byTier of Object.values(r?.maps ?? {})) for (const byObj of Object.values(byTier)) for (const l of Object.values(byObj)) {
+    entries += l.length
+    withBuild += l.filter(e => e.build).length
+  }
+  return {
+    valid: !!valid,
+    dataVersion: typeof head.dataVersion === 'string' ? head.dataVersion : null,
+    generatedAt: typeof head.generatedAt === 'string' ? head.generatedAt : null,
+    maps: Object.keys(r?.maps ?? {}).length, entries, withBuild, stale: r?.stale ?? [],
+  }
+}
