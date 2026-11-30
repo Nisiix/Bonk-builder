@@ -110,6 +110,14 @@ function speedFromBuild(data: GameData, req: OptimizeRequest, build: Build, slot
   const likely = [...new Set([hint.start, req.level, build.level].filter((l): l is number => typeof l === 'number'))]
   let win = fastest(likely.map(attempt))
   for (let d = 1; !win && d <= SCAN_LEVELS; d++) win = fastest([build.level - d, build.level + d].filter(l => l >= 1 && !likely.includes(l)).map(attempt))
+  if (!win && !build.blessings?.length) {
+    // ultima prova: la corsa che ha tutta la build salvata all'ingresso del santuario (piano «completo»)
+    const p = speedPlan(data, build, slots, MAX_ITEM_COPIES, true)
+    if (p && same(p.final, build)) {
+      const farm = p.legs.map(l => l.wakeSec)
+      win = { p, pre: p, advice: emptyAdvice(), runOf: (b: Build) => speedRunAt(data, b, farm, slots, MAX_ITEM_COPIES, !free) }
+    }
+  }
   if (win) {
     const { p, pre, advice, runOf } = win
     const ch = chooseMapPicks(pre.final, data, 'speed', { score: b => { const run = runOf(b); return run ? -run.totalSec : -Infinity }, rank: b => scoreTotal(b, data, 'speed') })

@@ -31,9 +31,9 @@ describe('piano dalla build salvata', () => {
       if (objective === 'speed') expect(s!.steps).toEqual(r.steps)
     }, 120000)
   }
-  test('Speedrun: una build a cui la corsa non arriva dà null, e il runner rifà la ricerca', async () => {
+  test('Speedrun: una build con cui nessuna corsa vince dà null, e il runner rifà la ricerca', async () => {
     const r = optimize(data, reqOf('speed'))
-    const other = { ...r.build, items: { ...r.build.items, 'non-esiste': 1 } }
+    const other = { ...r.build, moves: [], unions: [], items: {}, relics: [], vitamins: {}, moveLevels: {}, fusionStars: {} }
     expect(planFromBuild(data, reqOf('speed'), other)).toBeNull()
     const out = await directRunner(data)(reqOf('speed'), other)
     expect('fromSaved' in out).toBe(false)
