@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chunk, parseOpts } from '../../scripts/analysis/rankings-all'
+import { ALL_TOP2, chunk, parseOpts } from '../../scripts/analysis/rankings-all'
 
 describe('rankings:full', () => {
   it('divide le mappe in blocchi contigui e completi', () => {
@@ -16,5 +16,7 @@ describe('rankings:full', () => {
     expect(parseOpts([]).procs).toBeGreaterThanOrEqual(1)
     expect(() => parseOpts(['--procs', '0'])).toThrow()
     expect(() => parseOpts(['--boh'])).toThrow()
+    expect(parseOpts(['--top2', '60']).top2).toBe(60)
+    expect(parseOpts(['--all']).top2).toBe(ALL_TOP2)
   })
 })

@@ -6,7 +6,8 @@
  *   dall'inizio della zona 3 al santuario, poi Prórroga o senza fine. La build finale (quella dell'ottimizzatore) è
  *   completa all'inizio della zona 3: strumenti, Reliquie e mosse; i livelli della zona 3 vanno in livelli.
  * - Budget di ogni fase dalla simulazione dei KO (si resta nella zona fino allo sciame finale): livello raggiunto
- *   con l'esperienza delle bajas e la curva del gioco, e Poké Ball aperte con l'oro (economy.ts). Ogni zona si gioca
+ *   con l'esperienza delle bajas e la curva del gioco, al basso dell'intervallo (KO_LOW_SHARE dell'esperienza: la
+ *   fase vale anche con meno KO), e Poké Ball aperte con l'oro (economy.ts). Ogni zona si gioca
  *   con la build della sua fase (percorso), quindi i budget si ricalcolano finché le fasi ci stanno.
  * - Percorso: Inizio ⊆ Metà ⊆ build finale (mosse, livelli, Unioni, ★, strumenti, Reliquie, vitamine). Il gioco
  *   permette di togliere: strumenti venduti da Meowth (uno per zona), mosse e vitamine dimenticate da Hypno (uno per
@@ -69,7 +70,7 @@ export const PHASE_HELP: readonly string[] = [
   'Inizio partita: zona 1, dall\'inizio al suo guardiano.',
   'Metà partita: zona 2, fino al suo guardiano.',
   'Fine partita: dall\'inizio della zona 3 al santuario, poi Prórroga o senza fine. La build finale va completata all\'inizio della zona 3; i livelli della zona 3 vanno in livelli di mossa, ★ e vitamine.',
-  'Minuti e livelli sono stime: si resta in ogni zona fino allo sciame finale, raccogliendo tutta l\'esperienza dei nemici sconfitti.',
+  'Minuti e livelli sono stime: si resta in ogni zona fino allo sciame finale, raccogliendo tutta l\'esperienza dei nemici sconfitti. Il livello dipende dai KO fatti: la build di ogni fase (forma, mosse, scelte di livello) usa il livello che si raggiunge anche con metà dei KO stimati, così vale anche se ne fai meno.',
 ]
 
 /** Speedrun: le fasi seguono il farm scelto per ogni zona (speedplan.ts). */
@@ -312,7 +313,8 @@ function economyItems(data: GameData, monKey: string): string[] {
 }
 
 const budgetOf = (z: ZoneEconomy | undefined, cap: number, p: number, slots: number, itemsCap: number, unlock?: ReadonlyMap<string, number>): Budget => {
-  const level = Math.max(1, Math.min(cap, z?.level ?? 1))
+  // il basso dell'intervallo dei livelli (KO_LOW_SHARE): la fase vale anche con meno KO della simulazione
+  const level = Math.max(1, Math.min(cap, z?.levelLow ?? z?.level ?? 1))
   return { level, picks: ups(level), items: Math.min(itemsCap, z ? z.bought + z.free : 0), relics: Math.min(3, p + 1), unions: Math.min(MAX_UNIONS, p + 1), slots, ...(unlock ? { unlock } : {}) }
 }
 

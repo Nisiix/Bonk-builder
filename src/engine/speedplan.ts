@@ -21,7 +21,12 @@
  * per zona (ricerca ad albero con taglio sul tempo migliore) e vince il tempo totale più basso. La build finale è
  * quella che il budget permette all'ingresso del santuario.
  */
-import { CHESTS_PER_ZONE, DOWSING_CHESTS, ELITE_CHESTS_PER_ZONE, FREE_CHESTS_PER_ZONE, GOLD_PER_KILL, chestCost, chestParams, chestsAffordableFrom, levelFromXp, mapCount, mapSize } from './economy'
+import {
+  ALTAR_EDGE, CHESTS_PER_ZONE, DOWSING_CHESTS, ELITE_CHESTS_PER_ZONE, FREE_CHESTS_PER_ZONE, GOLD_PER_KILL, PLAYER_SPEED, chestCost, chestParams,
+  chestsAffordableFrom, levelFromXp, mapCount, mapSize, sweepSeconds,
+} from './economy'
+// tragitti: costanti e giro in economy.ts (servono anche a KO e Sopravvivenza)
+export { ALTAR_EDGE, BHH_K, CHEST_INNER, PLAYER_SPEED, sweepSeconds } from './economy'
 import { KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, RUN_TIEBREAK, buildStats, pressureInputOf, scoreTotal } from './objectives'
 import type { ScoreBreakdown } from './objectives'
 import {
@@ -40,30 +45,13 @@ import type { Build, GameData, Mon, StatBlock } from './types'
 /** Passo della griglia del tempo nella zona prima del guardiano, e massimo (scelte del motore). */
 export const FARM_STEP = 60
 export const FARM_MAX = 600
-/** Velocità del giocatore (gioco): unità al secondo × statistica di velocità. */
-export const PLAYER_SPEED = 6.3
 /** Altare del guardiano (gioco): tra queste frazioni del raggio dell'altare (lato / 2 − ALTAR_EDGE) dal centro. */
 export const ALTAR_BAND: readonly [number, number] = [0.55, 0.97]
-export const ALTAR_EDGE = 17
 /** Santuario (gioco): distanza dall'ingresso all'altare del leggendario. */
 export const SANCTUARY_WALK = 39
 
 /** Distanza media dall'ingresso all'altare del guardiano su un mapa di lato `size` (raggio uniforme nella fascia). */
 export const altarDistance = (size: number): number => (ALTAR_BAND[0] + ALTAR_BAND[1]) / 2 * Math.max(0, size / 2 - ALTAR_EDGE)
-/** Casse e Super Ball sul mapa (gioco): a caso tra CHEST_INNER unità dal centro e il raggio dell'altare. */
-export const CHEST_INNER = 14
-/**
- * Giro più corto fra n punti a caso in un'area A: circa BHH_K × √(n × A) (costante di Beardwood–Halton–Hammersley,
- * matematica). Scelta del motore: le casse di una zona si raggiungono in proporzione al tempo passato nella zona,
- * tutte dopo il tempo di quel giro (aprirle costa solo il tragitto).
- */
-export const BHH_K = 0.7124
-export function sweepSeconds(size: number, n: number, moveSpeed: number): number {
-  const r = Math.max(CHEST_INNER, size / 2 - ALTAR_EDGE)
-  const area = Math.PI * (r * r - CHEST_INNER * CHEST_INNER)
-  return BHH_K * Math.sqrt(Math.max(1, n) * area) / (PLAYER_SPEED * Math.max(0.1, moveSpeed))
-}
-
 export const SPEED_PLAN_UNMODELED: readonly string[] = [
   'Speedrun: tragitto in linea retta fino all\'altare (senza ostacoli); casse e Super Ball raggiunte in proporzione al tempo nella zona; negozio, caramelle e oro dei guardiani non valutati; la build cambia ogni minuto di farm',
 ]

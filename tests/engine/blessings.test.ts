@@ -4,6 +4,7 @@ import {
   CLASSIC_BLESSING_ELEMENTS, emptyAdvice,
   altarTiers, blessingSchedule, chooseBlessings, eligibleBlessings, offerValue, pickWeights, porygonWeights, rarityDist, snorlaxChance, withBlessings,
 } from '../../src/engine/blessings'
+import { reachShare, sweepSeconds } from '../../src/engine/economy'
 import { applyModGroups, blessingAmount, blessingModsOf, collectEffects, porygonModsOf } from '../../src/engine/effects'
 import { buildStats } from '../../src/engine/objectives'
 import { optimize } from '../../src/engine/optimizer'
@@ -263,5 +264,31 @@ describe('benedizioni di evento: Dominante e cometa', () => {
     expect(eventsBetween(150, 120, 0, 149)).toBe(0)
     expect(eventsBetween(150, 120, 0, 390)).toBeCloseTo(3, 9)
     expect(eventsBetween(150, 120, 390, 630)).toBeCloseTo(2, 9)
+  })
+})
+
+describe('velocità: giro della mappa per raggiungere le fermate', () => {
+  const big = { ...fixtureData, maps: [...(fixtureData.maps ?? []), { ...fixtureData.maps![0]!, key: 'enorme', size: 840 }] }
+  const total = (z: { source: string; count: number }[], src: string) => z.filter(o => o.source === src).reduce((a, o) => a + o.count, 0)
+  test('reachShare: 1 se il giro ci sta, altrimenti in proporzione e cresce con la velocità', () => {
+    expect(reachShare(280, 30, 1, 600)).toBe(1)
+    const slow = reachShare(840, 120, 1, 600), fast = reachShare(840, 120, 1.3, 600)
+    expect(slow).toBeGreaterThan(0)
+    expect(slow).toBeLessThan(1)
+    expect(fast).toBeGreaterThan(slow)
+    expect(sweepSeconds(840, 120, 2)).toBeCloseTo(sweepSeconds(840, 120, 1) / 2, 6)
+  })
+  test('partita classica: su una mappa piccola la velocità non cambia le offerte, su una enorme sì', () => {
+    const small = (v: number) => blessingSchedule(base, fixtureData, false, [0, 0, 0], { levels: [20, 30, 40] }, v)[0]!
+    expect(total(small(1.3), 'altare')).toBeCloseTo(total(small(1), 'altare'), 9)
+    const huge = (v: number) => blessingSchedule({ ...base, map: 'enorme' }, big, false, [0, 0, 0], { levels: [20, 30, 40] }, v)[0]!
+    expect(total(huge(1.3), 'altare')).toBeGreaterThan(total(huge(1), 'altare'))
+    expect(total(huge(1.3), 'dojo')).toBeGreaterThan(total(huge(1), 'dojo'))
+  })
+  test('senza fine: su una mappa enorme il giro supera la ricomparsa e la velocità porta più visite', () => {
+    const at = (v: number) => blessingSchedule({ ...base, map: 'enorme' }, big, true, [0, 0, 0], { levels: [40, 40, 40], endlessSec: 1800, endlessPhaseSecs: 600 }, v)[1]!
+    expect(total(at(1.5), 'altare')).toBeGreaterThan(total(at(1), 'altare'))
+    const small = (v: number) => blessingSchedule(base, fixtureData, true, [0, 0, 0], { levels: [40, 40, 40], endlessSec: 1800, endlessPhaseSecs: 600 }, v)[1]!
+    expect(total(small(1.5), 'snorlax')).toBeCloseTo(total(small(1), 'snorlax'), 9)
   })
 })

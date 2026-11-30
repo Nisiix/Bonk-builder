@@ -28,7 +28,7 @@ import { CLASSIC_EVENT_TIMES, ENDLESS_EVENTS, EVENTS_EARLY, EVENTS_EARLY_MIN, ZO
 import type { AltarTier, BlessingDef } from '../../data/blessings'
 import { fusionTypeCls } from './combat'
 import { blessingAmount } from './effects'
-import { mapCount, mapSize } from './economy'
+import { CHESTS_PER_ZONE, DOWSING_CHESTS, FREE_CHESTS_PER_ZONE, mapCount, mapSize, reachShare, sweepSeconds, zoneStops } from './economy'
 import { buildStats, scoreTotal, validUnions } from './objectives'
 import { CLASSIC_ZONES, DEFAULT_TIER } from './pressure'
 import type { BlessingZone, Build, GameData, Objective, StatKey } from './types'
@@ -205,7 +205,7 @@ export function eligibleBlessings(build: Build, data: GameData): BlessingDef[] {
  * livelli), 2 Snorlax × probabilità, il Dojo e Porygon. Senza fine: altari mapCount(3), 1 Snorlax, 1 Dojo che
  * ricompaiono (200, 240, 300 s dopo l'uso), Porygon una volta; tratti [0, s), [s, 2s), [2s, fine].
  */
-export function blessingSchedule(build: Build, data: GameData, endless: boolean, lucks: number[], ctx: BlessingCtx): Offer[][] {
+export function blessingSchedule(build: Build, data: GameData, endless: boolean, lucks: number[], ctx: BlessingCtx, moveSpeed = 1): Offer[][] {
   const size = mapSize(data, build.map)
   const dowsing = Math.max(0, build.items['dowsing-machine'] ?? 0)
   const dojoRarity = DOJO_BELT_RARITY[DOJO_BELT]!
@@ -218,11 +218,14 @@ export function blessingSchedule(build: Build, data: GameData, endless: boolean,
   if (!endless) {
     for (let z = 0; z < CLASSIC_ZONES; z++) {
       const luck = lucks[z] ?? 0
+      // fermate raggiungibili a piedi nel tempo della zona (casse comprese): la velocità conta solo se il giro non ci sta
+      const stops = mapCount(CHESTS_PER_ZONE, size) + mapCount(FREE_CHESTS_PER_ZONE, size) + (z > 0 ? DOWSING_CHESTS * dowsing : 0) + zoneStops(size, z, dowsing)
+      const r = reachShare(size, stops, moveSpeed, ZONE_SECONDS)
       out.push([
-        ...altars(z, mapCount(ALTARS_CLASSIC, size) + (z > 0 ? DOWSING_ALTARS * dowsing : 0), luck, 1),
-        std('snorlax', z, SNORLAX_CLASSIC * snorlaxChance(luck)),
-        { source: 'porygon', zone: z, count: PORYGON_PER_ZONE, min: 0, offers: PORYGON_OPTIONS, picks: 1, mult: 1 },
-        { source: 'dojo', zone: z, count: DOJO_PER_ZONE, min: dojoRarity, offers: 1, picks: 1, mult: 1, free: dojoRarity },
+        ...altars(z, mapCount(ALTARS_CLASSIC, size) + (z > 0 ? DOWSING_ALTARS * dowsing : 0), luck, r),
+        std('snorlax', z, SNORLAX_CLASSIC * snorlaxChance(luck) * r),
+        { source: 'porygon', zone: z, count: PORYGON_PER_ZONE * r, min: 0, offers: PORYGON_OPTIONS, picks: 1, mult: 1 },
+        { source: 'dojo', zone: z, count: DOJO_PER_ZONE * r, min: dojoRarity, offers: 1, picks: 1, mult: 1, free: dojoRarity },
         { source: 'dominante', zone: z, count: totemTimes(z, build.difficulty ?? DEFAULT_TIER).length, min: TOTEM_BLESSING.min, offers: TOTEM_BLESSING.offers, picks: TOTEM_BLESSING.picks, mult: 1 },
       ])
     }
@@ -231,7 +234,9 @@ export function blessingSchedule(build: Build, data: GameData, endless: boolean,
   const T = Math.max(0, ctx.endlessSec ?? 0), s = ctx.endlessPhaseSecs ?? Infinity
   const bounds = [0, Math.min(T, s), Math.min(T, 2 * s), T]
   // usi attesi tra a e b: tutti all'inizio, poi uno ogni `respawn` s per oggetto (campo medio)
-  const uses = (n: number, respawn: number, a: number, b: number) => n * ((a === 0 ? 1 : 0) + Math.max(0, b - a) / respawn)
+  // un giro di tutte le fermate (altari, Snorlax, Dojo) a piedi: se dura più della ricomparsa, si ripassa a ogni giro
+  const tour = sweepSeconds(size, mapCount(ALTARS_ENDLESS, size) + SNORLAX_ENDLESS + DOJO_PER_ZONE, moveSpeed)
+  const uses = (n: number, respawn: number, a: number, b: number) => n * ((a === 0 ? 1 : 0) + Math.max(0, b - a) / Math.max(respawn, tour))
   for (let z = 0; z < 3; z++) {
     const a = bounds[z]!, b = bounds[z + 1]!
     if (z > 0 && b - a <= EPS) { out.push([]); continue }
@@ -350,6 +355,7 @@ export function chooseBlessings(
   const schedule: Offer[][] = []
   const allSchedule: Offer[][] = []
   const segs = endless ? 3 : CLASSIC_ZONES
+  const moveSpeed = buildStats(build, data, objective)?.moveSpeed ?? 1
   for (let z = 0; z < segs; z++) {
     const cur: Build = { ...build, blessings: acc.map(x => ({ ...x })) }
     let rank = opts.rankings?.[z]
@@ -366,7 +372,7 @@ export function chooseBlessings(
       }
       rank = { order: ordered(eligible, gains), gains, luck, level, stage }
     }
-    const sched = blessingSchedule(build, data, endless, [...rankings.map(r => r.luck), rank.luck, rank.luck, rank.luck], ctx)[z] ?? []
+    const sched = blessingSchedule(build, data, endless, [...rankings.map(r => r.luck), rank.luck, rank.luck, rank.luck], ctx, moveSpeed)[z] ?? []
     const offers = opts.filter ? sched.filter(opts.filter) : sched
     schedule.push(offers)
     allSchedule.push(sched)

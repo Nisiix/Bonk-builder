@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { chestCost, foldZones } from '../../src/engine/economy'
+import { KO_LOW_SHARE, chestCost, foldZones, levelFromXp } from '../../src/engine/economy'
 import type { ZonePart } from '../../src/engine/economy'
 import { DEATH_PENALTY, evaluate } from '../../src/engine/objectives'
 import { speedPlan, withSpeedPlan } from '../../src/engine/speedplan'
@@ -56,6 +56,12 @@ describe('economia zona per zona', () => {
     expect(z[1]!.free).toBe(8)
     expect(z[1]!.endSec).toBe(1200)
   })
+  test('intervallo dei livelli: il basso con KO_LOW_SHARE dell\'esperienza', () => {
+    const z = foldZones([part(0, 10, 4000), part(1, 10, 6000)])
+    expect(z[1]!.level).toBe(levelFromXp(10000))
+    expect(z[1]!.levelLow).toBe(levelFromXp(10000 * KO_LOW_SHARE))
+    expect(z[1]!.levelLow!).toBeLessThan(z[1]!.level)
+  })
   test('l\'oro avanza da una zona all\'altra', () => {
     const z = foldZones([part(0, chestCost(0, 0, 0) - 1), part(1, 1)])
     expect(z[0]!.bought).toBe(0)
@@ -76,7 +82,8 @@ describe('fasi della build', () => {
       expect(c.items).toEqual(r.build.items)
       expect(c.relics).toEqual(r.build.relics)
       for (const [x, y] of [[a, b], [b, c]] as const) {
-        for (const m of x.moves) expect(y.moves.find(n => n.key === m.key)!.level).toBeGreaterThanOrEqual(m.level)
+        // la mossa della sola fase (Hypno) si dimentica nella zona dopo
+        for (const m of x.moves) if (m.key !== x.hypno) expect(y.moves.find(n => n.key === m.key)!.level).toBeGreaterThanOrEqual(m.level)
         expect(subset(Object.fromEntries(Object.entries(x.items).filter(([k]) => !x.economy.includes(k))), y.items)).toBe(true)
         expect(x.relics.every(k => y.relics.includes(k))).toBe(true)
         expect(subset(x.vitamins, y.vitamins)).toBe(true)

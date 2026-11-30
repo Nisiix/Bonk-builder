@@ -48,7 +48,16 @@ export interface ZoneEconomy {
   /** Poké Ball aperte fin qui: comprate e gratis. */
   bought: number; free: number
   level: number
+  /** Livello con KO_LOW_SHARE dell'esperienza: il basso dell'intervallo stimato (meno KO della simulazione). */
+  levelLow?: number
 }
+
+/**
+ * Scelta del motore (intervallo dei livelli): il livello dipende dai KO fatti, e la simulazione conta quelli di chi
+ * pulisce ogni ondata. Il basso dell'intervallo è il livello con questa parte dell'esperienza; le fasi della build
+ * si scelgono lì (forma, mosse sbloccate, scelte di livello), così valgono anche con meno KO.
+ */
+export const KO_LOW_SHARE = 0.5
 
 export interface EconomyEstimate {
   /** Pokédollari guadagnati con le bajas. */
@@ -84,6 +93,39 @@ export function chestCost(n: number, luck: number, nuggets: number, relicMul = 1
 /** Poké Ball comprabili con `gold` (al più `available`). */
 export function chestsAffordable(gold: number, luck: number, nuggets: number, relicMul: number, available: number): number {
   return chestsAffordableFrom(0, gold, luck, nuggets, relicMul, available).count
+}
+
+/** Velocità del giocatore (gioco): unità al secondo × statistica di velocità. */
+export const PLAYER_SPEED = 6.3
+/** Margine del mapa (gioco): l'altare del guardiano e le casse stanno entro lato / 2 − ALTAR_EDGE dal centro. */
+export const ALTAR_EDGE = 17
+/** Casse e Super Ball sul mapa (gioco): a caso tra CHEST_INNER unità dal centro e il raggio dell'altare. */
+export const CHEST_INNER = 14
+/**
+ * Giro più corto fra n punti a caso in un'area A: circa BHH_K × √(n × A) (costante di Beardwood–Halton–Hammersley,
+ * matematica). Scelta del motore: le casse di una zona si raggiungono in proporzione al tempo passato nella zona,
+ * tutte dopo il tempo di quel giro (aprirle costa solo il tragitto).
+ */
+export const BHH_K = 0.7124
+export function sweepSeconds(size: number, n: number, moveSpeed: number): number {
+  const r = Math.max(CHEST_INNER, size / 2 - ALTAR_EDGE)
+  const area = Math.PI * (r * r - CHEST_INNER * CHEST_INNER)
+  return BHH_K * Math.sqrt(Math.max(1, n) * area) / (PLAYER_SPEED * Math.max(0.1, moveSpeed))
+}
+/**
+ * Fermate fisse di una zona oltre alle casse (gioco): altari Unown (mapCount(5) + 1 per Zahorí dalla zona 2),
+ * 2 Snorlax, il Dojo e Porygon.
+ */
+export const zoneStops = (size: number, zone: number, dowsing: number): number => mapCount(5, size) + (zone > 0 ? dowsing : 0) + 4
+/**
+ * Scelta del motore: parte delle fermate di un tratto raggiungibile a piedi in `secs` s (il giro di tutte le
+ * `points` fermate a velocità `moveSpeed`): 1 se il giro ci sta, altrimenti in proporzione. È così che la velocità
+ * conta in KO e Sopravvivenza (lo Speedrun ha il suo piano dei tempi).
+ */
+export function reachShare(size: number, points: number, moveSpeed: number, secs: number): number {
+  if (!(points > 0)) return 1
+  const tour = sweepSeconds(size, points, moveSpeed)
+  return tour > 0 ? Math.min(1, Math.max(0, secs) / tour) : 1
 }
 
 /** Modalità senza fine (gioco): esperienza per livello × ENDLESS_XP_GROWTH^(L − ENDLESS_XP_FROM) oltre ENDLESS_XP_FROM. */
@@ -135,6 +177,7 @@ export function economyParts(build: Build, data: GameData, input: PressureInput,
   const goldMul = GOLD_PER_KILL * Math.max(0, s.gold)
   const xpMul = Math.max(0, s.xpGain) * tab.diff.xpMult
   const params = chestParams(build, data, s)
+  const size = mapSize(data, build.map)
   const parts: ZonePart[] = []
   const res = simulateKos(data, tab, {
     ...input,
@@ -142,7 +185,10 @@ export function economyParts(build: Build, data: GameData, input: PressureInput,
     onZone: (z, secs) => {
       const g = tab.guardians?.[z]
       const fight = g ? guardianSeconds(data, tab, g, secs, input) : 0
-      parts.push({ zone: z, secs: secs + (Number.isFinite(fight) ? fight : 0), kills: kills - k0, gold: (kills - k0) * goldMul, xp: (xp - x0) * xpMul, ...params })
+      // casse e Super Ball raggiungibili a piedi nel tempo della zona, insieme alle altre fermate (reachShare)
+      const chests = params.chests ?? CHESTS_PER_ZONE, free = params.freeChests ?? FREE_CHESTS_PER_ZONE
+      const share = reachShare(size, chests + free + zoneStops(size, z, params.dowsing), s.moveSpeed, secs)
+      parts.push({ zone: z, secs: secs + (Number.isFinite(fight) ? fight : 0), kills: kills - k0, gold: (kills - k0) * goldMul, xp: (xp - x0) * xpMul, ...params, chests: chests * share, freeChests: free * share })
       k0 = kills; x0 = xp
     },
   })
@@ -176,7 +222,7 @@ export function foldZones(parts: ZonePart[]): ZoneEconomy[] {
     const here = (p.chests ?? CHESTS_PER_ZONE) + (p.zone > 0 ? DOWSING_CHESTS * p.dowsing : 0)
     const n = chestsAffordableFrom(bought, gold - spent, p.luck, p.nuggets, p.clover, here)
     spent += n.spent; bought += n.count; free += (p.freeChests ?? FREE_CHESTS_PER_ZONE) + ELITE_CHESTS_PER_ZONE
-    return { zone: p.zone, endSec: t, kills, gold, bought, free, level: levelFromXp(xp) }
+    return { zone: p.zone, endSec: t, kills, gold, bought, free, level: levelFromXp(xp), levelLow: levelFromXp(xp * KO_LOW_SHARE) }
   })
 }
 
