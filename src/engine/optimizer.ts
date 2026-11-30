@@ -13,6 +13,7 @@ import type { BlessingCost, SpeedPlan } from './speedplan'
 import { learnableAt, leagueOnly } from './learn'
 import type { LearnOpts } from './learn'
 import { chooseMapPicks, mapAdviceOf, withMapPicks } from './mapchoices'
+import { mapPicksUpTo } from './mapmods'
 import type { MapAdvice, MapCtx } from './mapchoices'
 import { MOVE_LEVEL } from './stats'
 import type { BlessingZone, Build, GameData, ItemDef, Objective, RelicDef, VitaminDef } from './types'
@@ -828,8 +829,16 @@ function withMapNotes(score: ScoreBreakdown, advice: MapAdvice | null): ScoreBre
  */
 function withMapChoices(data: GameData, req: OptimizeRequest, slots: number, r: SearchResult, ph: Phased): { r: SearchResult; ph: Phased; advice: MapAdvice | null } {
   if (!r.build.map || !data.director) return { r, ph, advice: null }
+  // build delle fasi senza elementi della mappa: ogni elemento si valuta nella partita a fasi, fase per fase
+  const base = planPhases(data, r.build, req.objective, slots, MAX_ITEM_COPIES, phaseOpts(data, req, slots))
+  const phaseBuilds = base.builds.length === 3 ? base.builds.slice(0, 2) : undefined
+  const phasedScore = (b: Build) => {
+    const run = phaseBuilds ? phasedRun(b, phaseBuilds.map((pb, i) => ({ ...pb, ...mapPicksUpTo(b, i + 1) })), data, req.objective) : null
+    return run ? run.total : scoreTotal(b, data, req.objective)
+  }
   const ctx: MapCtx = {
-    score: b => scoreTotal(b, data, req.objective),
+    score: phasedScore,
+    ...(phaseBuilds ? { phaseBuilds } : {}),
     levelOf: b => (req.objective === 'survival' ? endlessProbe(b, data)?.level : economyOf(b, data, req.objective)?.level) ?? null,
   }
   if (req.objective === 'survival') {

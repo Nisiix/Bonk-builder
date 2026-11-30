@@ -48,6 +48,14 @@ describe('Ditto: la copia migliore', () => {
     expect(forHp.picks.flatMap(z => z.ditto ?? [])).not.toContain('quick-powder')
     expect(forDamage.advice.choices.find(c => c.key === 'ditto')).toMatchObject({ verdict: 'si', items: ['muscle-band'] })
   })
+  test('fase per fase: Ditto copia solo strumenti che la fase ha già', () => {
+    // la fase d'inizio ha solo la Baya Aranja: nella zona 1 niente Cinta Fuerte anche se fa salire di più il danno
+    const phaseBuilds: Build[] = [{ ...b, items: { 'oran-berry': 1 } }, b]
+    const ch = chooseMapPicks(b, fixtureData, 'damage', { score: stat(fixtureData, 'physical'), phaseBuilds })
+    expect(ch.picks[0]?.ditto ?? []).not.toContain('muscle-band')
+    // senza le fasi, nella zona 1 la copia è la Cinta Fuerte della build finale
+    expect(chooseMapPicks(b, fixtureData, 'damage', { score: stat(fixtureData, 'physical') }).picks[0]!.ditto).toEqual(['muscle-band'])
+  })
   test('le copie entrano negli strumenti fino al massimo e non si contano due volte', () => {
     const withCopies = withMapPicks(b, [{ ditto: ['muscle-band'] }, { ditto: ['muscle-band'] }, { ditto: ['muscle-band', 'quick-powder'] }])
     const r = resolveBuild(withCopies, fixtureData)

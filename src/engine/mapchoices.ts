@@ -56,7 +56,7 @@ export const MAP_UNMODELED: readonly string[] = [
   'mappa: alleato dell\'Ambra (Aerodactyl) stimato col legame al massimo e i colpi con le statistiche della build; Limonata, Poké Bambola e Friend Ball non contano per lui',
   'mappa: Forma Massima stimata come frazione del tempo (cariche × 25 s sui secondi del tratto); bonus della Mega o della forma Gigamax, campi e calpestio non valutati; tipo dei colpi: il primo del Pokémon',
   'mappa: prezzo in ₽ della Gabbia non valutato; la sua esperienza e quella di Gengar contano nella scelta, non nel punteggio',
-  'mappa: le scelte valgono per tutta la partita nella build finale (le fasi le tengono fino al loro tratto)',
+  'mappa: le scelte si valutano con la partita a fasi (ogni tratto con la build della sua fase, poi la build finale); l\'esperienza in più di Gengar e Gabbia sposta solo il livello della build finale',
 ]
 
 /** Elementi sempre non valutati (vedi MAP_UNMODELED). */
@@ -87,6 +87,11 @@ export interface MapCtx {
    * Con questo la scelta conta l'esperienza in più o in meno (Gengar, nemici in più): vedi MAP_LEVEL_SHIFT.
    */
   levelOf?: (b: Build) => number | null
+  /**
+   * Build delle fasi (Inizio, Metà) senza elementi della mappa: nel tratto z Ditto copia solo strumenti che la fase
+   * ha già, e gli strumenti a caso si tirano al livello della fase. `score` valuta la partita a fasi.
+   */
+  phaseBuilds?: Build[]
 }
 
 /**
@@ -160,7 +165,7 @@ export function chooseMapPicks(base: Build, data: GameData, objective: Objective
   const L0 = MAP_LEVEL_SHIFT && ctx.levelOf ? ctx.levelOf(build) : null
   const Lf = Math.max(1, L0 ?? build.level)
   /** Livello stimato alla fine del tratto `z` (per il tiro degli strumenti e l'esperienza della Gabbia). */
-  const levelAt = (z: number) => Math.max(1, Math.round(Lf * (z + 1) / CLASSIC_ZONES))
+  const levelAt = (z: number) => Math.max(1, Math.round(ctx.phaseBuilds?.[z]?.level ?? Lf * (z + 1) / CLASSIC_ZONES))
   /** Livelli in più dalle Gabbie (mezzo livello al momento, contato al livello finale). */
   const cageLevels = (b: Build) => (b.mapPicks ?? []).reduce((a, z, i) => a + (z.cages ?? 0) * CAGE.xpShare * xpToNext(levelAt(i)) / xpToNext(Lf), 0)
   const shift = (b: Build): Build => {
@@ -204,7 +209,9 @@ export function chooseMapPicks(base: Build, data: GameData, objective: Objective
     // Ditto: la copia migliore, una per uso
     dittoCum += ditto[z] ?? 0
     for (; dittoDone < Math.floor(dittoCum + EPS); dittoDone++) {
-      const have = resolveBuild(cur(), data).items
+      // strumenti che hai in questo tratto: quelli della fase (con le copie di Ditto già fatte), poi la build finale
+      const pb = ctx.phaseBuilds?.[z]
+      const have = resolveBuild(pb ? { ...pb, mapPicks: [...picks.slice(0, z), zp] } : cur(), data).items
       let best: string | null = null, bestV = now
       for (const k of Object.keys(have).sort()) {
         const max = data.items.find(i => i.key === k)?.max ?? 0
