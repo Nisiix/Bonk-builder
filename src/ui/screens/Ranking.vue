@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { searchIndex } from '../../engine/i18n'
 import { OBJECTIVE_LABEL } from '../../engine/optimizer'
 import type { Objective } from '../../engine/types'
 import type { Rankings } from '../../rankings'
@@ -35,6 +36,20 @@ const list = computed(() => {
     .filter(e => e.mon)
 })
 const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
+
+/** Filtro per nome: i Pokémon della classifica che corrispondono (stessa ricerca della scelta del Pokémon). */
+const query = ref('')
+const search = computed(() => searchIndex(props.store.data))
+const shown = computed(() => {
+  if (!query.value.trim()) return null
+  const keys = new Set(search.value(query.value).filter(r => r.kind === 'mon').map(r => r.key))
+  return list.value.filter(e => keys.has(e.mon.key))
+})
+const PODIUM = 3
+const podium = computed(() => list.value.slice(0, PODIUM))
+const rest = computed(() => list.value.slice(PODIUM))
+const MEDAL = ['oro', 'argento', 'bronzo'] as const
+const medalOf = (pos: number) => MEDAL[pos - 1] ?? null
 </script>
 
 <template>
@@ -45,8 +60,8 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
     <template v-else>
       <Panel title="I Pokémon migliori">
         <p class="hint">
-          {{ rankings.candidates }} Pokémon (forme finali e leggendari), ognuno con la sua build migliore.
-          Aggiornata al {{ formatDayMonth(rankings.generatedAt) }}.
+          {{ rankings.candidates }} Pokémon (forme finali e leggendari), ognuno con la sua build di fine partita migliore,
+          Laboratorio al massimo. Aggiornata al {{ formatDayMonth(rankings.generatedAt) }}.
         </p>
         <div class="filter-row">
           <span class="filter-row__label">Modalità</span>
@@ -69,11 +84,22 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
           />
         </div>
         <p v-if="objective === 'survival'" class="hint">{{ ENDLESS_TIER_NOTE }}</p>
+        <label class="field">
+          <span class="field__label">Cerca</span>
+          <input v-model="query" type="search" class="field__input" placeholder="Nome del Pokémon" autocomplete="off" />
+        </label>
       </Panel>
+      <PillButton v-if="store.state.lastResult" color="quiet" class="ranking__back" @click="store.go('plan')">Torna all'ultimo piano</PillButton>
 
-      <ol class="rank-list" :aria-label="`Classifica ${OBJECTIVE_LABEL[objective]}`">
-        <li v-for="e in list" :key="e.mon.key" class="rank-card">
-          <span class="rank-card__pos">{{ e.pos }}</span>
+      <ol v-if="shown" class="rank-list" :aria-label="`Ricerca nella classifica ${OBJECTIVE_LABEL[objective]}`">
+        <li v-for="e in shown" :key="e.mon.key" class="rank-card" :class="medalOf(e.pos) ? `rank-card--${medalOf(e.pos)}` : ''">
+          <span class="rank-card__pos" :aria-label="`${e.pos}º posto`">
+            <svg v-if="medalOf(e.pos)" class="rank-card__crown" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path d="M3 18h18l1.2-11-5.7 4.3L12 4 7.5 11.3 1.8 7z" />
+              <rect x="3" y="19.5" width="18" height="2.5" rx="1" />
+            </svg>
+            <span class="rank-card__num">{{ e.pos }}</span>
+          </span>
           <MonCard :mon="e.mon" :names="names" compact />
           <div class="rank-card__meta">
             <span v-if="e.pos === 1"><strong>Il migliore</strong></span>
@@ -88,6 +114,58 @@ const n0 = (x: number) => Math.round(x).toLocaleString('it-IT')
           >Vedi la build</PillButton>
         </li>
       </ol>
+      <p v-if="shown && !shown.length" class="empty">Nessun Pokémon con questo nome in questa classifica.</p>
+      <template v-if="!shown">
+        <ol class="rank-list rank-list--podium" :aria-label="`Podio ${OBJECTIVE_LABEL[objective]}`">
+        <li v-for="e in podium" :key="e.mon.key" class="rank-card" :class="medalOf(e.pos) ? `rank-card--${medalOf(e.pos)}` : ''">
+          <span class="rank-card__pos" :aria-label="`${e.pos}º posto`">
+            <svg v-if="medalOf(e.pos)" class="rank-card__crown" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path d="M3 18h18l1.2-11-5.7 4.3L12 4 7.5 11.3 1.8 7z" />
+              <rect x="3" y="19.5" width="18" height="2.5" rx="1" />
+            </svg>
+            <span class="rank-card__num">{{ e.pos }}</span>
+          </span>
+          <MonCard :mon="e.mon" :names="names" compact />
+          <div class="rank-card__meta">
+            <span v-if="e.pos === 1"><strong>Il migliore</strong></span>
+            <span v-else><strong>{{ formatIt(e.gap * 100, 0) }}%</strong> rispetto al primo</span>
+            <span>DPS sui boss {{ n0(e.axes.dps) }}</span>
+            <span>Resistenza {{ n0(e.axes.ehp) }}</span>
+            <span v-if="e.unmodeled">{{ e.unmodeled }} effetti non valutati</span>
+          </div>
+          <PillButton
+            color="quiet" class="rank-card__go" :disabled="store.state.computing"
+            @click="store.showBuild(e.mon.key, objective, map, tier, e.build, { start: e.start, noRun: e.runSec === undefined })"
+          >Vedi la build</PillButton>
+        </li>
+        </ol>
+        <details v-if="rest.length" class="rank-more">
+          <summary>Altri {{ rest.length }} Pokémon in classifica</summary>
+          <ol class="rank-list" :start="PODIUM + 1" :aria-label="`Classifica ${OBJECTIVE_LABEL[objective]}, dal {PODIUM + 1}º posto`">
+        <li v-for="e in rest" :key="e.mon.key" class="rank-card" :class="medalOf(e.pos) ? `rank-card--${medalOf(e.pos)}` : ''">
+          <span class="rank-card__pos" :aria-label="`${e.pos}º posto`">
+            <svg v-if="medalOf(e.pos)" class="rank-card__crown" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path d="M3 18h18l1.2-11-5.7 4.3L12 4 7.5 11.3 1.8 7z" />
+              <rect x="3" y="19.5" width="18" height="2.5" rx="1" />
+            </svg>
+            <span class="rank-card__num">{{ e.pos }}</span>
+          </span>
+          <MonCard :mon="e.mon" :names="names" compact />
+          <div class="rank-card__meta">
+            <span v-if="e.pos === 1"><strong>Il migliore</strong></span>
+            <span v-else><strong>{{ formatIt(e.gap * 100, 0) }}%</strong> rispetto al primo</span>
+            <span>DPS sui boss {{ n0(e.axes.dps) }}</span>
+            <span>Resistenza {{ n0(e.axes.ehp) }}</span>
+            <span v-if="e.unmodeled">{{ e.unmodeled }} effetti non valutati</span>
+          </div>
+          <PillButton
+            color="quiet" class="rank-card__go" :disabled="store.state.computing"
+            @click="store.showBuild(e.mon.key, objective, map, tier, e.build, { start: e.start, noRun: e.runSec === undefined })"
+          >Vedi la build</PillButton>
+        </li>
+          </ol>
+        </details>
+      </template>
       <p v-if="!list.length" class="empty">Nessun Pokémon in classifica per questa scelta.</p>
     </template>
   </div>

@@ -65,13 +65,6 @@ const advisorBuild: Build = {
   monKey: 'bulbasaur', level: 40, moves: ['tackle', 'razor-leaf'], unions: [], items: { 'oran-berry': 1 }, relics: [], vitamins: {},
 }
 
-async function addOffer(w: VueWrapper, slot: number, kindLabel: string, query: string, pick: string) {
-  await w.findAll('.offer-slot__add')[slot].trigger('click')
-  await byText(w, '.offer-picker__kind', kindLabel).trigger('click')
-  await w.find('.offer-picker input').setValue(query)
-  await byText(w, '.offer-picker__result', pick).trigger('click')
-}
-
 describe('flusso principale', () => {
   it('scelta Pokémon → modalità → risultato con almeno 3 passi', async () => {
     const { wrapper: w, store } = setup()
@@ -188,7 +181,10 @@ describe('flusso principale', () => {
     expect(sections.every(d => d.attributes('open') === undefined)).toBe(true)
     expect(w.findAll('.panel__title').map(t => t.text())).not.toContain('Statistiche')
     for (const label of ['Inizio partita', 'Metà partita', 'Fine partita (build finale)']) expect(w.findAll('.tag').some(t => t.text() === label)).toBe(true)
-    expect(w.text()).toContain('Che cosa sono le fasi')
+    // la spiegazione delle fasi si apre dal pulsante di aiuto in alto nella sezione, non da una sottosezione
+    const phasesPanel = sections.find(d => d.find('summary').text() === 'Fasi della partita')!
+    expect(phasesPanel.find('.phases__top .phases__help[aria-label="Che cosa sono le fasi"]').exists()).toBe(true)
+    expect(phasesPanel.find('details.more').exists()).toBe(false)
     // le fusioni liberano slot: le mosse imparate possono essere più di 4 (4 slot occupati al massimo)
     const res = optimize(farm, seen[0] as Parameters<typeof optimize>[1])
     expect(res.build.moves.length - res.build.unions.length).toBeLessThanOrEqual(4)
@@ -429,82 +425,16 @@ describe('consigliere', () => {
     return s
   }
 
-  it('con 3 offerte, la prima è marcata ★', async () => {
-    const { wrapper: w } = await advisor()
-    expect(w.text()).toContain('Build attuale')
-    expect(w.findAll('.offer-slot__add')).toHaveLength(3)
-    await addOffer(w, 0, 'Strumento', 'lente', 'Lente Mirino')
-    await addOffer(w, 0, 'Strumento', 'cinta', 'Cinta Fuerte')
-    await addOffer(w, 0, 'Mossa', 'solar', 'Rayo Solar')
-    const results = w.findAll('.advice')
-    expect(results).toHaveLength(3)
-    expect(results[0].text()).toMatch(/^★ Prendi: .+ \(.+\)/)
-    expect(results.filter(r => r.text().includes('★'))).toHaveLength(1)
-  })
-
-  it('le offerte non disponibili non sono mai marcate ★ né ordinate prima', async () => {
-    const { wrapper: w } = await advisor()
-    await addOffer(w, 0, 'Mossa', 'placaje', 'Placaje') // già posseduta
-    await addOffer(w, 0, 'Strumento', 'lente', 'Lente Mirino')
-    const results = w.findAll('.advice')
-    expect(results[0].text()).toContain('★ Prendi: Lente Mirino')
-    expect(results[1].text()).toContain('Non disponibile: mossa già posseduta')
-    expect(results[1].text()).not.toContain('★')
-    expect(results[1].find('button').exists()).toBe(false)
-  })
-
-  it('se nessuna offerta è disponibile non compare nessuna ★', async () => {
-    const { wrapper: w } = await advisor({ ...advisorBuild, moves: ['tackle', 'razor-leaf', 'vine-whip', 'sludge-bomb'] })
-    await addOffer(w, 0, 'Mossa', 'placaje', 'Placaje') // già posseduta
-    await addOffer(w, 0, 'Mossa', 'rayo', 'Rayo Solar') // slot mosse pieni
-    expect(w.findAll('.advice')).toHaveLength(2)
-    expect(w.text()).not.toContain('★')
-  })
-
-  it('se nessuna carta ha un guadagno positivo: niente ★, "Nessuna carta migliora la build", elenco non ordinato', async () => {
-    const { wrapper: w } = await advisor()
-    await addOffer(w, 0, 'Reliquia', 'nucleo', 'Núcleo Ígneo') // non valutata
-    await addOffer(w, 0, 'Reliquia', 'moneda', 'Moneda Suerte') // passiva non valutata
-    const results = w.findAll('.advice')
-    expect(results).toHaveLength(2)
-    expect(w.text()).not.toContain('★')
-    expect(w.find('.advice-none').text()).toBe('Nessuna carta migliora la build')
-    // nell'ordine in cui sono state inserite, nessuna evidenziata
-    expect(results[0].text()).toContain('Núcleo Ígneo')
-    expect(results[1].text()).toContain('Moneda Suerte')
-    expect(w.findAll('.advice--best')).toHaveLength(0)
-    for (const r of results) expect(r.text()).toContain('non valutato')
-  })
-
-  it('la ★ va solo a una carta con guadagno positivo, anche se non valutate vengono prima', async () => {
-    const { wrapper: w } = await advisor()
-    await addOffer(w, 0, 'Reliquia', 'nucleo', 'Núcleo Ígneo')
-    await addOffer(w, 0, 'Strumento', 'lente', 'Lente Mirino')
-    const results = w.findAll('.advice')
-    expect(results[0].text()).toContain('★ Prendi: Lente Mirino')
-    expect(w.find('.advice-none').exists()).toBe(false)
-  })
-
-  it('il selettore di mosse mostra solo le mosse apprendibili dal Pokémon attuale (con ricerca)', async () => {
-    const { wrapper: w } = await advisor()
-    await w.findAll('.offer-slot__add')[0].trigger('click')
-    await byText(w, '.offer-picker__kind', 'Mossa').trigger('click')
-    const learnable = fixtureData.mons.find(m => m.key === 'bulbasaur')!.learnable
-    expect(w.findAll('.offer-picker__result')).toHaveLength(learnable.length)
-    expect(w.find('.offer-picker__list').text()).not.toContain('Mordisco')
-    await w.find('.offer-picker input').setValue('mordisco')
-    expect(w.findAll('.offer-picker__result')).toHaveLength(0)
-    await w.find('.offer-picker input').setValue('rayo')
-    expect(w.findAll('.offer-picker__result').map(r => r.text())).toEqual(['Rayo Solar ·ES'])
-  })
-
-  it('"Prendi" applica l\'offerta alla build attuale e svuota le offerte', async () => {
+  it('niente «Carte offerte»; «Indietro» torna alla build del Pokémon', async () => {
     const { wrapper: w, store } = await advisor()
-    await addOffer(w, 0, 'Strumento', 'lente', 'Lente Mirino')
-    await byText(w, '.advice button', 'Prendi').trigger('click')
-    expect(store.state.currentBuild!.items['scope-lens']).toBe(1)
-    expect(w.findAll('.advice')).toHaveLength(0)
-    expect(w.text()).toContain('Lente Mirino')
+    expect(w.text()).toContain('Build attuale')
+    expect(w.text()).not.toContain('Carte offerte')
+    expect(w.find('.offer-slot__add').exists()).toBe(false)
+    expect(w.find('.advisor__back').exists()).toBe(false)
+    store.state.lastResult = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 20, fourthSlot: false, beamWidth: 8, profile: 'fast' })
+    await flushPromises()
+    await byText(w, '.advisor__back', 'Indietro alla build di Bulbasaur').trigger('click')
+    expect(store.state.screen).toBe('plan')
   })
 
   it('la build attuale si modifica togliendo mosse (e le loro Unioni), strumenti e Reliquie', async () => {
@@ -557,16 +487,14 @@ describe('dati e info', () => {
     expect(t).toContain('consenso')
   })
 
-  it('la navigazione in alto porta a Classifica, Impostazioni e Info, senza il Consigliere', async () => {
+  it('la navigazione in alto: Build, Impostazioni e Info, senza Classifica né Consigliere', async () => {
     const { wrapper: w, store } = setup()
-    expect(w.findAll('.top-nav button').map(b => b.text())).toEqual(['Piano', 'Classifica', 'Impostazioni', 'Info'])
-    await byText(w, '.top-nav button', 'Classifica').trigger('click')
-    expect(store.state.screen).toBe('ranking')
+    expect(w.findAll('.top-nav button').map(b => b.text())).toEqual(['Build', 'Impostazioni', 'Info'])
     await byText(w, '.top-nav button', 'Impostazioni').trigger('click')
     expect(store.state.screen).toBe('settings')
     await byText(w, '.top-nav button', 'Info').trigger('click')
     expect(store.state.screen).toBe('about')
-    await byText(w, '.top-nav button', 'Piano').trigger('click')
+    await byText(w, '.top-nav button', 'Build').trigger('click')
     expect(store.state.screen).toBe('pickMon')
   })
 
@@ -773,7 +701,6 @@ describe('classifica', () => {
     const parsed = parseRankings(withRun, fixtureData)
     expect(parsed?.maps[map]!['0']!.damage[0]!.kos).toBe(12345)
     const { wrapper: w } = setup({ rankings: parsed })
-    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
     await byText(w, '.segmented__btn', 'KO').trigger('click')
     // solo valori generali della build: i KO e il danno alle ondate della simulazione non si mostrano
     expect(w.find('.rank-card').text()).not.toContain('12.345')
@@ -791,7 +718,6 @@ describe('classifica', () => {
     const seen: OptimizeRequest[] = []
     const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
     const { wrapper: w, store } = setup({ runner, rankings: parseRankings(raw, fixtureData) })
-    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
     await byText(w, '.segmented__btn', 'KO').trigger('click')
     await byText(w, '.segmented__btn', 'Incubo').trigger('click')
     await byText(w, '.segmented__btn', 'Sopravvivenza').trigger('click')
@@ -817,7 +743,6 @@ describe('classifica', () => {
     const inner = directRunner(fixtureData)
     const runner: Runner = async (r, b) => { calls.push({ req: r, ...(b ? { saved: b } : {}) }); return inner(r, b) }
     const { wrapper: w, store } = setup({ runner, rankings: parseRankings(withBuild, fixtureData) })
-    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
     await byText(w, '.segmented__btn', 'KO').trigger('click')
     await byText(w, '.rank-card button', 'Vedi la build').trigger('click')
     await flushPromises()
@@ -828,7 +753,7 @@ describe('classifica', () => {
     expect(w.text()).not.toContain('Ricalcola')
   }, 60000)
 
-  it('Impostazioni: stato della classifica e ricalcolo completo da chiedere, nessun pulsante di calcolo', async () => {
+  it('Impostazioni: solo lo stato della classifica, nessun pulsante di calcolo', async () => {
     const build = { monKey: 'bulbasaur', level: 40, moves: [], unions: [], items: {}, relics: [], vitamins: {}, map }
     const withBuild = { ...raw, maps: { [map]: { ...raw.maps[map], 0: { ...normal, damage: [{ ...e('bulbasaur', 2), build }, e('machop', 1.9)] } } } }
     const st = rankingStatus(withBuild, fixtureData)
@@ -837,7 +762,7 @@ describe('classifica', () => {
     await byText(w, '.top-nav__btn', 'Impostazioni').trigger('click')
     expect(w.text()).toContain('Aggiornata con i dati del gioco')
     expect(w.text()).toContain('Build salvate: 1 su 7')
-    expect(w.text()).toContain('chiedilo a Claude nel progetto Bonk builder')
+    expect(w.text()).not.toContain('Ricalcolo di tutti i Pokémon')
     expect(w.find('.settings').findAll('button')).toHaveLength(0)
     // classifica di altri dati: si vede da quali, e va ricalcolata
     const old = rankingStatus({ ...raw, dataVersion: 'v0.0.1' }, fixtureData)
@@ -849,18 +774,53 @@ describe('classifica', () => {
     expect(rankingStatus({ nulla: 1 }, fixtureData)).toMatchObject({ valid: false, dataVersion: null, entries: 0 })
   })
 
-  it('senza classifica valida lo dice', async () => {
+  it('la sezione Build apre la classifica: podio con le corone, il resto espandibile, filtro per nome', async () => {
+    const four = { ...raw, maps: { [map]: { ...raw.maps[map], 0: { ...normal, damage: [e('bulbasaur', 3), e('machop', 2.9), e('squirtle', 2.8), e('eevee', 2.7)] } } } }
+    const { wrapper: w, store } = setup({ rankings: parseRankings(four, fixtureData) })
+    expect(store.state.screen).toBe('pickMon')
+    expect(w.find('.mon-pick').exists()).toBe(false)
+    await byText(w, '.segmented__btn', 'KO').trigger('click')
+    const podium = w.find('.rank-list--podium').findAll('.rank-card')
+    expect(podium.map(c => c.classes().find(k => k.startsWith('rank-card--')))).toEqual(['rank-card--oro', 'rank-card--argento', 'rank-card--bronzo'])
+    expect(podium.every(c => c.find('.rank-card__crown').exists())).toBe(true)
+    expect(podium[0]!.text()).toContain('Bulbasaur')
+    const more = w.find('details.rank-more')
+    expect(more.attributes('open')).toBeUndefined()
+    expect(more.find('summary').text()).toBe('Altri 1 Pokémon in classifica')
+    expect(more.find('.rank-card').text()).toContain('Eevee')
+    expect(more.find('.rank-card__crown').exists()).toBe(false)
+    await w.find('.ranking input[type="search"]').setValue('eev')
+    expect(w.find('.rank-list--podium').exists()).toBe(false)
+    expect(w.findAll('.rank-card').map(c => c.text())).toEqual([expect.stringContaining('Eevee')])
+    await w.find('.ranking input[type="search"]').setValue('zzz')
+    expect(w.text()).toContain('Nessun Pokémon con questo nome in questa classifica.')
+  })
+
+  it('dalla build, «Indietro» torna alla classifica', async () => {
+    const { wrapper: w, store } = setup({ rankings: parseRankings(raw, fixtureData) })
+    await byText(w, '.segmented__btn', 'KO').trigger('click')
+    await byText(w, '.rank-card button', 'Vedi la build').trigger('click')
+    await flushPromises()
+    expect(store.state.screen).toBe('plan')
+    expect(w.text()).not.toContain('Cambia modalità o mappa')
+    await byText(w, '.readout button', 'Indietro').trigger('click')
+    expect(store.state.screen).toBe('pickMon')
+    expect(w.find('.rank-list--podium').exists()).toBe(true)
+    expect(w.find('.segmented__btn--on').text()).toContain('KO')
+  }, 30000)
+
+  it('senza classifica valida la sezione Build mostra l\'elenco dei Pokémon', async () => {
     const { wrapper: w, store } = setup()
     store.go('ranking')
     await flushPromises()
-    expect(w.text()).toContain('Classifica non disponibile')
+    expect(w.findAll('.mon-pick')).toHaveLength(fixtureData.mons.length)
+    expect(w.find('.rank-list').exists()).toBe(false)
   })
 
   it('mostra i Pokémon per modalità e mappa, con il distacco dal primo, e apre la build', async () => {
     const seen: unknown[] = []
     const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
     const { wrapper: w, store } = setup({ runner, rankings: parseRankings(raw, fixtureData) })
-    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
     await byText(w, '.segmented__btn', 'KO').trigger('click')
     const cards = w.findAll('.rank-card')
     expect(cards).toHaveLength(2)
@@ -888,7 +848,6 @@ describe('classifica', () => {
     const seen: OptimizeRequest[] = []
     const runner: Runner = async req => { seen.push(req); return optimize(fixtureData, req) }
     const { wrapper: w, store } = setup({ runner, rankings: parseRankings(raw, fixtureData) })
-    await byText(w, '.top-nav__btn', 'Classifica').trigger('click')
     expect(w.find('[aria-label="Difficoltà della classifica"]').findAll('button').map(b => b.text())).toEqual(['✓ Normale', 'Difficile', 'Incubo'])
     await byText(w, '.segmented__btn', 'KO').trigger('click')
     await byText(w, '.segmented__btn', 'Difficile').trigger('click')

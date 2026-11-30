@@ -31,10 +31,6 @@ const allSaved = computed(() => !!props.status && props.status.entries > 0 && pr
       </template>
       <p v-else>Nessuna classifica in questa pagina.</p>
     </Panel>
-    <Panel title="Ricalcolo di tutti i Pokémon">
-      <p>Il ricalcolo completo rifà la build migliore di ogni Pokémon su ogni mappa, difficoltà e modalità. Dura circa 12 ore e non gira nella pagina.</p>
-      <p>Per avviarlo chiedilo a Claude nel progetto Bonk builder: lo avvia sul computer del calcolo e poi aggiorna questa pagina con la nuova classifica.</p>
-    </Panel>
   </div>
 </template>
 

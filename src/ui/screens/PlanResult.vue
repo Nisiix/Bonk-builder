@@ -155,6 +155,7 @@ const ballsToOpen = computed(() => {
 })
 const names = computed(() => props.names)
 const statsModal = ref<InstanceType<typeof Modal> | null>(null)
+const phaseHelp = ref<InstanceType<typeof Modal> | null>(null)
 
 const summary = (b: Build) => {
   const parts = [b.moves.map(props.names.move).join(', ')]
@@ -196,7 +197,7 @@ const summary = (b: Build) => {
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
         <div class="actions">
           <PillButton color="primary" @click="store.useAsCurrent()">Consigliere</PillButton>
-          <PillButton color="quiet" @click="store.go('pickMode')">Cambia modalità o mappa</PillButton>
+          <PillButton color="quiet" @click="store.go('pickMon')">Indietro</PillButton>
           <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
           <OverlayButton :build="result.build" :phases="overlayPhaseList" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
         </div>
@@ -212,11 +213,19 @@ const summary = (b: Build) => {
 
       <details v-if="phases.length" class="panel phases">
         <summary>Fasi della partita</summary>
-        <details class="more">
-          <summary>Che cosa sono le fasi</summary>
-          <p v-for="line in PHASE_HELP" :key="line" class="hint">{{ line }}</p>
-          <p v-if="objective === 'speed'" class="hint">{{ PHASE_HELP_SPEED }}</p>
-        </details>
+        <div class="phases__top">
+          <button type="button" class="icon-btn phases__help" aria-label="Che cosa sono le fasi" title="Che cosa sono le fasi" @click="phaseHelp?.open()">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.2" />
+              <path d="M9.2 9.3a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.1v.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+              <circle cx="12" cy="17.6" r="1.3" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+        <Modal ref="phaseHelp" title="Che cosa sono le fasi">
+          <p v-for="line in PHASE_HELP" :key="line">{{ line }}</p>
+          <p v-if="objective === 'speed'">{{ PHASE_HELP_SPEED }}</p>
+        </Modal>
         <section v-for="ph in phases" :key="ph.key" class="build-section">
           <h3 class="build-section__title">
             <ul class="tag-list">

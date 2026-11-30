@@ -22,8 +22,8 @@ const stale = computed(() => (ok.value ? isStale(ok.value.data.extractedAt, ok.v
 
 const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
   // il Consigliere si apre solo dal pulsante «Consigliere» del piano: resta nella sezione Piano
-  { label: 'Piano', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan', 'advisor'] },
-  { label: 'Classifica', screen: 'ranking', active: ['ranking'] },
+  // la classifica apre il Piano: si sceglie il Pokémon dalla classifica (senza classifica, dall'elenco dei Pokémon)
+  { label: 'Build', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan', 'advisor', 'ranking'] },
   { label: 'Impostazioni', screen: 'settings', active: ['settings'] },
   { label: 'Info', screen: 'about', active: ['about'] },
 ]
@@ -61,10 +61,13 @@ const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
         <p class="hint">Dettagli: {{ boot.ok ? '' : boot.error }}</p>
       </Panel>
       <template v-else-if="names">
-        <PickMon v-if="ok.store.state.screen === 'pickMon'" :store="ok.store" :names="names" />
+        <Ranking
+          v-if="(ok.store.state.screen === 'pickMon' || ok.store.state.screen === 'ranking') && ok.rankings"
+          :store="ok.store" :names="names" :rankings="ok.rankings"
+        />
+        <PickMon v-else-if="ok.store.state.screen === 'pickMon' || ok.store.state.screen === 'ranking'" :store="ok.store" :names="names" />
         <PickMode v-else-if="ok.store.state.screen === 'pickMode'" :store="ok.store" :names="names" />
         <PlanResult v-else-if="ok.store.state.screen === 'plan'" :store="ok.store" :names="names" />
-        <Ranking v-else-if="ok.store.state.screen === 'ranking'" :store="ok.store" :names="names" :rankings="ok.rankings ?? null" />
         <Advisor v-else-if="ok.store.state.screen === 'advisor'" :store="ok.store" :names="names" />
         <Settings v-else-if="ok.store.state.screen === 'settings'" :data="ok.data" :status="ok.rankingStatus ?? null" />
         <About v-else :data="ok.data" :now="ok.now" :is-fixture="ok.isFixture" />

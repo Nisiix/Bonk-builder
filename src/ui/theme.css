@@ -31,6 +31,11 @@
   --bad-soft: #fbe3de;
   --warn-ink: #8a5300;
   --warn-bg: #fff1cc;
+  /* podio della classifica */
+  --gold: #f2c230;
+  --gold-deep: #b8860b;
+  --silver: #c9d1d6;
+  --bronze: #d48a4c;
 
   /* schermo delle letture */
   --screen: #0f2c27;

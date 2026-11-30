@@ -188,7 +188,20 @@ code { font-family: ui-monospace, 'Cascadia Mono', monospace; font-size: .9em; b
   border-radius: var(--r-badge); background: var(--ink); color: var(--on-strong);
   font-family: var(--font-display); font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.rank-card:first-child .rank-card__pos { background: var(--coral); }
+.rank-card__pos { position: relative; }
+.rank-card__crown { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); fill: var(--medal); stroke: var(--line); stroke-width: 1.2; stroke-linejoin: round; }
+.rank-card--oro { --medal: var(--gold); }
+.rank-card--argento { --medal: var(--silver); }
+.rank-card--bronzo { --medal: var(--bronze); }
+.rank-card--oro .rank-card__pos, .rank-card--argento .rank-card__pos, .rank-card--bronzo .rank-card__pos { background: var(--medal); color: var(--ink); margin-top: 8px; }
+.rank-card--oro { border-color: var(--line); box-shadow: 3px 3px 0 var(--gold-deep); }
+.rank-more { display: grid; gap: 10px; }
+.rank-more > summary {
+  cursor: pointer; font-family: var(--font-display); font-weight: 600; padding: 10px 14px;
+  border: 2px solid var(--line); border-radius: var(--r-panel); background: var(--surface-2);
+}
+.rank-more[open] > summary { margin-bottom: 10px; }
+.ranking__back, .advisor__back { justify-self: start; }
 .rank-card .mon-card { padding: 0; }
 .rank-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: var(--fs-sm); color: var(--ink-soft); }
 .rank-card__meta strong { color: var(--ink); }
@@ -384,3 +397,6 @@ details[open] > :not(summary) { animation: reveal .2s var(--ease-out); }
 .map-select__list { animation: reveal .16s var(--ease-out); }
 
 .advice--best { animation: best-glow .9s .1s ease-out 2; }
+
+/* Fasi: aiuto in alto nella sezione */
+.phases__top { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
