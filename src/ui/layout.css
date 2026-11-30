@@ -142,6 +142,15 @@ code { font-family: ui-monospace, 'Cascadia Mono', monospace; font-size: .9em; b
 .info-card__desc { font-size: var(--fs-sm); color: var(--ink-soft); overflow-wrap: anywhere; }
 .info-card--pos { border-color: var(--good); background: var(--good-soft); }
 .info-card--neg { border-color: var(--bad); background: var(--bad-soft); }
+.map-advice { display: grid; gap: 10px; }
+@media (min-width: 720px) { .map-advice { grid-template-columns: 1fr 1fr; align-items: start; } }
+.map-advice__box { padding: 10px 14px; border: 2px solid var(--line); border-radius: var(--r-md); }
+.map-advice__box--take { border-color: var(--good); background: var(--good-soft); }
+.map-advice__box--skip { border-color: var(--bad); background: var(--bad-soft); }
+.map-advice__title { margin: 0 0 6px; font-family: var(--font-display); font-size: var(--fs-sm); color: var(--ink); }
+.map-advice__box--take .map-advice__title { color: var(--good); }
+.map-advice__box--skip .map-advice__title { color: var(--bad); }
+.map-advice__list { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--ink); }
 
 /* Schermo delle letture: il riepilogo del piano */
 .panel.readout { background: var(--screen); color: var(--screen-ink); }

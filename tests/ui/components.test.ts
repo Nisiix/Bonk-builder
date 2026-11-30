@@ -201,7 +201,7 @@ describe('BuildCards', () => {
     expect(t2).toContain('Danno')
     expect(t2.match(/\d/)).toBeNull()
   })
-  it('Cosa prendere in mappa: solo nomi (Ditto, Gengar, fossile), anche dalla build salvata', async () => {
+  it('Cosa prendere in mappa: da prendere (verde) e da evitare (rossa), solo nomi, anche dalla build salvata', async () => {
     const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
     const { makeNames } = await import('../../src/ui/names')
     const build = {
@@ -215,6 +215,7 @@ describe('BuildCards', () => {
         { key: 'fossile' as const, verdict: 'si' as const, option: 'dome' as const, zones: [1] },
         { key: 'altare-maledetto' as const, verdict: 'non-valutato' as const },
         { key: 'altare-potere' as const, verdict: 'non-valutato' as const },
+        { key: 'gabbia' as const, verdict: 'no' as const },
       ],
       unmodeled: [],
     }
@@ -222,10 +223,15 @@ describe('BuildCards', () => {
     const sec = w.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))!
     expect(sec).toBeDefined()
     const text = sec.text()
-    expect(text).toContain('Ditto: copia Cinta Fuerte')
-    expect(text).toContain('Altare di Gengar: sì in zona 1')
-    expect(text).toContain('Rovine del Fossile: Fossile Domo in zona 1')
-    expect(text).toContain('Altare maledetto: non valutato')
+    const take = sec.find('.map-advice__box--take').text(), skip = sec.find('.map-advice__box--skip').text()
+    expect(take).toContain('Da prendere')
+    expect(take).toContain('Ditto: copia Cinta Fuerte')
+    expect(take).toContain('Altare di Gengar in zona 1')
+    expect(take).toContain('Rovine del Fossile: Fossile Domo in zona 1')
+    expect(skip).toContain('Da evitare')
+    expect(skip).toContain('Gabbia')
+    expect(skip).not.toContain('Gengar')
+    expect(text).toContain('Non valutati: Altare maledetto')
     expect(text).not.toContain('%')
     expect(text).not.toContain('Nv.')
     // build salvata senza consiglio: solo gli elementi presi
@@ -233,6 +239,7 @@ describe('BuildCards', () => {
     const t2 = w2.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))!.text()
     expect(t2).toContain('Ditto: copia')
     expect(t2).toContain('Altare di Gengar')
-    expect(t2).not.toContain('non valutato')
+    expect(t2).not.toContain('Non valutati')
+    expect(w2.find('.map-advice__box--skip').exists()).toBe(false)
   })
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { BlessingAdvice } from '../../engine/blessings'
-import { mapAdviceOf } from '../../engine/mapchoices'
+import { MAP_ELEMENT_NAME, mapAdviceOf } from '../../engine/mapchoices'
 import type { MapAdvice } from '../../engine/mapchoices'
 import type { Build, GameData } from '../../engine/types'
 import type { Names } from '../names'
@@ -44,8 +44,19 @@ const ALL = [1, 1, 1]
 const mapLines = computed(() => {
   const a = props.mapAdvice
   const choices = a ? a.choices : mapAdviceOf(props.build.mapPicks ?? [], false, { gengar: ALL, altar: ALL, balls: ALL, fossil: ALL, cage: ALL, rhydon: ALL, challenge: ALL, power: ALL }).choices.filter(c => c.verdict === 'si')
-  return choices.map(c => ({ key: c.key, text: props.names.mapChoice(c, !!a?.endless), taken: c.verdict === 'si' }))
+  return choices.map(c => {
+    // Ditto senza niente da copiare e nessun fossile: da evitare
+    const take = c.verdict === 'si' && !(c.key === 'ditto' && !c.items?.length) && !(c.key === 'fossile' && !c.option)
+    const verdict = c.verdict === 'non-valutato' ? 'non-valutato' : take ? 'si' : 'no'
+    const full = props.names.mapChoice(c, !!a?.endless)
+    // nelle sezioni colorate basta il nome (e dove/quanto): «sì», «no» e «nessun fossile» li dice la sezione
+    const text = verdict === 'si' ? full.replace(/: sì(?= |$)/, '') : MAP_ELEMENT_NAME[c.key]
+    return { key: c.key, text, verdict }
+  })
 })
+const mapTake = computed(() => mapLines.value.filter(m => m.verdict === 'si'))
+const mapSkip = computed(() => mapLines.value.filter(m => m.verdict === 'no'))
+const mapUnknown = computed(() => mapLines.value.filter(m => m.verdict === 'non-valutato'))
 </script>
 
 <template>
@@ -99,11 +110,21 @@ const mapLines = computed(() => {
     </section>
     <section v-if="mapLines.length" class="build-section">
       <h3 class="build-section__title">Cosa prendere in mappa</h3>
-      <ul class="card-grid">
-        <li v-for="m in mapLines" :key="m.key" class="info-card">
-          <span class="info-card__name">{{ m.text }}</span>
-        </li>
-      </ul>
+      <div class="map-advice">
+        <div v-if="mapTake.length" class="map-advice__box map-advice__box--take">
+          <h4 class="map-advice__title">Da prendere</h4>
+          <ul class="map-advice__list">
+            <li v-for="m in mapTake" :key="m.key">{{ m.text }}</li>
+          </ul>
+        </div>
+        <div v-if="mapSkip.length" class="map-advice__box map-advice__box--skip">
+          <h4 class="map-advice__title">Da evitare</h4>
+          <ul class="map-advice__list">
+            <li v-for="m in mapSkip" :key="m.key">{{ m.text }}</li>
+          </ul>
+        </div>
+      </div>
+      <p v-if="mapUnknown.length" class="hint">Non valutati: {{ mapUnknown.map(m => m.text).join(', ') }}.</p>
     </section>
     <section v-if="vitamins.length" class="build-section">
       <h3 class="build-section__title">Vitamine</h3>
