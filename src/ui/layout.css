@@ -254,7 +254,6 @@ details.more { margin-top: 10px; }
   .panel { padding: 20px 22px; }
 }
 
-/* Guida in mappa */
 
 /* Filtri: selettori a segmenti e tendina delle mappe */
 .filter-row { display: grid; gap: 6px; margin-top: 14px; }
@@ -306,7 +305,8 @@ details.more { margin-top: 10px; }
 .warn-icon { color: var(--warn-ink); }
 
 /* Titoli di sezione dentro i pannelli: più piccoli e nel carattere del testo, sotto il titolo del pannello */
-.build-section__title,   font-family: var(--font-body); font-weight: 700; font-size: var(--fs-sm); letter-spacing: 0; color: var(--ink-soft);
+.build-section__title {
+  font-family: var(--font-body); font-weight: 700; font-size: var(--fs-sm); letter-spacing: 0; color: var(--ink-soft);
 }
 .segmented__btn { white-space: nowrap; }
 @media (max-width: 420px) {
