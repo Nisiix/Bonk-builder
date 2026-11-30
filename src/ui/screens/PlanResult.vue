@@ -174,6 +174,7 @@ const summary = (b: Build) => {
       <PillButton color="primary" @click="store.go('pickMon')">Scegli il Pokémon</PillButton>
     </Panel>
     <template v-else>
+      <PillButton color="quiet" class="plan__back" @click="store.back()">Indietro</PillButton>
       <section class="panel readout" aria-label="Riepilogo del piano">
         <h2 class="panel__title readout__title">
           {{ names.mon(result.build.monKey) }} <span class="readout__mode">{{ OBJECTIVE_LABEL[objective] }}</span>
@@ -197,7 +198,6 @@ const summary = (b: Build) => {
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
         <div class="actions">
           <PillButton color="primary" @click="store.useAsCurrent()">Consigliere</PillButton>
-          <PillButton color="quiet" @click="store.go('pickMon')">Indietro</PillButton>
           <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
           <OverlayButton :build="result.build" :phases="overlayPhaseList" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
         </div>

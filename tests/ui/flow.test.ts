@@ -487,11 +487,9 @@ describe('dati e info', () => {
     expect(t).toContain('consenso')
   })
 
-  it('la navigazione in alto: Build, Impostazioni e Info, senza Classifica né Consigliere', async () => {
+  it('la navigazione in alto: Build e Info, senza Classifica, Impostazioni né Consigliere', async () => {
     const { wrapper: w, store } = setup()
-    expect(w.findAll('.top-nav button').map(b => b.text())).toEqual(['Build', 'Impostazioni', 'Info'])
-    await byText(w, '.top-nav button', 'Impostazioni').trigger('click')
-    expect(store.state.screen).toBe('settings')
+    expect(w.findAll('.top-nav button').map(b => b.text())).toEqual(['Build', 'Info'])
     await byText(w, '.top-nav button', 'Info').trigger('click')
     expect(store.state.screen).toBe('about')
     await byText(w, '.top-nav button', 'Build').trigger('click')
@@ -753,22 +751,22 @@ describe('classifica', () => {
     expect(w.text()).not.toContain('Ricalcola')
   }, 60000)
 
-  it('Impostazioni: solo lo stato della classifica, nessun pulsante di calcolo', async () => {
+  it('Info: lo stato della classifica, nessun pulsante di calcolo', async () => {
     const build = { monKey: 'bulbasaur', level: 40, moves: [], unions: [], items: {}, relics: [], vitamins: {}, map }
     const withBuild = { ...raw, maps: { [map]: { ...raw.maps[map], 0: { ...normal, damage: [{ ...e('bulbasaur', 2), build }, e('machop', 1.9)] } } } }
     const st = rankingStatus(withBuild, fixtureData)
     expect(st).toMatchObject({ valid: true, dataVersion: fixtureData.version, maps: 1, entries: 7, withBuild: 1, stale: [] })
     const { wrapper: w } = setup({ rankings: parseRankings(withBuild, fixtureData), rankingStatus: st })
-    await byText(w, '.top-nav__btn', 'Impostazioni').trigger('click')
+    await byText(w, '.top-nav__btn', 'Info').trigger('click')
     expect(w.text()).toContain('Aggiornata con i dati del gioco')
     expect(w.text()).toContain('Build salvate: 1 su 7')
     expect(w.text()).not.toContain('Ricalcolo di tutti i Pokémon')
-    expect(w.find('.settings').findAll('button')).toHaveLength(0)
+    expect(w.find('.about').findAll('button')).toHaveLength(0)
     // classifica di altri dati: si vede da quali, e va ricalcolata
     const old = rankingStatus({ ...raw, dataVersion: 'v0.0.1' }, fixtureData)
     expect(old).toMatchObject({ valid: false, dataVersion: 'v0.0.1' })
     const { wrapper: w2 } = setup({ rankingStatus: old })
-    await byText(w2, '.top-nav__btn', 'Impostazioni').trigger('click')
+    await byText(w2, '.top-nav__btn', 'Info').trigger('click')
     expect(w2.text()).toContain('Da ricalcolare')
     expect(w2.text()).toContain('sui dati v0.0.1')
     expect(rankingStatus({ nulla: 1 }, fixtureData)).toMatchObject({ valid: false, dataVersion: null, entries: 0 })
@@ -786,7 +784,7 @@ describe('classifica', () => {
     expect(podium[0]!.text()).toContain('Bulbasaur')
     const more = w.find('details.rank-more')
     expect(more.attributes('open')).toBeUndefined()
-    expect(more.find('summary').text()).toBe('Altri 1 Pokémon in classifica')
+    expect(more.find('summary').text()).toBe('Vedi altri Pokémon in classifica')
     expect(more.find('.rank-card').text()).toContain('Eevee')
     expect(more.find('.rank-card__crown').exists()).toBe(false)
     await w.find('.ranking input[type="search"]').setValue('eev')
@@ -803,11 +801,25 @@ describe('classifica', () => {
     await flushPromises()
     expect(store.state.screen).toBe('plan')
     expect(w.text()).not.toContain('Cambia modalità o mappa')
-    await byText(w, '.readout button', 'Indietro').trigger('click')
+    await byText(w, '.plan__back', 'Indietro').trigger('click')
     expect(store.state.screen).toBe('pickMon')
     expect(w.find('.rank-list--podium').exists()).toBe(true)
     expect(w.find('.segmented__btn--on').text()).toContain('KO')
   }, 30000)
+
+  it('dalla build aperta dalla scelta della modalità, «Indietro» torna lì; niente «Torna all\'ultimo piano»', async () => {
+    const { wrapper: w, store } = setup()
+    store.pickMon('bulbasaur')
+    await flushPromises()
+    await store.calculate()
+    await flushPromises()
+    expect(store.state.screen).toBe('plan')
+    await byText(w, '.plan__back', 'Indietro').trigger('click')
+    expect(store.state.screen).toBe('pickMode')
+    store.go('pickMon')
+    await flushPromises()
+    expect(w.text()).not.toContain("Torna all'ultimo piano")
+  }, 60000)
 
   it('senza classifica valida la sezione Build mostra l\'elenco dei Pokémon', async () => {
     const { wrapper: w, store } = setup()

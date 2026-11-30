@@ -201,7 +201,7 @@ code { font-family: ui-monospace, 'Cascadia Mono', monospace; font-size: .9em; b
   border: 2px solid var(--line); border-radius: var(--r-panel); background: var(--surface-2);
 }
 .rank-more[open] > summary { margin-bottom: 10px; }
-.ranking__back, .advisor__back { justify-self: start; }
+.plan__back, .advisor__back { justify-self: start; }
 .rank-card .mon-card { padding: 0; }
 .rank-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: var(--fs-sm); color: var(--ink-soft); }
 .rank-card__meta strong { color: var(--ink); }

@@ -55,10 +55,10 @@ const medalOf = (pos: number) => MEDAL[pos - 1] ?? null
 <template>
   <div class="screen-stack ranking">
     <Panel v-if="!rankings" title="Classifica non disponibile">
-      <p>Lo stato della classifica è nelle Impostazioni: il ricalcolo completo si chiede a Claude nel progetto.</p>
+      <p>Lo stato della classifica è in Info: il ricalcolo completo si chiede a Claude nel progetto.</p>
     </Panel>
     <template v-else>
-      <Panel title="I Pokémon migliori">
+      <Panel title="Ricerca la build">
         <p class="hint">
           {{ rankings.candidates }} Pokémon (forme finali e leggendari), ognuno con la sua build di fine partita migliore,
           Laboratorio al massimo. Aggiornata al {{ formatDayMonth(rankings.generatedAt) }}.
@@ -89,7 +89,6 @@ const medalOf = (pos: number) => MEDAL[pos - 1] ?? null
           <input v-model="query" type="search" class="field__input" placeholder="Nome del Pokémon" autocomplete="off" />
         </label>
       </Panel>
-      <PillButton v-if="store.state.lastResult" color="quiet" class="ranking__back" @click="store.go('plan')">Torna all'ultimo piano</PillButton>
 
       <ol v-if="shown" class="rank-list" :aria-label="`Ricerca nella classifica ${OBJECTIVE_LABEL[objective]}`">
         <li v-for="e in shown" :key="e.mon.key" class="rank-card" :class="medalOf(e.pos) ? `rank-card--${medalOf(e.pos)}` : ''">
@@ -140,7 +139,7 @@ const medalOf = (pos: number) => MEDAL[pos - 1] ?? null
         </li>
         </ol>
         <details v-if="rest.length" class="rank-more">
-          <summary>Altri {{ rest.length }} Pokémon in classifica</summary>
+          <summary>Vedi altri Pokémon in classifica</summary>
           <ol class="rank-list" :start="PODIUM + 1" :aria-label="`Classifica ${OBJECTIVE_LABEL[objective]}, dal {PODIUM + 1}º posto`">
         <li v-for="e in rest" :key="e.mon.key" class="rank-card" :class="medalOf(e.pos) ? `rank-card--${medalOf(e.pos)}` : ''">
           <span class="rank-card__pos" :aria-label="`${e.pos}º posto`">

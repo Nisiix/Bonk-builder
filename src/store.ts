@@ -15,7 +15,7 @@ import type { Build, GameData, Objective } from './engine/types'
 export const STORAGE_KEY = 'bonk-builder:v4'
 export { ENDGAME_LEVEL }
 
-export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'advisor' | 'about' | 'settings'
+export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'advisor' | 'about'
 
 /** Stato salvato in localStorage. */
 export interface Persisted {
@@ -37,6 +37,8 @@ export interface AppState extends Persisted {
   error: string | null
   /** Il piano mostrato viene dalla build salvata con la classifica (senza ricerca: niente alternative né esclusi). */
   planFromSaved: boolean
+  /** Schermata da cui si è aperto il piano (pulsante «Indietro» della build). */
+  planBack: Screen
 }
 
 /**
@@ -129,7 +131,7 @@ const resultSchema = z.object({
     choices: z.array(z.object({
       key: z.enum(['ditto', 'gengar', 'altare-maledetto', 'poke-ball-maledetta', 'fossile', 'altare-sfida', 'grido-rhydon', 'altare-potere', 'gabbia']),
       verdict: z.enum(['si', 'no', 'non-valutato']),
-      zones: z.array(z.number()).optional(), items: z.array(z.string()).optional(), option: z.enum(['helix', 'dome', 'amber']).optional(),
+      zones: z.array(z.number()).optional(), items: z.array(z.string()).optional(), option: z.enum(['helix', 'dome', 'amber']).optional(), counts: z.array(z.number()).optional(),
     })),
     unmodeled: z.array(z.string()), endless: z.boolean().optional(),
   }).nullable().default(null),
@@ -204,6 +206,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     computing: false,
     error: null,
     planFromSaved: false,
+    planBack: 'pickMon',
   })
 
   const snapshot = () => JSON.stringify({
@@ -235,6 +238,11 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       state.screen = screen
       state.error = null
     },
+    /** «Indietro» dalla build: alla schermata da cui si è aperto il piano (classifica o scelta della modalità). */
+    back() {
+      state.screen = state.planBack
+      state.error = null
+    },
     pickMon(key: string) {
       state.monKey = key
       state.screen = 'pickMode'
@@ -243,6 +251,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     /** Calcola il piano; con `saved` (build salvata con la classifica) lo ricava da quella build senza ricerca. */
     async calculate(saved?: Build, hint?: SavedHint) {
       if (state.computing || !state.monKey) return
+      const from = state.screen
       // Build di fine partita: Pokémon cresciuto, Laboratorio al massimo (quindi anche la 4ª mossa).
       const req: OptimizeRequest = {
         monKey: state.monKey, objective: state.objective, level: ENDGAME_LEVEL, fourthSlot: true, labMax: true,
@@ -258,6 +267,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
         state.lastResult = await (saved ? runner(req, saved, hint) : runner(req))
         state.planObjective = req.objective
         state.planFromSaved = 'fromSaved' in state.lastResult
+        if (from !== 'plan' && from !== 'advisor') state.planBack = from
         state.screen = 'plan'
       } catch (e) {
         state.error = `Errore nel calcolo: ${e instanceof Error ? e.message : String(e)}`

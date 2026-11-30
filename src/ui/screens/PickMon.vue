@@ -6,7 +6,6 @@ import type { Store } from '../../store'
 import type { Names } from '../names'
 import MonCard from '../components/MonCard.vue'
 import Panel from '../components/Panel.vue'
-import PillButton from '../components/PillButton.vue'
 
 const props = defineProps<{ store: Store; names: Names }>()
 
@@ -32,7 +31,6 @@ const list = computed<Mon[]>(() => {
         <input v-model="query" type="search" class="field__input" placeholder="Nome del Pokémon" autocomplete="off" />
       </label>
     </Panel>
-    <PillButton v-if="store.state.lastResult" color="quiet" @click="store.go('plan')">Torna all'ultimo piano</PillButton>
     <ul class="mon-grid" aria-label="Pokémon">
       <li v-for="m in list" :key="m.key">
         <button
