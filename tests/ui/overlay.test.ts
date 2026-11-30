@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import OverlayButton from '../../src/ui/components/OverlayButton.vue'
-import { UNION_MOVE_LEVEL, loadOverlayState, overlayPhases, overlayStorageKey, phaseEntries, progressText, remaining, unionReadiness } from '../../src/ui/overlay'
+import { OPACITY_DEFAULT, OPACITY_KEY, UNION_MOVE_LEVEL, loadOpacity, loadOverlayState, nextOpenPhase, overlayPhases, overlayStorageKey, phaseEntries, progressText, remaining, unionReadiness } from '../../src/ui/overlay'
 import { makeNames } from '../../src/ui/names'
 import type { BuildPhase } from '../../src/engine/phases'
 import type { Build } from '../../src/engine/types'
@@ -25,6 +25,22 @@ const phases = [
 ]
 
 describe('voci dell\'overlay', () => {
+  it('la fase da seguire è la prima con qualcosa da prendere', () => {
+    const list = overlayPhases(phases, build, names)
+    expect(nextOpenPhase(list, {})).toBe(0)
+    expect(nextOpenPhase(list, { 'move:razor-leaf': 1, 'move:vine-whip': 1, 'item:oran-berry': 1 })).toBe(1)
+    expect(nextOpenPhase(list, {}, 2)).toBe(2)
+  })
+
+  it('la trasparenza salvata resta nei limiti', () => {
+    localStorage.clear()
+    expect(loadOpacity()).toBe(OPACITY_DEFAULT)
+    localStorage.setItem(OPACITY_KEY, '0.05')
+    expect(loadOpacity()).toBe(0.3)
+    localStorage.setItem(OPACITY_KEY, '0.6')
+    expect(loadOpacity()).toBe(0.6)
+  })
+
   it('una fase dà mosse e vitamine con il livello, Unioni con le ★, strumenti con le copie e Reliquie', () => {
     const e = phaseEntries({ ...phases[2], fusionStars: { 'razor-leaf+solar-beam': 2 } }, names)
     expect(e.map(x => [x.id, x.need])).toEqual([
@@ -79,7 +95,7 @@ describe('overlay della build', () => {
   it('senza finestra sempre in primo piano apre l\'overlay nella pagina, con le voci della prima fase', async () => {
     const box = await open()
     expect(box).toBeTruthy()
-    expect(box.textContent).toContain('Questa finestra resta dentro la pagina')
+    expect(box.textContent).toContain('Fuori dalla pagina')
     expect(entry(names.move('razor-leaf'))).toBeTruthy()
     expect(entry(names.item('oran-berry'))).toBeTruthy()
     expect(entry(names.relic('lucky-coin'))).toBeFalsy()
@@ -156,5 +172,46 @@ describe('overlay della build', () => {
     ;(document.body.querySelector('.bo__x') as HTMLButtonElement).click()
     await flushPromises()
     expect(document.body.querySelector('.overlay-float')).toBeNull()
+  })
+  it('quando tutto quello della fase è segnato passa da solo alla fase dopo', async () => {
+    const box = await open()
+    for (const k of ['razor-leaf', 'vine-whip']) { entry(names.move(k))!.click(); await tick() }
+    expect(button('Inizio').getAttribute('aria-selected')).toBe('true')
+    entry(names.item('oran-berry'))!.click()
+    await tick(); await tick()
+    expect(button('Metà').getAttribute('aria-selected')).toBe('true')
+    expect(box.textContent).toContain('Inizio: tutto preso. Ora Metà.')
+    expect(loadOverlayState(overlayStorageKey(build, 'KO')).phase).toBe(1)
+  })
+
+  it('una fase già completa scelta a mano resta aperta', async () => {
+    localStorage.setItem(overlayStorageKey(build, 'KO'), JSON.stringify({ got: { 'move:razor-leaf': 1, 'move:vine-whip': 1, 'item:oran-berry': 1 }, phase: 0 }))
+    await open()
+    // all'apertura segue la partita: la prima fase è già fatta
+    expect(button('Metà').getAttribute('aria-selected')).toBe('true')
+    button('Inizio').click(); await tick(); await tick()
+    expect(button('Inizio').getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('nella pagina è trasparente e la trasparenza si regola e resta', async () => {
+    const box = await open() as HTMLElement
+    expect(box.getAttribute('style')).toContain(`--bo-alpha: ${OPACITY_DEFAULT}`)
+    const range = box.querySelector('input[type="range"]') as HTMLInputElement
+    range.value = '50'
+    range.dispatchEvent(new Event('input'))
+    await flushPromises()
+    expect(box.getAttribute('style')).toContain('--bo-alpha: 0.5')
+    expect(loadOpacity()).toBe(0.5)
+  })
+
+  it('«Fuori dalla pagina» senza finestre a parte lo dice e resta nella pagina', async () => {
+    const spy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const box = await open()
+    button('Fuori dalla pagina').click()
+    await flushPromises()
+    expect(spy).toHaveBeenCalled()
+    expect(document.body.querySelector('.overlay-float')).toBeTruthy()
+    expect(box.textContent).toContain('non apre finestre a parte')
+    spy.mockRestore()
   })
 })

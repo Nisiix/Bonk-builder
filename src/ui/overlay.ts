@@ -85,6 +85,34 @@ export function progressText(e: OverlayEntry, got: Record<string, number>): stri
 /** Livelli, ★ o copie ancora da ottenere di una voce. */
 export const remaining = (e: OverlayEntry, got: Record<string, number>) => Math.max(0, e.need - (got[e.id] ?? 0))
 
+/** Voci di una fase ancora da ottenere. */
+export const phaseLeft = (p: OverlayPhase | undefined, got: Record<string, number>) =>
+  (p?.entries ?? []).filter(e => remaining(e, got) > 0).length
+
+/**
+ * Fase da mostrare seguendo la partita: la prima, da `from` in poi, con qualcosa ancora da ottenere
+ * (l'ultima se sono tutte complete). L'overlay non legge il gioco: segue ciò che si segna.
+ */
+export function nextOpenPhase(phases: OverlayPhase[], got: Record<string, number>, from = 0): number {
+  for (let i = Math.max(0, from); i < phases.length; i++) if (phaseLeft(phases[i], got) > 0) return i
+  return Math.max(0, phases.length - 1)
+}
+
+/** Trasparenza dell'overlay nella pagina (1 = pieno), salvata per questo browser. */
+export const OPACITY_KEY = 'bonk-builder:overlay:opacity'
+export const OPACITY_MIN = 0.3
+export const OPACITY_DEFAULT = 0.85
+export function loadOpacity(): number {
+  try {
+    const v = Number(localStorage.getItem(OPACITY_KEY))
+    if (localStorage.getItem(OPACITY_KEY) !== null && Number.isFinite(v)) return Math.min(1, Math.max(OPACITY_MIN, v))
+  } catch { /* archiviazione non disponibile */ }
+  return OPACITY_DEFAULT
+}
+export function saveOpacity(v: number): void {
+  try { localStorage.setItem(OPACITY_KEY, String(v)) } catch { /* archiviazione non disponibile */ }
+}
+
 /** Stato salvato dell'overlay: livelli, ★ e copie raggiunte (id → numero) e fase scelta. */
 export interface OverlayState { got: Record<string, number>; phase: number }
 

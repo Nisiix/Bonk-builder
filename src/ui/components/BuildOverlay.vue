@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { KIND_ORDER, KIND_TITLE, UNION_MOVE_LEVEL, progressText, remaining, unionReadiness } from '../overlay'
+import { KIND_ORDER, KIND_TITLE, OPACITY_MIN, UNION_MOVE_LEVEL, progressText, remaining, unionReadiness } from '../overlay'
 import type { OverlayEntry, OverlayPhase } from '../overlay'
 
 /**
@@ -9,8 +9,20 @@ import type { OverlayEntry, OverlayPhase } from '../overlay'
  * quando arriva al consigliato, sparisce. Le Unioni dicono se le due mosse bastano per la Macchina di Bill.
  * Lo stato vive nel genitore (`got`, `phase`).
  */
-const props = defineProps<{ title: string; phases: OverlayPhase[]; got: Record<string, number>; phase: number; note?: string }>()
-const emit = defineEmits<{ mark: [id: string]; unmark: [id: string]; undo: []; reset: []; phase: [i: number]; close: [] }>()
+const props = withDefaults(defineProps<{
+  title: string; phases: OverlayPhase[]; got: Record<string, number>; phase: number; note?: string
+  /** Avviso breve, per esempio la fase cambiata da sola. */
+  notice?: string
+  /** Dove sta l'overlay: nella pagina (trasparente, «Fuori dalla pagina») o in una finestra a parte («Nella pagina»). */
+  where?: 'page' | 'window'
+  /** Opacità nella pagina, da OPACITY_MIN a 1. */
+  opacity?: number
+}>(), { where: 'page', opacity: 1 })
+const emit = defineEmits<{
+  mark: [id: string]; unmark: [id: string]; undo: []; reset: []; phase: [i: number]; close: []
+  detach: []; attach: []; opacity: [v: number]
+}>()
+const onAlpha = (ev: Event) => emit('opacity', Number((ev.target as HTMLInputElement).value) / 100)
 
 const FADE_MS = 700
 const current = computed(() => props.phases[Math.min(props.phase, props.phases.length - 1)])
@@ -71,6 +83,8 @@ const pressLabel = (e: OverlayEntry) => {
   <div class="bo">
     <header class="bo__head">
       <b class="bo__title">{{ title }}</b>
+      <button v-if="where === 'page'" type="button" class="bo__where" title="Apri in una finestra a parte, da spostare fuori dalla pagina" @click="emit('detach')">Fuori dalla pagina</button>
+      <button v-else type="button" class="bo__where" title="Riporta l'overlay dentro la pagina, trasparente" @click="emit('attach')">Nella pagina</button>
       <button type="button" class="bo__x" aria-label="Chiudi l'overlay" title="Chiudi" @click="emit('close')">×</button>
     </header>
     <div v-if="phases.length > 1" class="segmented bo__phases" role="tablist" aria-label="Fase della partita">
@@ -79,6 +93,14 @@ const pressLabel = (e: OverlayEntry) => {
         :aria-selected="i === phase" :class="{ 'segmented__btn--on': i === phase }" @click="emit('phase', i)"
       >{{ p.label }}</button>
     </div>
+    <label v-if="where === 'page'" class="bo__alpha">
+      <span>Trasparenza</span>
+      <input
+        type="range" :min="Math.round(OPACITY_MIN * 100)" max="100" step="5" :value="Math.round(opacity * 100)"
+        aria-label="Opacità dell'overlay" @input="onAlpha"
+      >
+    </label>
+    <p v-if="notice" class="bo__notice" role="status">{{ notice }}</p>
     <p v-if="note" class="bo__note">{{ note }}</p>
     <p class="bo__left">{{ left ? `Da ottenere: ${left}` : 'Hai tutto per questa fase.' }}</p>
     <section v-for="g in groups" :key="g.kind" class="bo__group">
@@ -110,11 +132,19 @@ const pressLabel = (e: OverlayEntry) => {
 </template>
 
 <style scoped>
-.bo { display: grid; gap: 8px; padding: 10px 12px 12px; background: var(--surface); color: var(--ink); font-family: var(--font-body); }
+.bo {
+  display: grid; gap: 8px; padding: 10px 12px 12px; color: var(--ink); font-family: var(--font-body);
+  /* --bo-alpha arriva dal contenitore nella pagina: lo sfondo si fa trasparente, il testo resta pieno */
+  background: color-mix(in srgb, var(--surface) calc(var(--bo-alpha, 1) * 100%), transparent);
+}
+.bo__where { min-height: 36px; padding: 4px 10px; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.bo__alpha { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--ink-soft); font-weight: 700; }
+.bo__alpha input { flex: 1; accent-color: var(--cobalt); }
+.bo__notice { margin: 0; padding: 6px 8px; border-radius: var(--r-sm); background: var(--good); color: #fff; font-size: var(--fs-xs); font-weight: 700; }
 .bo__head { display: flex; align-items: center; gap: 8px; }
 .bo__title { font-family: var(--font-display); font-size: var(--fs-sm); flex: 1; }
 .bo__x { width: 36px; height: 36px; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
-.bo__phases { margin: 0; }
+.bo__phases { margin: 0; background: color-mix(in srgb, var(--surface-2) calc(var(--bo-alpha, 1) * 100%), transparent); }
 .bo__phases .segmented__btn { min-height: 36px; font-size: var(--fs-xs); }
 .bo__note { margin: 0; font-size: var(--fs-xs); color: var(--ink-soft); }
 .bo__left { margin: 0; font-size: var(--fs-xs); color: var(--ink-soft); font-weight: 700; }
@@ -124,7 +154,8 @@ const pressLabel = (e: OverlayEntry) => {
 .bo__row { display: flex; gap: 4px; }
 .bo__entry {
   flex: 1; min-width: 0; min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; padding: 6px 10px;
-  border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--line-soft); border-radius: var(--r-sm); color: var(--ink);
+  background: color-mix(in srgb, var(--surface-2) calc(var(--bo-alpha, 1) * 100%), transparent);
   font: inherit; font-size: var(--fs-sm); font-weight: 700; text-align: left; cursor: pointer;
   transition: background-color .2s, color .2s, opacity .5s;
 }
