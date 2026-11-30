@@ -2,9 +2,10 @@ import { FUSION_IS_ESTIMATED, FUSION_MAX_STARS } from './combat'
 import type { Unmodeled } from './effects'
 import { CLASSIC_BLESSING_ELEMENTS, chooseBlessings, emptyAdvice, phaseBlessingKeys, withBlessings } from './blessings'
 import type { BlessingAdvice, BlessingChoice } from './blessings'
-import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, economyOf, endlessProbe, evaluate, moveLevelOf, phasedRun, withPhasedRun, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
+import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, buildStats, economyOf, endlessProbe, evaluate, moveLevelOf, phasedRun, withPhasedRun, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { DeathGuide, ScoreBreakdown } from './objectives'
 import { translate } from './i18n'
+import { KO_LOW_SHARE, levelFromXp } from './economy'
 import { planPhases } from './phases'
 import type { BuildPhase, PhaseOpts } from './phases'
 import { SPEED_PLAN_FAILED, growthRun, speedBlessings, speedPhases, speedPlan, speedPlanData, speedRunAt, withSpeedPlan } from './speedplan'
@@ -883,9 +884,14 @@ export function blessingsFor(data: GameData, b: Build, objective: Objective): Bl
   if (objective === 'damage') {
     const z = economyOf(b, data, 'damage')?.zones
     if (!z) return null
-    const at = (i: number) => z[Math.min(i, z.length - 1)]?.level ?? b.level
+    // livelli delle zone dalla partita con la build che cresce (basso dell'intervallo, come le fasi); senza, la stima della build finale
+    const g = growthRun(data, bare, MOVE_SLOTS_WITH_LAB, MAX_ITEM_COPIES, data.director.stageSeconds, 'damage')
+    const zl = g ? g.legs.map(l => (l.xp !== undefined ? levelFromXp(l.xp * KO_LOW_SHARE) : l.level)) : z.map(x => x.level)
+    const at = (i: number) => zl[Math.min(i, zl.length - 1)] ?? b.level
     const levels = [0, 1, 2].map(i => Math.round(((i ? at(i - 1) : 1) + at(i)) / 2))
-    return chooseBlessings(bare, data, 'damage', { levels })
+    // velocità di ogni zona con la build che hai lì (giro della mappa per altari, Snorlax e Dojo)
+    const speeds = g?.legs.map(l => buildStats(l.build, data, 'damage')?.moveSpeed ?? 1)
+    return chooseBlessings(bare, data, 'damage', { levels, ...(speeds ? { moveSpeeds: speeds } : {}) })
   }
   const secs = data.director.stageSeconds
   let probe = endlessProbe(b, data)

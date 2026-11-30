@@ -124,7 +124,11 @@ export const BLESSING_ELEMENT_NAME: Readonly<Record<BlessingSource, string>> = {
 export interface BlessingChoice { zones: BlessingZone[]; advice: BlessingAdvice; rankings: ZoneRanking[]; schedule: Offer[][]; endlessSec?: number }
 
 /** Contesto del tratto: livello (tiro di rarità) per tratto; modalità senza fine: secondi sopravvissuti. */
-export interface BlessingCtx { levels: number[]; endlessSec?: number; endlessPhaseSecs?: number }
+export interface BlessingCtx {
+  levels: number[]; endlessSec?: number; endlessPhaseSecs?: number
+  /** Velocità di ogni tratto (la build della fase); assente = quella della build. */
+  moveSpeeds?: number[]
+}
 
 const EPS = 1e-9
 
@@ -381,7 +385,7 @@ export function chooseBlessings(
       }
       rank = { order: ordered(eligible, gains), gains, luck, level, stage }
     }
-    const sched = blessingSchedule(build, data, endless, [...rankings.map(r => r.luck), rank.luck, rank.luck, rank.luck], ctx, moveSpeed)[z] ?? []
+    const sched = blessingSchedule(build, data, endless, [...rankings.map(r => r.luck), rank.luck, rank.luck, rank.luck], ctx, ctx.moveSpeeds?.[z] ?? moveSpeed)[z] ?? []
     const offers = opts.filter ? sched.filter(opts.filter) : sched
     schedule.push(offers)
     allSchedule.push(sched)
