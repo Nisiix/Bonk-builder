@@ -24,6 +24,11 @@ export interface RankEntry {
   screenScore?: number
   start?: number
 }
+/**
+ * Pokémon dopo le prime voci (dal 26º in giù), senza build: quelli della ricerca completa oltre il taglio, poi gli
+ * altri in ordine di vaglio rapido (`quick`). «Vedi la build» li calcola al clic.
+ */
+export interface OtherEntry { mon: string; score: number; axes: { dps: number; ehp: number; clear: number }; unmodeled: number; quick?: boolean }
 /** Opzioni della richiesta all'ottimizzatore uguali per tutte le voci (oltre a quelle nella build). */
 export interface RankRequest { fourthSlot: boolean; labMax: boolean; levelFromRun: boolean; passes: number; top2?: number }
 /** Classifica precalcolata da scripts/analysis/rankings.ts (data/rankings.json). */
@@ -40,6 +45,8 @@ export interface Rankings {
   request?: RankRequest
   /** Aggiornamento parziale forzato con un blocco globale cambiato: cosa non è stato ricalcolato. */
   stale?: string[]
+  /** Gli altri Pokémon di ogni lista (stessa forma di `maps`), dopo le voci di `maps`. */
+  others?: Record<string, Record<string, Partial<Record<Objective, OtherEntry[]>>>>
 }
 
 const entry = z.object({
@@ -48,11 +55,13 @@ const entry = z.object({
   build: buildSchema.optional(), fusions: z.array(z.string()).optional(), screenScore: z.number().optional(), start: z.number().optional(),
 })
 const list = z.array(entry)
+const other = z.object({ mon: z.string(), score: z.number(), axes: z.object({ dps: z.number(), ehp: z.number(), clear: z.number() }), unmodeled: z.number(), quick: z.boolean().optional() })
 const schema = z.object({
   dataVersion: z.string(), generatedAt: z.string(), level: z.number(), candidates: z.number(),
   maps: z.record(z.string(), z.record(z.string(), z.object({ survival: list, speed: list, damage: list }))),
   request: z.object({ fourthSlot: z.boolean(), labMax: z.boolean(), levelFromRun: z.boolean(), passes: z.number(), top2: z.number().optional() }).optional(),
   stale: z.array(z.string()).optional(),
+  others: z.record(z.string(), z.record(z.string(), z.object({ survival: z.array(other).optional(), speed: z.array(other).optional(), damage: z.array(other).optional() }))).optional(),
 })
 
 /**
@@ -72,7 +81,11 @@ export function parseRankings(raw: unknown, data: GameData): Rankings | null {
       for (const l of Object.values(byObj)) if (l.some(e => !mons.has(e.mon))) return null
     }
   }
-  return r.data
+  // gli altri Pokémon: si tolgono quelli che i dati non conoscono più (non invalidano la classifica)
+  if (r.data.others) for (const byTier of Object.values(r.data.others)) for (const byObj of Object.values(byTier)) {
+    for (const k of Object.keys(byObj) as Objective[]) byObj[k] = byObj[k]!.filter(e => mons.has(e.mon))
+  }
+  return r.data as Rankings
 }
 
 /** Stato della classifica per le Impostazioni: anche quella non valida per questi dati (si vede da quali dati viene). */

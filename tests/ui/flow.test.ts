@@ -794,6 +794,33 @@ describe('classifica', () => {
     expect(w.text()).toContain('Nessun Pokémon con questo nome in questa classifica.')
   })
 
+  it('«Vedi altri Pokémon»: dopo le voci con la build tutti gli altri, posti di seguito, la stima rapida segnata', async () => {
+    const three = { ...raw, maps: { [map]: { ...raw.maps[map], 0: { ...normal, damage: [e('bulbasaur', 3), e('machop', 2.9)] } } } }
+    const oth = (mon: string, score: number, quick?: boolean) => ({ mon, score, axes: { dps: 10, ehp: 20, clear: 1 }, unmodeled: 0, ...(quick ? { quick } : {}) })
+    // un Pokémon già nella lista non si ripete
+    const withOthers = { ...three, others: { [map]: { 0: { damage: [oth('machop', 2.5), oth('squirtle', 2.4), oth('eevee', 2, true)] } } } }
+    const calls: { saved?: Build }[] = []
+    const inner = directRunner(fixtureData)
+    const runner: Runner = async (r, b) => { calls.push(b ? { saved: b } : {}); return inner(r, b) }
+    const { wrapper: w, store } = setup({ runner, rankings: parseRankings(withOthers, fixtureData) })
+    await byText(w, '.segmented__btn', 'KO').trigger('click')
+    const podium = w.find('.rank-list--podium').findAll('.rank-card')
+    expect(podium.map(c => c.find('.mon-card').text())).toEqual([expect.stringContaining('Bulbasaur'), expect.stringContaining('Machop'), expect.stringContaining('Squirtle')])
+    const more = w.find('details.rank-more').findAll('.rank-card')
+    expect(more.map(c => c.find('.rank-card__num').text())).toEqual(['4'])
+    expect(more[0]!.text()).toContain('Eevee')
+    expect(more[0]!.find('.rank-card__quick').text()).toBe('stima rapida')
+    expect(podium.some(c => c.find('.rank-card__quick').exists())).toBe(false)
+    // cerca anche tra gli altri
+    await w.find('.ranking input[type="search"]').setValue('eev')
+    expect(w.findAll('.rank-card').map(c => c.find('.rank-card__num').text())).toEqual(['4'])
+    // senza build salvata: si cerca al clic
+    await byText(w, '.rank-card button', 'Vedi la build').trigger('click')
+    await flushPromises()
+    expect(calls).toEqual([{}])
+    expect(store.state.lastResult?.build.monKey).toBe('eevee')
+  }, 30000)
+
   it('dalla build, «Indietro» torna alla classifica', async () => {
     const { wrapper: w, store } = setup({ rankings: parseRankings(raw, fixtureData) })
     await byText(w, '.segmented__btn', 'KO').trigger('click')

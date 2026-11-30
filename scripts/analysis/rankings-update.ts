@@ -318,9 +318,11 @@ export async function updateRankings(input: UpdateInput): Promise<UpdateResult> 
     const screen = await run(finals.map(mon => ({ jobs: jobsOf(mon, maps, tiers), fast: true, passes: 0 })))
     const s2 = stage2Jobs(screen, rankings.request?.top2 ?? STAGE2_TOP)
     const rows = await run(s2.map(job => ({ jobs: [job], fast: false, passes: rankings.request?.passes ?? STAGE2_PASSES })))
-    const { out, reserve } = rank(data, rows, maps, tiers, finals.length)
+    const { out, reserve } = rank(data, rows, maps, tiers, finals.length, undefined, screen)
     for (const m of maps) {
       rankings.maps[m] = out.maps[m]!; meta.reserve[m] = reserve[m]!
+      // gli altri Pokémon delle mappe rifatte; nelle altre restano quelli dell'ultimo giro completo
+      rankings.others = { ...(rankings.others ?? {}), [m]: out.others![m]! }
       for (const t of tiers) for (const o of OBJ) touched.add(cellKey(m, t, o))
     }
     log(`mappe ${maps.join(', ')}: ${screen.length} calcoli del vaglio, ${rows.length} della ricerca completa`)

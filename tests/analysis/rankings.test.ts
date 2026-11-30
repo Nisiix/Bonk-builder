@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { FILL_K, RESERVE, STAGE2_PASSES, STAGE2_TOP, TOP, fillInsert, fillJobs, jobsOf, mergeMeta, mergeRankings, parseArgs, place, rank, secsByMode, stage2Jobs } from '../../scripts/analysis/rankings'
+import { FILL_K, RESERVE, STAGE2_PASSES, STAGE2_TOP, TOP, compactBuild, fillInsert, fillJobs, jobsOf, mergeMeta, mergeRankings, parseArgs, place, rank, secsByMode, stage2Jobs } from '../../scripts/analysis/rankings'
 import type { RankMeta } from '../../scripts/analysis/rankings'
 import { fingerprints } from '../../scripts/analysis/fingerprints'
 import { parseRankings } from '../../src/rankings'
@@ -157,6 +157,31 @@ describe('script della classifica: build salvate e riserva', () => {
     expect(parseRankings(rawB, fixtureData)?.maps.prato!['0']!.damage[0]!.build).toEqual(bb)
     const old = { ...raw, request: undefined, maps: { prato: { '0': { survival: [], speed: [], damage: [e('bulbasaur', 1)] } } } }
     expect(parseRankings(old, fixtureData)).not.toBeNull()
+  })
+  test('rank: gli altri Pokémon dopo le prime TOP (ricerca completa, poi vaglio rapido), senza build', () => {
+    const rows = Array.from({ length: TOP + 2 }, (_, i) => row(`p${String(i).padStart(2, '0')}`, 'damage', 100 - i))
+    const screen = [row('p00', 'damage', 1), row('q1', 'damage', 3), row('q2', 'damage', 4), row('q3', 'speed', 2), row('qs', 'survival', 1)]
+    const { out } = rank(fixtureData, rows, ['prato'], [0, 2], 30, undefined, screen)
+    const oth = out.others!.prato!['0']!
+    expect(oth.damage!.map(x => x.mon)).toEqual(['p25', 'p26', 'q2', 'q1'])
+    expect(oth.damage![0]).toEqual({ mon: 'p25', score: 75, axes: { dps: 1, ehp: 1, clear: 1 }, unmodeled: 0 })
+    expect(oth.damage![2]!.quick).toBe(true)
+    expect(oth.speed!.map(x => x.mon)).toEqual(['q3'])
+    // Sopravvivenza: quella del livello 0 anche al 2
+    expect(out.others!.prato!['2']!.survival).toEqual(oth.survival)
+    expect(oth.survival!.map(x => x.mon)).toEqual(['qs'])
+    // unione delle parti: come le liste
+    const a = rank(fixtureData, rows, ['prato'], [0], 30, undefined, screen).out
+    const b2 = rank(fixtureData, rows.filter(r => r.objective !== 'survival'), ['prato'], [2], 30, undefined, screen.filter(r => r.objective !== 'survival')).out
+    const m = mergeRankings([b2, a])
+    expect(m.others!.prato!['2']!.survival).toEqual(oth.survival)
+    // nell'app: si tolgono i Pokémon che i dati non conoscono, la classifica resta valida
+    const raw = JSON.parse(JSON.stringify({ ...out, dataVersion: fixtureData.version, maps: { prato: { '0': { survival: [], speed: [], damage: [] } } }, others: { prato: { '0': { damage: [{ ...oth.damage![0]!, mon: 'bulbasaur' }, oth.damage![2]] } } } }))
+    expect(parseRankings(raw, fixtureData)?.others!.prato!['0']!.damage!.map(x => x.mon)).toEqual(['bulbasaur'])
+  })
+  test('build salvate compatte: numeri a 4 decimali, attese nulle tolte', () => {
+    const bb = { ...b, level: 40, blessings: [{ keys: { damage: 2.123456789, area: 0.00001 }, porygon: { gain: { area: 1 }, loss: { xpGain: 0.00002 } } }], mapPicks: [{ gifts: { 'scope-lens': 0.333333333, x: 1e-7 }, rhydon: 2 }] }
+    expect(compactBuild(bb)).toEqual({ ...b, level: 40, blessings: [{ keys: { damage: 2.1235 }, porygon: { gain: { area: 1 }, loss: {} } }], mapPicks: [{ gifts: { 'scope-lens': 0.3333 }, rhydon: 2 }] })
   })
   test('fill: chi è spinto fuori dalle prime TOP passa nella riserva', () => {
     const r = part({ '0': { survival: [], speed: [], damage: Array.from({ length: TOP }, (_, i) => e(`m${String(i).padStart(2, '0')}`, 100 - i)) } })

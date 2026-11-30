@@ -31,7 +31,7 @@ import { LEVEL_PASSES, optimize } from '../../src/engine/optimizer'
 import { DEFAULT_TIER } from '../../src/engine/pressure'
 import { ENDGAME_LEVEL } from '../../src/engine/stats'
 import type { Build, GameData, Objective } from '../../src/engine/types'
-import type { RankRequest, Rankings, RankEntry } from '../../src/rankings'
+import type { OtherEntry, RankRequest, Rankings, RankEntry } from '../../src/rankings'
 import { engineHash, fingerprints } from './fingerprints'
 import type { Fingerprints } from './fingerprints'
 
@@ -208,12 +208,34 @@ export function parseArgs(argv: string[]): {
 }
 
 /** Voce della classifica da una riga calcolata (numeri arrotondati come nel file). */
+/** Cifre decimali dei numeri non interi nelle build salvate (attese di benedizioni e strumenti a caso). */
+export const BUILD_DECIMALS = 4
+const SPARSE = new Set(['keys', 'gain', 'loss', 'gifts'])
+/**
+ * Build più compatta per il file: numeri arrotondati a BUILD_DECIMALS cifre; nelle attese per chiave (benedizioni,
+ * Porygon, strumenti a caso) si tolgono le voci che arrotondate valgono 0.
+ */
+export function compactBuild<T>(v: T, key = ''): T {
+  if (typeof v === 'number') return (Number.isInteger(v) ? v : Number(v.toFixed(BUILD_DECIMALS))) as T
+  if (Array.isArray(v)) return v.map(x => compactBuild(x)) as T
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, x] of Object.entries(v)) {
+      const c = compactBuild(x, k)
+      if (SPARSE.has(key) && c === 0) continue
+      out[k] = c
+    }
+    return out as T
+  }
+  return v
+}
+
 export function toEntry(r: Row): RankEntry {
   return {
     mon: r.mon, level: r.level, score: Number(r.score.toFixed(4)), axes: { dps: Math.round(r.axes.dps), ehp: Math.round(r.axes.ehp), clear: Math.round(r.axes.clear) }, unmodeled: r.unmodeled,
     ...(r.kos !== undefined ? { kos: Math.round(r.kos), survivedSec: Math.round(r.survivedSec!), completed: r.completed! } : {}),
     ...(r.runSec !== undefined ? { runSec: Math.round(r.runSec * 10) / 10 } : {}),
-    ...(r.build ? { build: r.build, fusions: r.fusions ?? [] } : {}),
+    ...(r.build ? { build: compactBuild(r.build), fusions: r.fusions ?? [] } : {}),
     ...(r.screenScore !== undefined ? { screenScore: Number(r.screenScore.toFixed(4)) } : {}),
     ...(r.start !== undefined ? { start: r.start } : {}),
   }
@@ -344,16 +366,26 @@ export function fillInsert(r: Rankings, rows: Row[], reserve: Rankings['maps'] =
 /** Chiave di una lista: mappa, livello e modalità. */
 export const cellKey = (map: string, tier: number | string, objective: Objective) => `${map}#${tier}#${objective}`
 
-/** Classifica (anche parziale, coi soli livelli `tiers`) dalle righe calcolate. */
-export function rank(data: GameData, rows: Row[], maps: string[], tiers: number[], candidates: number, request?: RankRequest): { out: Rankings; reserve: Rankings['maps'] } {
-  const out: Rankings = { dataVersion: data.version, generatedAt: new Date().toISOString(), level: ENDGAME_LEVEL, candidates, maps: {}, ...(request ? { request } : {}) }
+/** Voce senza build degli altri Pokémon (numeri come nel file). */
+export function toOther(e: Pick<RankEntry, 'mon' | 'score' | 'axes' | 'unmodeled'>, quick = false): OtherEntry {
+  return { mon: e.mon, score: Number(e.score.toFixed(4)), axes: { dps: Math.round(e.axes.dps), ehp: Math.round(e.axes.ehp), clear: Math.round(e.axes.clear) }, unmodeled: e.unmodeled, ...(quick ? { quick } : {}) }
+}
+
+/**
+ * Classifica (anche parziale, coi soli livelli `tiers`) dalle righe calcolate. Con le righe del vaglio (`screen`)
+ * anche gli altri Pokémon di ogni lista: dopo le prime TOP quelli della ricerca completa, poi gli altri del vaglio.
+ */
+export function rank(data: GameData, rows: Row[], maps: string[], tiers: number[], candidates: number, request?: RankRequest, screen: Row[] = []): { out: Rankings; reserve: Rankings['maps'] } {
+  const out: Rankings = { dataVersion: data.version, generatedAt: new Date().toISOString(), level: ENDGAME_LEVEL, candidates, maps: {}, others: {}, ...(request ? { request } : {}) }
   const reserve: Rankings['maps'] = {}
   for (const map of maps) {
     out.maps[map] = {}
+    out.others![map] = {}
     reserve[map] = {}
     for (const tier of tiers) {
       const byObj: Record<Objective, RankEntry[]> = { survival: [], speed: [], damage: [] }
       const res: Record<Objective, RankEntry[]> = { survival: [], speed: [], damage: [] }
+      const oth: Record<Objective, OtherEntry[]> = { survival: [], speed: [], damage: [] }
       for (const objective of OBJ) {
         // Sopravvivenza: la stessa classifica (livello 0) per ogni livello; vuota se il livello 0 non è in questa parte
         const rowTier = objective === 'survival' ? DEFAULT_TIER : tier
@@ -361,8 +393,12 @@ export function rank(data: GameData, rows: Row[], maps: string[], tiers: number[
         byObj[objective] = all.slice(0, TOP)
         // riserva: la Sopravvivenza solo al livello 0
         if (objective !== 'survival' || tier === DEFAULT_TIER) res[objective] = all.slice(TOP, TOP + RESERVE)
+        const seen = new Set(all.map(e => e.mon))
+        const quick = screen.filter(r => r.map === map && r.tier === rowTier && r.objective === objective && !seen.has(r.mon)).map(toEntry).sort(byScore)
+        oth[objective] = [...all.slice(TOP).map(e => toOther(e)), ...quick.map(e => toOther(e, true))]
       }
       out.maps[map]![String(tier)] = byObj
+      out.others![map]![String(tier)] = oth
       reserve[map]![String(tier)] = res
     }
   }
@@ -396,8 +432,19 @@ export function mergeRankings(parts: Rankings[]): Rankings {
     const survival = byTier[String(DEFAULT_TIER)]?.survival
     maps[map] = Object.fromEntries(sorted.map(t => [t, survival ? { ...byTier[t]!, survival } : byTier[t]!]))
   }
+  // gli altri Pokémon: stesse regole (la Sopravvivenza del livello 0 in ogni livello)
+  let others: Rankings['others'] | undefined
+  if (parts.some(p => p.others)) {
+    others = {}
+    for (const p of parts) for (const [map, byTier] of Object.entries(p.others ?? {})) Object.assign(others[map] ??= {}, byTier)
+    for (const [map, byTier] of Object.entries(others)) {
+      const survival = byTier[String(DEFAULT_TIER)]?.survival
+      if (survival) for (const t of Object.keys(byTier)) byTier[t] = { ...byTier[t]!, survival }
+      others[map] = byTier
+    }
+  }
   const generatedAt = parts.map(p => p.generatedAt).sort().at(-1)!
-  return { dataVersion: first.dataVersion, generatedAt, level: first.level, candidates: first.candidates, maps, ...(first.request ? { request: first.request } : {}) }
+  return { dataVersion: first.dataVersion, generatedAt, level: first.level, candidates: first.candidates, maps, ...(first.request ? { request: first.request } : {}), ...(others ? { others } : {}) }
 }
 
 /** Unisce i dati dell'aggiornamento delle parti (stesse impronte): riserve per mappa e livello, tempi medi. */
@@ -487,7 +534,7 @@ async function main() {
     rows = await pool(n, jobs.map(j => ({ jobs: [j], fast: false, passes })))
     console.log(`ricerca completa: ${jobs.length} calcoli in ${secs(t1)} s (calcolo per modalità: ${secsByMode(rows)})`)
   }
-  const { out, reserve } = rank(data, rows, maps, tiers, mons.length, RANK_REQUEST(single ? LEVEL_PASSES : passes, single ? undefined : top2))
+  const { out, reserve } = rank(data, rows, maps, tiers, mons.length, RANK_REQUEST(single ? LEVEL_PASSES : passes, single ? undefined : top2), screenRows)
   writeStore(outPath, out, metaOf(data, reserve, mons, { screen: avgSecs(screenRows), full: avgSecs(rows) }))
   console.log(`${outPath}: ${mons.length} Pokémon × ${maps.length} mappe × ${tiers.length} difficoltà × 3 modalità in ${secs(t0)} s`)
 }
