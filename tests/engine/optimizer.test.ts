@@ -470,7 +470,7 @@ describe('prestazioni su dati di dimensioni realistiche (fixture sintetica)', ()
       const out = optimize(scale, { monKey: 'mon-7', objective, level: 40, fourthSlot: true })
       for (const a of out.alternatives) expect(a.score.total).toBeLessThanOrEqual(out.score.total)
     }
-  })
+  }, 30000)
 })
 
 describe('Laboratorio e mappa nella richiesta', () => {

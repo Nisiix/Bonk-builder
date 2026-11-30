@@ -57,3 +57,30 @@ export const RHYDON = { maxRoars: 3, perRoar: { balls: 1, hp: 0.3, dmg: 0.12 } }
 export const CAGE: MapCount & { xpShare: number; cost: { base: number; perZone: number } } = {
   classic: 2, endless: 0, scaled: true, xpShare: 0.5, cost: { base: 20, perZone: 10 },
 }
+
+/**
+ * Altare del potere (Forma Massima; 1 per zona con l'area, 1 senza fine che ricompare dopo 240 s). Restando nel
+ * cerchio si guadagnano fino a 3 cariche (12, 18 e 26 s, con ondate); ogni carica: 25 s di forma con danno × 1,3 e
+ * velocità d'attacco × 1,15, e un colpo ogni 2,2 s da 40 × (1 + 0,1 × livello) × moltiplicatore della zona × 1,3.
+ * Si sblocca con l'Amicizia Nv. 5 del Pokémon (profilo di fine gioco: sbloccata).
+ */
+export const POWER_ALTAR: MapCount & {
+  charges: number; chargeSecs: readonly number[]; activeSecs: number; mods: Mod[]; pulse: { every: number; base: number; perLevel: number; mul: number }
+} = {
+  classic: 1, endless: 1, scaled: true, respawn: 240, charges: 3, chargeSecs: [12, 18, 26], activeSecs: 25,
+  mods: [{ stat: 'damage', mul: 1.3 }, { stat: 'attackSpeed', mul: 1.15 }], pulse: { every: 2.2, base: 40, perLevel: 0.1, mul: 1.3 },
+}
+
+/**
+ * Alleato dell'Ambra Antica (Aerodactyl): potenza = (12 + 1,1 × livello) × (0,75 + BST / 800) × (1 + 0,25 × (zona − 1),
+ * zona al più 3) × (1 + 0,1 × legame). Colpo base ogni 1,8 s (fisico; 1,6 s speciale) / √velocità d'attacco, ad area;
+ * mossa propria ogni 12 s / √velocità d'attacco × (1 − 0,05 × legame): 4 rocce da 0,65 × potenza. Sostegno del primo
+ * tipo Roccia: +15 PS massimi × (1 + 0,1 × legame). Legame: livelli a 25, 75, 150, 300, 500 bajas dell'alleato.
+ */
+export const AMBER_ALLY = {
+  mon: 'aerodactyl', base: 12, perLevel: 1.1, bstK: 0.75, bstDiv: 800, perZone: 0.25, perBond: 0.1,
+  basicEvery: { physical: 1.8, special: 1.6 }, sigEvery: 12, sigBondCut: 0.05, sig: { n: 4, mul: 0.65 },
+  support: { stat: 'maxHp' as const, add: 15 }, bondAt: [25, 75, 150, 300, 500],
+  /** Legame stimato dal motore nella build finale (l'alleato ha fatto molte bajas): il massimo. */
+  bond: 5,
+} as const

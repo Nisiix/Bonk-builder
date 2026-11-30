@@ -95,6 +95,7 @@ export function diffFingerprints(old: Fingerprints, cur: Fingerprints): Fingerpr
 export const ENGINE_FILES = (root: string): string[] => [
   ...readdirSync(join(root, 'src/engine')).filter(f => f.endsWith('.ts') && !f.endsWith('.worker.ts')).sort().map(f => posix.join('src/engine', f)),
   'data/special-effects.ts', 'data/runtime-effects.ts', 'data/blessings.ts', 'data/map-elements.ts',
+  'data/ultimate.ts', 'data/director-events.ts', 'data/passive-runtime.ts', 'data/item-roll.ts',
 ]
 /**
  * Hash del codice del motore (cambia con ogni modifica della valutazione: allora serve il ricalcolo completo).

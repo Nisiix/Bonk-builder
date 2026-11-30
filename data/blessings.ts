@@ -138,15 +138,18 @@ export const PORYGON: readonly PorygonDef[] = [
 ]
 
 /**
- * Fonti di benedizioni che il motore non modella (non valgono 0: sono «non valutate»).
- * - Frammento di cometa: evento, carica 10 s, rarità minima 1, 3 offerte, 1 scelta.
- * - Aura del Dominante: totem sconfitto, evento del direttore, rarità minima 1.
- * - Fossile Domo: solo su alcuni mapa, rarità minima 4, moltiplicatore × 1,5.
- * - Offerta della Torre: modalità Torre.
+ * Frammento di cometa (solo senza fine): un altare di livello 4 che compare la prima volta a 150 s, poi ogni 100–140 s
+ * (in media 120); carica 10 s, rarità minima 1, 3 offerte, 1 scelta.
  */
+export const COMET = { first: 150, every: 120, charge: 10, min: 1, offers: 3, picks: 1 } as const
+/**
+ * Aura del Dominante: a ogni Dominante sconfitto (tempi del direttore, data/director-events.ts) una benedizione a
+ * rarità minima 1 (3 offerte, 1 scelta), più una cassa gratis e monete.
+ */
+export const TOTEM_BLESSING = { min: 1, offers: 3, picks: 1 } as const
+
+/** Fonti di benedizioni che il motore non modella (non valgono 0: sono «non valutate»). */
 export const BLESSINGS_UNMODELED: readonly string[] = [
-  'benedizioni del Frammento di cometa (evento) non valutate',
-  'benedizione dell\'Aura del Dominante (totem del direttore) non valutata',
-  'benedizione ancestrale del Fossile Domo (solo alcuni mapa) non valutata',
-  'Pokédollari di Snorlax quando non dà la benedizione non valutati',
+  'benedizioni: Dominante sempre sconfitto (cassa gratis e monete del Dominante non valutate); nello Speedrun solo se la zona dura fino al suo arrivo',
+  'Pokédollari di Snorlax quando non dà la benedizione valutati solo nello Speedrun (prezzo della Poké Ball senza fortuna né Pepite)',
 ]

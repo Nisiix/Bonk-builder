@@ -20,16 +20,17 @@
  * Speedrun: quali fonti valgono il loro tempo lo decide il piano (speedplan.ts, speedBlessings).
  */
 import {
-  ALTARS_CLASSIC, ALTARS_ENDLESS, ALTAR_TIERS, BLESSINGS, BLESSINGS_UNMODELED, BLESSING_RARITY_MULT, DOJO_BELT_RARITY, DOJO_PER_ZONE, DOWSING_ALTARS,
+  ALTARS_CLASSIC, ALTARS_ENDLESS, ALTAR_TIERS, BLESSINGS, BLESSINGS_UNMODELED, BLESSING_RARITY_MULT, COMET, DOJO_BELT_RARITY, DOJO_PER_ZONE, DOWSING_ALTARS,
   ENDLESS_RESPAWN, EPIC_FROM, EPIC_SHARE, GOLDEN_BASE, GOLDEN_MAX, PORYGON, PORYGON_OPTIONS, PORYGON_PER_ZONE, RARE_SHARE, SNORLAX_CHANCE,
-  SNORLAX_CHANCE_MAX, SNORLAX_CLASSIC, SNORLAX_ENDLESS,
+  SNORLAX_CHANCE_MAX, SNORLAX_CLASSIC, SNORLAX_ENDLESS, TOTEM_BLESSING,
 } from '../../data/blessings'
+import { CLASSIC_EVENT_TIMES, ENDLESS_EVENTS, EVENTS_EARLY, EVENTS_EARLY_MIN, ZONE_SECONDS } from '../../data/director-events'
 import type { AltarTier, BlessingDef } from '../../data/blessings'
 import { fusionTypeCls } from './combat'
 import { blessingAmount } from './effects'
 import { mapCount, mapSize } from './economy'
 import { buildStats, scoreTotal, validUnions } from './objectives'
-import { CLASSIC_ZONES } from './pressure'
+import { CLASSIC_ZONES, DEFAULT_TIER } from './pressure'
 import type { BlessingZone, Build, GameData, Objective, StatKey } from './types'
 
 /**
@@ -56,7 +57,19 @@ export const BLESSINGS_MODEL_UNMODELED: readonly string[] = [
   'benedizioni: scelte come valore atteso (campo medio); la chiave offerta e la rarità sono a caso nel gioco',
 ]
 
-export type BlessingSource = 'altare' | 'snorlax' | 'dojo' | 'porygon'
+export type BlessingSource = 'altare' | 'snorlax' | 'dojo' | 'porygon' | 'cometa' | 'dominante'
+/** Eventi che arrivano la prima volta a `first` s e poi ogni `every` s (in media): quanti tra a e b s. */
+export const eventsBetween = (first: number, every: number, a: number, b: number): number => {
+  const n = (t: number) => (t >= first ? 1 + (t - first) / every : 0)
+  return Math.max(0, n(b) - n(a))
+}
+/** Secondi di zona dei Dominanti della zona classica `z` (da 0) a difficoltà `tier` (gli eventi arrivano prima). */
+export function totemTimes(z: number, tier: number): number[] {
+  const T = CLASSIC_EVENT_TIMES
+  const early = EVENTS_EARLY[Math.max(0, Math.min(EVENTS_EARLY.length - 1, tier))]!
+  const at = [z === 0 ? T.totemZone1 : T.totem[0], ...T.totem.slice(1), ...(tier >= T.totemLate.fromTier ? [T.totemLate.at] : [])]
+  return at.map(t => Math.max(Math.min(t, EVENTS_EARLY_MIN), t - early)).filter(t => t < ZONE_SECONDS)
+}
 /** Un'offerta attesa di un tratto della partita: `count` offerte uguali (valore atteso). */
 export interface Offer {
   source: BlessingSource
@@ -199,6 +212,7 @@ export function blessingSchedule(build: Build, data: GameData, endless: boolean,
         std('snorlax', z, SNORLAX_CLASSIC * snorlaxChance(luck)),
         { source: 'porygon', zone: z, count: PORYGON_PER_ZONE, min: 0, offers: PORYGON_OPTIONS, picks: 1, mult: 1 },
         { source: 'dojo', zone: z, count: DOJO_PER_ZONE, min: dojoRarity, offers: 1, picks: 1, mult: 1, free: dojoRarity },
+        { source: 'dominante', zone: z, count: totemTimes(z, build.difficulty ?? DEFAULT_TIER).length, min: TOTEM_BLESSING.min, offers: TOTEM_BLESSING.offers, picks: TOTEM_BLESSING.picks, mult: 1 },
       ])
     }
     return out
@@ -216,7 +230,9 @@ export function blessingSchedule(build: Build, data: GameData, endless: boolean,
       ...altars(z, A, luck, A > 0 ? uses(1, ENDLESS_RESPAWN.altar, a, b) : 0),
       std('snorlax', z, uses(SNORLAX_ENDLESS, ENDLESS_RESPAWN.snorlax, a, b) * snorlaxChance(luck)),
       ...(z === 0 ? [{ source: 'porygon' as const, zone: z, count: PORYGON_PER_ZONE, min: 0, offers: PORYGON_OPTIONS, picks: 1, mult: 1 }] : []),
-      { source: 'dojo', zone: z, count: uses(DOJO_PER_ZONE, ENDLESS_RESPAWN.dojo, a, b), min: dojoRarity, offers: 1, picks: 1, mult: 1, free: dojoRarity },
+      { source: 'dojo' as const, zone: z, count: uses(DOJO_PER_ZONE, ENDLESS_RESPAWN.dojo, a, b), min: dojoRarity, offers: 1, picks: 1, mult: 1, free: dojoRarity },
+      { source: 'cometa' as const, zone: z, count: eventsBetween(COMET.first, COMET.every, a, b), min: COMET.min, offers: COMET.offers, picks: COMET.picks, mult: 1 },
+      { source: 'dominante' as const, zone: z, count: eventsBetween(ENDLESS_EVENTS.totem.first, ENDLESS_EVENTS.totem.every, a, b), min: TOTEM_BLESSING.min, offers: TOTEM_BLESSING.offers, picks: TOTEM_BLESSING.picks, mult: 1 },
     ])
   }
   return out
@@ -398,7 +414,7 @@ export function adviceOf(zones: BlessingZone[], rankings: ZoneRanking[], schedul
   const order = (last?.order ?? []).filter(k => useful(last, k) && taken.has(k))
   const offers = schedule.slice(0, Math.max(1, zones.length)).flat()
   const bySource = (s: BlessingSource) => offers.filter(o => o.source === s).reduce((a, o) => a + blessingsOf(o), 0)
-  const sources = (['altare', 'snorlax', 'dojo', 'porygon'] as const).map(source => ({ source, count: Math.round(bySource(source)) })).filter(x => x.count > 0)
+  const sources = (['altare', 'snorlax', 'dojo', 'porygon', 'cometa', 'dominante'] as const).map(source => ({ source, count: Math.round(bySource(source)) })).filter(x => x.count > 0)
   const porygonOf = (r: ZoneRanking | undefined, z: BlessingZone | undefined) => {
     if (!r?.porygon || !z?.porygon) return undefined
     const gains = Object.entries(z.porygon.gain).filter(([k]) => (r.porygon!.gain[k] ?? 0) > EPS).sort((a, b) => (r.porygon!.gain[b[0]]! - r.porygon!.gain[a[0]]!))

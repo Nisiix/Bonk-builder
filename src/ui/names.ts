@@ -75,14 +75,17 @@ export function makeNames(data: GameData) {
     const where = c.zones?.length ? ` in ${endless ? (c.zones.length > 1 ? 'tratti' : 'tratto') : (c.zones.length > 1 ? 'zone' : 'zona')} ${c.zones.join(', ')}` : ''
     if (c.key === 'ditto') return c.items?.length ? `${name}: copia ${c.items.map(item).join(', poi ')}` : `${name}: niente da copiare`
     if (c.key === 'fossile') return c.verdict === 'si' && c.option ? `${name}: ${FOSSIL_NAME[c.option]}${where}` : `${name}: nessun fossile`
-    if (c.key === 'altare-potere') return `${name}: non valutato (Forma Massima)`
+    if (c.key === 'grido-rhydon' && c.verdict === 'si' && c.zones?.length) {
+      const n = (i: number) => { const k = c.counts?.[i] ?? 1; return k === 1 ? '1 grido' : `${k} grida` }
+      return `${name}: ${c.zones.map((z, i) => `${n(i)} in ${endless ? 'tratto' : 'zona'} ${z}`).join(', ')}`
+    }
     if (c.verdict === 'si') return `${name}: sì${where}`
     if (c.verdict === 'no') return `${name}: no`
     return `${name}: non valutato`
   }
   const source = (src: string): string => {
     if (src.startsWith('vitamin:')) return vitamin(src)
-    if (src.startsWith(MAP_SOURCE)) { const k = src.slice(MAP_SOURCE.length); return `Mappa: ${k.startsWith('fossile-') ? FOSSIL_NAME[k.slice(8) as keyof typeof FOSSIL_NAME] ?? k : MAP_ELEMENT_NAME[k as keyof typeof MAP_ELEMENT_NAME] ?? k}` }
+    if (src.startsWith(MAP_SOURCE)) { const k = src.slice(MAP_SOURCE.length); if (k.startsWith('strumento:')) return `Mappa: ${item(k.slice(10))} (a caso)`; return `Mappa: ${k.startsWith('fossile-') ? FOSSIL_NAME[k.slice(8) as keyof typeof FOSSIL_NAME] ?? k : MAP_ELEMENT_NAME[k as keyof typeof MAP_ELEMENT_NAME] ?? k}` }
     if (src.startsWith(BLESSING_SOURCE)) return `Benedizione: ${blessing(src.slice(BLESSING_SOURCE.length))}`
     if (src.startsWith(PORYGON_SOURCE)) return `Porygon: ${blessing(src.slice(PORYGON_SOURCE.length))}`
     if (has(data.items, src)) return item(src)

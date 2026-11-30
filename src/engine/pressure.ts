@@ -362,6 +362,8 @@ export interface PressureInput {
   onKills?: (kos: number, xpEach: number, boss: boolean) => void
   /** Chiamata a fine zona della partita classica dei KO (dopo il guardiano), con i secondi giocati nella zona (senza la lotta). */
   onZone?: (zone: number, secs: number) => void
+  /** Guardiani più forti per zona (Grido di Rhydon): moltiplicatori della vita e del danno dei colpi. */
+  guardian?: readonly { hp: number; dmg: number }[]
 }
 
 export interface PressureResult {
@@ -537,14 +539,14 @@ function advance(r: Run, st: Step, dt: number, input: PressureInput, d: Director
  * supera la vita base, al più hpCap × base; poi vita / DPS sui boss, e un guardiano non scende sotto il tetto
  * (capSecs − riserva). Media sui candidati. Infinity senza DPS sui boss.
  */
-export function bossFightSeconds(data: GameData, fight: { hp: number[]; secs: number; cap: number | null }, tier: number, difficulty: number, meterDps: number, bossDps: number): number {
+export function bossFightSeconds(data: GameData, fight: { hp: number[]; secs: number; cap: number | null }, tier: number, difficulty: number, meterDps: number, bossDps: number, hpMul = 1): number {
   const f = data.bossFights
   if (!f || !(bossDps > 0)) return Infinity
   const k = Math.max(0, difficulty)
   const budget = Math.max(0, meterDps) * fight.secs * (1 + f.tierK * tier) * k
   let sum = 0
   for (const h0 of fight.hp) {
-    const base = h0 * k
+    const base = h0 * k * hpMul
     const hp = budget > base ? Math.min(budget, f.hpCap * base) : base
     sum += Math.max(fight.cap ?? 0, exhausted(f, fight.secs, hp / bossDps))
   }
@@ -570,7 +572,7 @@ function exhausted(f: NonNullable<GameData['bossFights']>, secs: number, t: numb
 export function bossBiggestHit(data: GameData, tab: PressureTable, fight: Fight, t: number, input: PressureInput): number | null {
   const sh = data.bossStrikes && input.mitigate && fight.dmg?.length ? shapeOf(data.bossStrikes, tab, input, fight) : null
   if (!sh) return null
-  const zd = zoneDmgOf(tab, fight.zone, t)
+  const zd = zoneDmgOf(tab, fight.zone, t) * (input.guardian?.[fight.zone]?.dmg ?? 1)
   let worst = 0
   for (let j = 0; j < sh.a.length; j++) worst = Math.max(worst, Math.min(Math.max(sh.a[j]! * zd, sh.least[j]!), sh.cap[j]!))
   return worst
@@ -630,7 +632,7 @@ export function meterAt(tab: PressureTable, zone: number, t: number, input: Pres
 
 /** Durata della lotta col guardiano `fight` svegliato a `t` s di zona (contatore limitato dalla vita dei nemici). */
 export function guardianSeconds(data: GameData, tab: PressureTable, fight: Fight, t: number, input: PressureInput): number {
-  return bossFightSeconds(data, fight, tab.tier, input.stats.difficulty, meterAt(tab, fight.zone, t, input), input.bossDps ?? 0)
+  return bossFightSeconds(data, fight, tab.tier, input.stats.difficulty, meterAt(tab, fight.zone, t, input), input.bossDps ?? 0, input.guardian?.[fight.zone]?.hp ?? 1)
 }
 
 /**

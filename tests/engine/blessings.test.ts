@@ -181,8 +181,9 @@ describe('Benedizioni: scelta attesa', () => {
     const best = ch.rankings[0]!.order[0]!
     // il Dojo dà la migliore a rarità leggendaria (2,1)
     expect(ch.zones[0]!.keys[best]!).toBeGreaterThanOrEqual(2.1)
-    // 5 altari (dorato: 2 scelte) + 1 Snorlax atteso + 1 Dojo per zona
-    expect(ch.advice.count).toBe(Math.round(3 * (5 + 0.2 + 1 + 1)))
+    // 5 altari (dorato: 2 scelte) + 1 Snorlax atteso + 1 Dojo + 2 Dominanti per zona (Normale)
+    expect(ch.advice.count).toBe(Math.round(3 * (5 + 0.2 + 1 + 1 + 2)))
+    expect(ch.advice.sources.find(x => x.source === 'dominante')?.count).toBe(6)
     expect(ch.advice.order.length).toBeGreaterThan(0)
     expect(ch.advice.phases).toHaveLength(3)
     // riusare gli ordini dà lo stesso risultato senza valutazioni
@@ -235,5 +236,18 @@ describe('Porygon: perdite consigliate tra le pari', () => {
     // fuori dalla tolleranza vince la perdita meno dannosa
     expect(porygonLosses({ damage: 0, xpGain: -(PORYGON_LOSS_TIE + 0.01), moveSpeed: -0.5 })).toEqual(['damage', 'xpGain'])
     expect(porygonLosses({})).toEqual([])
+  })
+})
+
+describe('benedizioni di evento: Dominante e cometa', () => {
+  test('Dominanti per zona: 2, 3 da Incubo; prima con la difficoltà', async () => {
+    const { totemTimes, eventsBetween } = await import('../../src/engine/blessings')
+    expect(totemTimes(0, 0)).toEqual([290, 420])
+    expect(totemTimes(1, 0)).toEqual([255, 420])
+    expect(totemTimes(1, 2)).toEqual([225, 390, 480])
+    // senza fine: la prima cometa a 150 s, poi una ogni 120 s in media
+    expect(eventsBetween(150, 120, 0, 149)).toBe(0)
+    expect(eventsBetween(150, 120, 0, 390)).toBeCloseTo(3, 9)
+    expect(eventsBetween(150, 120, 390, 630)).toBeCloseTo(2, 9)
   })
 })

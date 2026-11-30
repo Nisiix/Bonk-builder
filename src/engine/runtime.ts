@@ -19,6 +19,8 @@ import {
   ULT_BASE, ULT_COMMON_CAP, ULT_IFRAMES_EXTRA, ULT_MAX_STAGE, ULT_PASSIVE_SECS, ULT_PER_LEVEL, ULT_PER_STAGE, ZONE_DMG_MUL, ultOf,
 } from '../../data/ultimate'
 import { critFactor, extraHit } from './combat'
+import { AMBER_ALLY, POWER_ALTAR } from '../../data/map-elements'
+import { MAP_SOURCE, hasAmber, powerUptime } from './mapmods'
 import type { DpsCtx } from './combat'
 import { baseStatsFor } from './effects'
 import { emptyPassiveFx, passiveFx } from './passives'
@@ -461,6 +463,25 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   if (n('silver-wing')) { aoe(1 / 5, 22 * (1 + 0.08 * L), 'flying', 'special'); est('silver-wing') }
   // Lustresfera: ogni 8 s una grieta attira e scoppia, 30 × (1 + 0,08 L)
   if (n('lustrous-orb')) { aoe(1 / 8, 30 * (1 + 0.08 * L), 'dragon', 'special'); est('lustrous-orb') }
+  // Forma Massima (Altare del potere): un colpo ad area ogni 2,2 s per la frazione del tempo con la forma; tipo e
+  // classe del Pokémon (primo tipo, statistica d'attacco più alta: stima)
+  const uptime = powerUptime(build.mapPicks)
+  if (uptime > 0) {
+    const pp = POWER_ALTAR.pulse
+    aoe(uptime / pp.every, pp.base * (1 + pp.perLevel * L) * zoneMul * pp.mul, mon.types[0], mon.base.atk >= mon.base.spa ? 'physical' : 'special')
+    if (!estimated.includes(MAP_SOURCE + 'altare-potere')) estimated.push(MAP_SOURCE + 'altare-potere')
+  }
+  // Alleato dell'Ambra (Aerodactyl): colpo base e mossa propria (4 rocce) ad area, con la velocità d'attacco
+  const ally = hasAmber(build.mapPicks) ? data.mons.find(m => m.key === AMBER_ALLY.mon) : undefined
+  if (ally) {
+    const A = AMBER_ALLY, b = A.bond, z = Math.min(3, Math.max(1, Math.round(build.zone ?? 3)))
+    const bst = ally.base.hp + ally.base.atk + ally.base.def + ally.base.spa + ally.base.spd + ally.base.spe
+    const power = (A.base + A.perLevel * L) * (A.bstK + bst / A.bstDiv) * (1 + A.perZone * (z - 1)) * (1 + A.perBond * b)
+    const cls: MoveClass = ally.base.atk >= ally.base.spa ? 'physical' : 'special', as = Math.sqrt(Math.max(0.01, s.attackSpeed))
+    aoe(as / A.basicEvery[cls], power, ally.types[0], cls)
+    aoe(as / (A.sigEvery * (1 - A.sigBondCut * b)), A.sig.n * A.sig.mul * power, ally.types[0], cls)
+    if (!estimated.includes(MAP_SOURCE + 'fossile-amber')) estimated.push(MAP_SOURCE + 'fossile-amber')
+  }
   // colpi periodici della passiva
   for (const t of pfx.ticks) {
     const cnt = t.n === null ? area : t.n

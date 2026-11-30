@@ -253,6 +253,19 @@ export interface MapZonePick {
   fossil?: 'helix' | 'dome' | 'amber'
   /** Fossile Domo: benedizione ancestrale attesa (chiave → valore atteso, come BlessingZone.keys). */
   dome?: Record<string, number>
+  /** Gabbie aperte (classica). */
+  cages?: number
+  /** Grida di Rhydon (classica, 0–3 prima del guardiano della zona). */
+  rhydon?: number
+  /** Altari della sfida vinti. */
+  challenges?: number
+  /** Cariche della Forma Massima usate (Altare del potere). */
+  power?: number
+  /**
+   * Strumenti a caso presi nel tratto (altare maledetto, Poké Ball maledette, Helix, casse gratis): copie attese
+   * (randomitems.ts), oltre agli strumenti della build.
+   */
+  gifts?: Record<string, number>
 }
 export interface Build {
   monKey: string; level: number; moves: string[]; unions: [string, string][]; items: Record<string, number>; relics: string[]

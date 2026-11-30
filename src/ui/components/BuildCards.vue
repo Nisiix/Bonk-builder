@@ -43,7 +43,7 @@ const showBlessings = computed(() => !!props.blessings || blessingKeys.value.len
 const ALL = [1, 1, 1]
 const mapLines = computed(() => {
   const a = props.mapAdvice
-  const choices = a ? a.choices : mapAdviceOf(props.build.mapPicks ?? [], false, { gengar: ALL, altar: ALL, balls: ALL, fossil: ALL }).choices.filter(c => c.verdict === 'si')
+  const choices = a ? a.choices : mapAdviceOf(props.build.mapPicks ?? [], false, { gengar: ALL, altar: ALL, balls: ALL, fossil: ALL, cage: ALL, rhydon: ALL, challenge: ALL, power: ALL }).choices.filter(c => c.verdict === 'si')
   return choices.map(c => ({ key: c.key, text: props.names.mapChoice(c, !!a?.endless), taken: c.verdict === 'si' }))
 })
 </script>

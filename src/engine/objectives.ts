@@ -1,4 +1,4 @@
-import { resolveBuild } from './mapmods'
+import { guardianOf, resolveBuild } from './mapmods'
 import { applyModGroups, applyTypeBoost, baseStatsFor, collectEffects, finalizeStats } from './effects'
 import type { Unmodeled } from './effects'
 import {
@@ -305,6 +305,7 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
     // colpi dei boss come nel gioco: tipo del boss (limitato), armatura, modificatori del danno subito; niente schivate
     mitigate: (raw, type) => raw * (type ? incomingTypeFactor(mon.types, [{ types: [type], w: 1 }], data.typeChart) : 1)
       * (1 - armorReduction(stats.armor)) * effects.dmgTaken,
+    ...guardianOf(build),
   }
   const run = simulateRun(build, data, objective, input, unmodeled)
   if (!run) return { total: sumLog(axes, objective), axes, unmodeled, estimatedSources, input }

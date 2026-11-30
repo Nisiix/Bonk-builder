@@ -6,19 +6,28 @@
  * «difficulty» e dalla quantità di nemici del giocatore, come nel gioco (vita, danni e apparizioni dei nemici).
  * - Ditto: la copia migliore tra gli strumenti della build non al massimo (una per Ditto);
  * - Altare di Gengar: sì se il punteggio sale con +XP, +₽ e la difficoltà in più;
- * - Altare maledetto e Poké Ball maledetta: il premio è uno strumento a caso, che il motore non sa valutare; si dice
- *   «sì» solo se già il costo (più nemici, più difficoltà) alza il punteggio, altrimenti «non valutato»;
- * - Rovine del Fossile: il Domo con la benedizione ancestrale attesa contro nessun fossile; Helix (strumenti a caso) e
- *   Ambra (alleato) non valutati;
- * - Altare della sfida, Grido di Rhydon, Altare del potere, Gabbia: non valutati (vedi MAP_UNMODELED).
+ * - Altare maledetto, Poké Ball maledetta, Fossile Helix: strumenti a caso attesi (randomitems.ts), presi solo se
+ *   servono; sì se premio e costo insieme alzano il punteggio;
+ * - Rovine del Fossile: il migliore tra Domo (benedizione ancestrale attesa), Helix (meglio di 2 strumenti epici o
+ *   leggendari a caso) e Ambra (alleato Aerodactyl, runtime.ts), o nessuno;
+ * - Gabbia (classica): mezzo livello di esperienza (contato nella scelta come Gengar); il prezzo in ₽ non è valutato;
+ * - Grido di Rhydon (classica): 0–3 grida, guardiano della zona più forte, una cassa gratis per grido;
+ * - Altare della sfida: la cassa gratis; la lotta non è valutata (KO in più e pericolo); nello Speedrun non valutato
+ *   (il tempo della lotta);
+ * - Altare del potere: 3 cariche di Forma Massima per altare (mod e colpi per la frazione del tempo con la forma);
+ *   nello Speedrun costa i secondi nel cerchio.
  */
 import { BLESSING_RARITY_MULT } from '../../data/blessings'
-import { CURSED_ALTAR, CURSED_BALL, DITTO, FOSSILS, FOSSIL_COUNT, GENGAR } from '../../data/map-elements'
+import { CURSED_BALL_RARITY, FREE_CHEST_MIN_RARITY } from '../../data/item-roll'
+import { CAGE, CHALLENGE_ALTAR, CURSED_ALTAR, CURSED_BALL, DITTO, FOSSILS, FOSSIL_COUNT, GENGAR, POWER_ALTAR, RHYDON } from '../../data/map-elements'
 import type { FossilKey, MapCount } from '../../data/map-elements'
 import { eligibleBlessings, pickWeights } from './blessings'
 import { blessingAmount } from './effects'
-import { mapCount, mapSize } from './economy'
-import { resolveBuild } from './mapmods'
+import { mapCount, mapSize, xpToNext } from './economy'
+import { buildStats } from './objectives'
+import { addGifts, giftsOf, rollOdds, takenOf } from './randomitems'
+import type { RollCtx } from './randomitems'
+import { powerChargeSecs, resolveBuild } from './mapmods'
 import { CLASSIC_ZONES } from './pressure'
 import type { Build, GameData, MapZonePick, Objective } from './types'
 
@@ -35,22 +44,23 @@ export interface MapChoice {
   items?: string[]
   /** Fossile consigliato. */
   option?: FossilKey
+  /** Quanti per zona (allineati a `zones`): grida di Rhydon. */
+  counts?: number[]
 }
 export interface MapAdvice { choices: MapChoice[]; unmodeled: string[]; /** Modalità senza fine: tratti invece di zone. */ endless?: boolean }
 
 /** Note «non valutato» degli elementi della mappa. */
 export const MAP_UNMODELED: readonly string[] = [
-  'mappa: strumenti a caso dell\'altare maledetto, della Poké Ball maledetta e del Fossile Helix non valutati (il motore sceglie gli strumenti della build)',
+  'mappa: strumenti a caso (altare maledetto, Poké Ball maledetta, Fossile Helix, casse gratis) come copie attese: contano statistiche ed effetti fissi, non gli effetti in partita; solo i più probabili (95% del tiro, al più 24); livello del tiro stimato (livello finale × zona / 3)',
   'mappa: imboscata della Poké Ball maledetta e lotta dell\'Altare della sfida non valutate (KO in più e pericolo)',
-  'mappa: alleato del Fossile Ambra (Aerodactyl) non valutato: il motore non modella gli alleati',
-  'mappa: Grido di Rhydon non valutato (guardiano più forte, Mega Ball in più)',
-  'mappa: Altare del potere non valutato: il motore non modella la Forma Massima',
-  'mappa: Gabbia non valutata (esperienza in più per ₽)',
+  'mappa: alleato dell\'Ambra (Aerodactyl) stimato col legame al massimo e i colpi con le statistiche della build; Limonata, Poké Bambola e Friend Ball non contano per lui',
+  'mappa: Forma Massima stimata come frazione del tempo (cariche × 25 s sui secondi del tratto); bonus della Mega o della forma Gigamax, campi e calpestio non valutati; tipo dei colpi: il primo del Pokémon',
+  'mappa: prezzo in ₽ della Gabbia non valutato; la sua esperienza e quella di Gengar contano nella scelta, non nel punteggio',
   'mappa: le scelte valgono per tutta la partita nella build finale (le fasi le tengono fino al loro tratto)',
 ]
 
 /** Elementi sempre non valutati (vedi MAP_UNMODELED). */
-const ALWAYS_UNMODELED: MapElementKey[] = ['altare-sfida', 'grido-rhydon', 'altare-potere', 'gabbia']
+const ALWAYS_UNMODELED: MapElementKey[] = []
 
 const EPS = 1e-9
 
@@ -102,6 +112,11 @@ const clean = (z: MapZonePick): MapZonePick => {
   if (z.cursedBalls) o.cursedBalls = z.cursedBalls
   if (z.fossil) o.fossil = z.fossil
   if (z.dome && Object.keys(z.dome).length) o.dome = { ...z.dome }
+  if (z.cages) o.cages = z.cages
+  if (z.rhydon) o.rhydon = z.rhydon
+  if (z.challenges) o.challenges = z.challenges
+  if (z.power) o.power = z.power
+  if (z.gifts && Object.keys(z.gifts).length) o.gifts = { ...z.gifts }
   return o
 }
 
@@ -128,7 +143,7 @@ export function domeKeys(build: Build, data: GameData, score: (b: Build) => numb
  * Elementi della mappa per la build `base` (senza i suoi elementi) e la modalità. Ritorna gli elementi per tratto e
  * il consiglio per la pagina.
  */
-export interface MapCounts { gengar: number[]; altar: number[]; balls: number[]; fossil: number[] }
+export interface MapCounts { gengar: number[]; altar: number[]; balls: number[]; fossil: number[]; cage?: number[]; rhydon?: number[]; challenge?: number[]; power?: number[]; /** Speedrun: la lotta dell'Altare della sfida non è valutata. */ speed?: boolean }
 export function chooseMapPicks(base: Build, data: GameData, objective: Objective, ctx: MapCtx): { picks: MapZonePick[]; advice: MapAdvice; counts: MapCounts } {
   const build: Build = { ...base }
   delete build.mapPicks
@@ -137,16 +152,50 @@ export function chooseMapPicks(base: Build, data: GameData, objective: Objective
   const T = ctx.endlessSec ?? 0, P = ctx.endlessPhaseSecs ?? Infinity
   const counts = (c: MapCount) => elementCounts(c, size, endless, T, P)
   const ditto = counts(DITTO), gengar = counts(GENGAR), altar = counts(CURSED_ALTAR), balls = counts(CURSED_BALL), fossil = counts(FOSSIL_COUNT)
+  const speed = objective === 'speed'
+  const cage = counts(CAGE), challenge = counts(CHALLENGE_ALTAR), power = counts(POWER_ALTAR)
+  const rhydon = endless ? [0, 0, 0] : Array.from({ length: CLASSIC_ZONES }, () => RHYDON.maxRoars)
   const picks: MapZonePick[] = []
   const cur = () => withMapPicks(build, picks)
   const L0 = MAP_LEVEL_SHIFT && ctx.levelOf ? ctx.levelOf(build) : null
+  const Lf = Math.max(1, L0 ?? build.level)
+  /** Livello stimato alla fine del tratto `z` (per il tiro degli strumenti e l'esperienza della Gabbia). */
+  const levelAt = (z: number) => Math.max(1, Math.round(Lf * (z + 1) / CLASSIC_ZONES))
+  /** Livelli in più dalle Gabbie (mezzo livello al momento, contato al livello finale). */
+  const cageLevels = (b: Build) => (b.mapPicks ?? []).reduce((a, z, i) => a + (z.cages ?? 0) * CAGE.xpShare * xpToNext(levelAt(i)) / xpToNext(Lf), 0)
   const shift = (b: Build): Build => {
-    if (L0 === null || !ctx.levelOf || !b.mapPicks?.length) return b
-    const L = ctx.levelOf(b)
-    return L === null ? b : { ...b, level: Math.max(1, b.level + L - L0) }
+    if (!b.mapPicks?.length) return b
+    let level = b.level
+    if (L0 !== null && ctx.levelOf) { const L = ctx.levelOf(b); if (L !== null) level += L - L0 }
+    level += cageLevels(b)
+    return level === b.level ? b : { ...b, level: Math.max(1, level) }
   }
-  const val = (b: Build) => { const v = ctx.score(shift(b)); return Number.isFinite(v) ? v : -1e9 }
+  /** Speedrun (punteggio: − secondi): secondi nel cerchio dell'Altare del potere (3 cariche per altare). */
+  const extraSecs = (b: Build) => (speed ? (b.mapPicks ?? []).reduce((a, z) => { const p = z.power ?? 0, per = Math.min(POWER_ALTAR.charges, p); return a + (per > 0 ? powerChargeSecs(per) * p / per : 0) }, 0) : 0)
+  const val = (b: Build) => { const v = ctx.score(shift(b)) - extraSecs(b); return Number.isFinite(v) ? v : -1e9 }
   let now = val(cur())
+  // strumenti a caso: guadagno di una copia in più (sulla build all'inizio, con l'ordine di `rank`), in cache
+  const rank = ctx.rank ?? ctx.score
+  const stats = buildStats(build, data, objective)
+  const luck = stats?.luck ?? 0
+  const types = data.mons.find(m => m.key === build.monKey)?.types ?? []
+  const r0 = rank(build)
+  const gains = new Map<string, number>()
+  const gain = (k: string) => {
+    let g = gains.get(k)
+    if (g === undefined) { const v = rank(withMapPicks(build, [{ gifts: { [k]: 1 } }])); g = Number.isFinite(v) && Number.isFinite(r0) ? v - r0 : -Infinity; gains.set(k, g) }
+    return g
+  }
+  /** Copie possedute ora (build, Ditto e strumenti a caso attesi, arrotondati): quelle al massimo non escono più. */
+  const owned = () => {
+    const b = cur(), out: Record<string, number> = { ...resolveBuild(b, data).items }
+    for (const [k, w] of Object.entries(giftsOf(b))) out[k] = (out[k] ?? 0) + Math.round(w)
+    return out
+  }
+  const taken = (z: number, min: number, choices = 1) => {
+    const rc: RollCtx = { luck, level: levelAt(z), zone: Math.min(z + 1, CLASSIC_ZONES), types }
+    return takenOf(rollOdds(owned(), data, rc, min), gain, choices)
+  }
   // Ditto: usi interi cumulati (senza fine i Ditto ricompaiono)
   let dittoDone = 0, dittoCum = 0
   for (let z = 0; z < 3; z++) {
@@ -166,26 +215,46 @@ export function chooseMapPicks(base: Build, data: GameData, objective: Objective
       if (!best) { dittoDone = Math.floor(dittoCum + EPS); break }
       zp.ditto = [...(zp.ditto ?? []), best]; now = bestV
     }
+    const trial = (patch: MapZonePick) => val(withMapPicks(build, [...picks.slice(0, z), { ...zp, ...patch }]))
     // prova di un elemento: lo tiene se il punteggio sale
     const tryPick = (patch: MapZonePick): boolean => {
-      const trial = { ...zp, ...patch }
-      const v = val(withMapPicks(build, [...picks.slice(0, z), trial]))
+      const v = trial(patch)
       if (v > now + EPS) { Object.assign(zp, patch); now = v; return true }
       return false
     }
+    /** Strumenti a caso in più nel tratto (`n` tiri dello stesso tipo). */
+    const plus = (got: Record<string, number>, n = 1) => addGifts(zp.gifts, got, n)
+    // Rovine del Fossile: il migliore tra Domo ed Helix
     if ((fossil[z] ?? 0) >= 1 - EPS) {
-      const keys = domeKeys(cur(), data, ctx.rank ?? val)
-      tryPick({ fossil: 'dome', dome: keys })
+      const options: MapZonePick[] = [
+        { fossil: 'dome', dome: domeKeys(cur(), data, ctx.rank ?? val) },
+        { fossil: 'helix', gifts: plus(taken(z, FOSSILS.helix.minRarity, FOSSILS.helix.items)) },
+        // l'alleato una volta sola
+        ...(picks.slice(0, z).some(p => p.fossil === 'amber') ? [] : [{ fossil: 'amber' } as MapZonePick]),
+      ]
+      let best: MapZonePick | null = null, bestV = now
+      for (const o of options) { const v = trial(o); if (v > bestV + EPS) { bestV = v; best = o } }
+      if (best) { Object.assign(zp, best); now = bestV }
     }
     if ((gengar[z] ?? 0) > EPS) tryPick({ gengar: gengar[z] })
-    if ((altar[z] ?? 0) > EPS) tryPick({ cursedAltar: altar[z] })
+    if ((altar[z] ?? 0) > EPS) tryPick({ cursedAltar: altar[z], gifts: plus(taken(z, CURSED_ALTAR.itemMinRarity), altar[z]) })
     if ((balls[z] ?? 0) > EPS) {
       const n = balls[z]!
-      for (let k = 1; k <= Math.ceil(n - EPS); k++) if (!tryPick({ cursedBalls: Math.min(n, k) })) break
+      const p = Math.min(CURSED_BALL.betterMax, CURSED_BALL.betterChance * (1 + luck / 100))
+      const one = addGifts(addGifts({}, taken(z, CURSED_BALL_RARITY.better), p), taken(z, CURSED_BALL_RARITY.worse), 1 - p)
+      const before = zp.gifts
+      for (let k = 1; k <= Math.ceil(n - EPS); k++) if (!tryPick({ cursedBalls: Math.min(n, k), gifts: addGifts(before, one, Math.min(n, k)) })) break
+    }
+    if ((cage[z] ?? 0) > EPS) tryPick({ cages: cage[z] })
+    if ((power[z] ?? 0) > EPS) tryPick({ power: POWER_ALTAR.charges * power[z]! })
+    if (!speed && (challenge[z] ?? 0) > EPS) tryPick({ challenges: challenge[z], gifts: plus(taken(z, FREE_CHEST_MIN_RARITY), challenge[z]) })
+    if ((rhydon[z] ?? 0) > 0) {
+      const chest = taken(z, FREE_CHEST_MIN_RARITY), before = zp.gifts
+      for (let k = 1; k <= rhydon[z]!; k++) if (!tryPick({ rhydon: k, gifts: addGifts(before, chest, k) })) break
     }
   }
   const final = withMapPicks(build, picks)
-  const cs = { gengar, altar, balls, fossil }
+  const cs: MapCounts = { gengar, altar, balls, fossil, cage, rhydon, challenge, power, ...(speed ? { speed } : {}) }
   return { picks: final.mapPicks ?? [], advice: mapAdviceOf(final.mapPicks ?? [], endless, cs), counts: cs }
 }
 
@@ -194,27 +263,30 @@ export function mapAdviceOf(picks: MapZonePick[], endless: boolean, counts: MapC
   const zonesOf = (f: (z: MapZonePick) => boolean) => picks.flatMap((z, i) => (f(z) ? [i + 1] : []))
   const items: string[] = []
   for (const z of picks) for (const k of z.ditto ?? []) if (!items.includes(k)) items.push(k)
-  const any = (xs: number[]) => xs.some(x => x > EPS)
+  const any = (xs: number[] | undefined) => !!xs?.some(x => x > EPS)
   const choices: MapChoice[] = []
   choices.push(items.length ? { key: 'ditto', verdict: 'si', items, zones: zonesOf(z => !!z.ditto?.length) } : { key: 'ditto', verdict: 'no' })
-  if (any(counts.gengar)) {
-    const zs = zonesOf(z => !!z.gengar)
-    choices.push(zs.length ? { key: 'gengar', verdict: 'si', zones: zs } : { key: 'gengar', verdict: 'no' })
-  }
-  if (any(counts.fossil)) {
-    const zs = zonesOf(z => z.fossil === 'dome')
-    choices.push(zs.length ? { key: 'fossile', verdict: 'si', option: 'dome', zones: zs } : { key: 'fossile', verdict: 'no' })
-  }
-  // premio non valutato: «sì» solo se già il costo conviene
-  for (const [key, f, c] of [['altare-maledetto', (z: MapZonePick) => !!z.cursedAltar, counts.altar], ['poke-ball-maledetta', (z: MapZonePick) => !!z.cursedBalls, counts.balls]] as const) {
-    if (!any(c)) continue
+  const yesNo = (key: MapElementKey, c: number[] | undefined, f: (z: MapZonePick) => boolean) => {
+    if (!any(c)) return
     const zs = zonesOf(f)
-    choices.push(zs.length ? { key, verdict: 'si', zones: zs } : { key, verdict: 'non-valutato' })
+    choices.push(zs.length ? { key, verdict: 'si', zones: zs } : { key, verdict: 'no' })
   }
-  for (const key of ALWAYS_UNMODELED) {
-    if (endless && (key === 'grido-rhydon' || key === 'gabbia')) continue
-    choices.push({ key, verdict: 'non-valutato' })
+  yesNo('gengar', counts.gengar, z => !!z.gengar)
+  if (any(counts.fossil)) {
+    const opt = (['dome', 'helix', 'amber'] as const).map(o => ({ o, zs: zonesOf(z => z.fossil === o) })).sort((a, b) => b.zs.length - a.zs.length)[0]!
+    choices.push(opt.zs.length ? { key: 'fossile', verdict: 'si', option: opt.o, zones: opt.zs } : { key: 'fossile', verdict: 'no' })
   }
+  yesNo('altare-maledetto', counts.altar, z => !!z.cursedAltar)
+  yesNo('poke-ball-maledetta', counts.balls, z => !!z.cursedBalls)
+  yesNo('gabbia', counts.cage, z => !!z.cages)
+  if (counts.speed && any(counts.challenge)) choices.push({ key: 'altare-sfida', verdict: 'non-valutato' })
+  else yesNo('altare-sfida', counts.challenge, z => !!z.challenges)
+  yesNo('altare-potere', counts.power, z => !!z.power)
+  if (any(counts.rhydon)) {
+    const zs = zonesOf(z => !!z.rhydon)
+    choices.push(zs.length ? { key: 'grido-rhydon', verdict: 'si', zones: zs, counts: zs.map(i => picks[i - 1]!.rhydon!) } : { key: 'grido-rhydon', verdict: 'no' })
+  }
+  for (const key of ALWAYS_UNMODELED) choices.push({ key, verdict: 'non-valutato' })
   return { choices, unmodeled: [...MAP_UNMODELED], ...(endless ? { endless: true } : {}) }
 }
 
@@ -229,8 +301,14 @@ export function mapNotes(z: MapZonePick | undefined, endless: boolean, name: (it
   if (z.ditto?.length) out.push(`Ditto ${where}: copia ${z.ditto.map(name).join(', poi ')}.`)
   if (z.gengar) out.push(`Altare di Gengar ${where}: prendilo.`)
   if (z.fossil === 'dome') out.push(`Rovine del Fossile ${where}: Fossile Domo.`)
+  if (z.fossil === 'helix') out.push(`Rovine del Fossile ${where}: Fossile Helix.`)
+  if (z.fossil === 'amber') out.push(`Rovine del Fossile ${where}: Ambra Antica.`)
+  if (z.power) out.push(`Altare del potere ${where}: carica la Forma Massima.`)
   if (z.cursedAltar) out.push(`Altare maledetto ${where}: prendilo.`)
   if (z.cursedBalls) out.push(`Poké Ball maledette ${where}: aprile.`)
+  if (z.cages) out.push(`Gabbie ${where}: aprile.`)
+  if (z.challenges) out.push(`Altare della sfida ${where}: affrontalo.`)
+  if (z.rhydon) out.push(`Grido di Rhydon ${where}: ${z.rhydon === 1 ? '1 grido' : `${z.rhydon} grida`} prima del guardiano.`)
   return out
 }
 

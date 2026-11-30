@@ -121,7 +121,7 @@ const resultSchema = z.object({
   // Benedizioni consigliate (piani salvati prima del Round 12: assenti)
   blessings: z.object({
     order: z.array(z.string()), count: z.number(),
-    sources: z.array(z.object({ source: z.enum(['altare', 'snorlax', 'dojo', 'porygon']), count: z.number() })),
+    sources: z.array(z.object({ source: z.enum(['altare', 'snorlax', 'dojo', 'porygon', 'cometa', 'dominante']), count: z.number() })),
     phases: z.array(z.object({ zone: z.number(), keys: z.array(z.string()), count: z.number(), porygon: porygonSchema.optional() })),
     porygon: porygonSchema.extend({ count: z.number() }).nullable(),
     unmodeled: z.array(z.string()),

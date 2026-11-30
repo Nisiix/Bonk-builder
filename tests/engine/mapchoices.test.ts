@@ -59,7 +59,7 @@ describe('Ditto: la copia migliore', () => {
 })
 
 describe('Altare di Gengar: dipende dalla difficoltà', () => {
-  test('KO: sì a Normale, no a Incubo (più esperienza contro nemici più forti)', () => {
+  test('KO: sì a Normale, meno a Incubo (più esperienza contro nemici più forti)', () => {
     const data = farmFixture()
     const at = (tier: number) => {
       const b: Build = { ...base, difficulty: tier }
@@ -68,8 +68,9 @@ describe('Altare di Gengar: dipende dalla difficoltà', () => {
     const easy = at(0), hard = at(2)
     expect(easy.picks.some(z => z.gengar)).toBe(true)
     expect(easy.advice.choices.find(c => c.key === 'gengar')!.verdict).toBe('si')
-    expect(hard.picks.some(z => z.gengar)).toBe(false)
-    expect(hard.advice.choices.find(c => c.key === 'gengar')!.verdict).toBe('no')
+    // a Incubo non nella prima zona (con gli strumenti a caso delle zone prima la build regge Gengar più avanti)
+    expect(hard.picks[0]!.gengar).toBeUndefined()
+    expect(easy.picks.filter(z => z.gengar).length).toBeGreaterThan(hard.picks.filter(z => z.gengar).length)
   })
   test('senza fine: niente Gengar (solo partita classica)', () => {
     const r = chooseMapPicks(base, fixtureData, 'survival', { score: x => scoreTotal(x, fixtureData, 'survival'), endlessSec: 900, endlessPhaseSecs: 600 })
@@ -91,10 +92,12 @@ describe('Rovine del Fossile: Domo o niente', () => {
     const s0 = buildStats(base, fixtureData, 'damage')!, s1 = buildStats(withMapPicks(base, dmg.picks.slice(0, 1)), fixtureData, 'damage')!
     expect(s1.maxHp).toBeLessThan(s0.maxHp)
   })
-  test('premi non valutati (strumenti a caso, alleato, Forma Massima): «non valutato», mai 0', () => {
+  test('premi non valutati: «non valutato», mai 0 (sfida nello Speedrun); strumenti a caso, alleato e Forma Massima valutati', () => {
     const a = mapAdviceOf([], false, { gengar: [1, 1, 1], altar: [1, 1, 1], balls: [2, 2, 2], fossil: [1, 1, 1] })
-    expect(a.choices.find(c => c.key === 'altare-maledetto')!.verdict).toBe('non-valutato')
-    expect(a.choices.find(c => c.key === 'altare-potere')!.verdict).toBe('non-valutato')
+    expect(a.choices.find(c => c.key === 'altare-maledetto')!.verdict).toBe('no')
+    const sp = mapAdviceOf([], false, { gengar: [1, 1, 1], altar: [1, 1, 1], balls: [2, 2, 2], fossil: [1, 1, 1], challenge: [2, 2, 2], power: [1, 1, 1], speed: true })
+    expect(sp.choices.find(c => c.key === 'altare-sfida')!.verdict).toBe('non-valutato')
+    expect(sp.choices.find(c => c.key === 'altare-potere')!.verdict).toBe('no')
     expect(a.unmodeled.some(u => u.includes('Aerodactyl'))).toBe(true)
   })
 })

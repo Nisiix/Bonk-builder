@@ -21,7 +21,7 @@
  * per zona (ricerca ad albero con taglio sul tempo migliore) e vince il tempo totale più basso. La build finale è
  * quella che il budget permette all'ingresso del santuario.
  */
-import { CHESTS_PER_ZONE, DOWSING_CHESTS, ELITE_CHESTS_PER_ZONE, FREE_CHESTS_PER_ZONE, GOLD_PER_KILL, chestParams, chestsAffordableFrom, levelFromXp, mapCount, mapSize } from './economy'
+import { CHESTS_PER_ZONE, DOWSING_CHESTS, ELITE_CHESTS_PER_ZONE, FREE_CHESTS_PER_ZONE, GOLD_PER_KILL, chestCost, chestParams, chestsAffordableFrom, levelFromXp, mapCount, mapSize } from './economy'
 import { KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, RUN_TIEBREAK, buildStats, pressureInputOf, scoreTotal } from './objectives'
 import type { ScoreBreakdown } from './objectives'
 import {
@@ -30,9 +30,9 @@ import {
 import type { PressureInput, PressureTable, RunState } from './pressure'
 import { actions, annotate, annotateMap, formAt, picksOf, stateOf, sum, toBuild, unlocksFor, ups } from './phases'
 import type { BuildPhase, Budget, PState } from './phases'
-import { ALTAR_TIERS, CHARGE_PER_ZONE, CHARGE_ZONE_CAP, SECRET_KEY_SPEEDUP, SNORLAX_CLASSIC } from '../../data/blessings'
+import { ALTAR_TIERS, CHARGE_PER_ZONE, CHARGE_ZONE_CAP, SECRET_KEY_SPEEDUP, SNORLAX_CLASSIC, SNORLAX_GOLD_PER_ZONE } from '../../data/blessings'
 import type { AltarTier } from '../../data/blessings'
-import { DOJO_TRIAL_SEC, chooseBlessings, withBlessings } from './blessings'
+import { DOJO_TRIAL_SEC, chooseBlessings, totemTimes, withBlessings } from './blessings'
 import type { BlessingChoice, Offer } from './blessings'
 import { MOVE_LEVEL } from './stats'
 import type { Build, GameData, Mon, StatBlock } from './types'
@@ -213,7 +213,11 @@ interface Ctx {
 }
 
 /** Tempo delle fonti di benedizioni prese in una zona dello Speedrun: secondi in più prima della lotta, fine minima. */
-export interface BlessingCost { extraSec: number; minWake: number }
+export interface BlessingCost {
+  extraSec: number; minWake: number
+  /** Snorlax presi che non danno la benedizione: Pokédollari (max(30 × zona, metà del prezzo della prossima Poké Ball)). */
+  snorlaxGold?: number
+}
 
 /**
  * Build e ingresso della simulazione per lo stato della scala al livello `level` (in cache). `zones`: tratti delle
@@ -301,6 +305,8 @@ function zoneFrom(ctx: Ctx, zone: number, run: RunState, econ: Econ, t0: number,
       runSegment(fr, tab, zone, pre.input, w, wake - w, sink(ctx, fe, pre.stats))
       if (runDead(fr)) continue
     }
+    // Snorlax senza benedizione: Pokédollari (prezzo della prossima Poké Ball senza fortuna né Pepite: stima)
+    if (bc?.snorlaxGold) fe.gold += bc.snorlaxGold * Math.max(SNORLAX_GOLD_PER_ZONE * (zone + 1), 0.5 * chestCost(fe.bought, 0, 0))
     const { budget, at } = now(ctx, fe, zone, w, true)
     const g = guardianAt(data, tab, zone, wake)
     if (!at || !g) continue
@@ -441,9 +447,10 @@ export function altarChargeSec(tier: AltarTier, zone: number, secretKeys: number
 }
 
 /** Gruppi di fonti di una zona dello Speedrun che il piano prende o lascia (un gruppo = tutte le fonti uguali). */
-export type SpeedSourceGroup = 'porygon' | 'snorlax' | 'comune' | 'raro' | 'epico' | 'dorato' | 'dojo'
-export const SPEED_SOURCE_GROUPS: readonly SpeedSourceGroup[] = ['porygon', 'snorlax', 'comune', 'raro', 'epico', 'dorato', 'dojo']
-const groupOf = (o: Offer): SpeedSourceGroup => (o.source === 'altare' ? o.tier! : o.source)
+export type SpeedSourceGroup = 'porygon' | 'snorlax' | 'comune' | 'raro' | 'epico' | 'dorato' | 'dojo' | 'dominante'
+export const SPEED_SOURCE_GROUPS: readonly SpeedSourceGroup[] = ['porygon', 'snorlax', 'comune', 'raro', 'epico', 'dorato', 'dojo', 'dominante']
+/** Gruppo di un'offerta (la cometa è solo senza fine: nello Speedrun non c'è). */
+const groupOf = (o: Offer): SpeedSourceGroup => (o.source === 'altare' ? o.tier! : o.source === 'cometa' ? 'dominante' : o.source)
 
 /**
  * Tempo delle fonti prese in una zona (scelte del motore): le cariche degli altari, la prova del Dojo (DOJO_TRIAL_SEC)
@@ -451,8 +458,8 @@ const groupOf = (o: Offer): SpeedSourceGroup => (o.source === 'altare' ? o.tier!
  * gioco fermo), in più del tragitto all'altare del guardiano. L'altare dorato si apre dopo il sigillo: la zona dura
  * almeno sigillo + carica.
  */
-export function blessingCost(offers: Offer[], zone: number, size: number, moveSpeed: number, secretKeys: number): BlessingCost {
-  let charge = 0, points = 0, minWake = 0
+export function blessingCost(offers: Offer[], zone: number, size: number, moveSpeed: number, secretKeys: number, tier = 0): BlessingCost {
+  let charge = 0, points = 0, minWake = 0, snorlaxGold = 0
   for (const o of offers) {
     if (!(o.count > 1e-9)) continue
     if (o.source === 'altare') {
@@ -460,12 +467,14 @@ export function blessingCost(offers: Offer[], zone: number, size: number, moveSp
       const c = altarChargeSec(t, zone + 1, secretKeys)
       charge += o.count * c; points += o.count
       if (t.seal > 0) minWake = Math.max(minWake, t.seal + c)
-    } else if (o.source === 'snorlax') points += SNORLAX_CLASSIC
+    } else if (o.source === 'snorlax') { points += SNORLAX_CLASSIC; snorlaxGold += Math.max(0, SNORLAX_CLASSIC - o.count) }
+    // Dominante: si aspetta il suo arrivo (dal più tardi dei Dominanti presi) e lo si sconfigge
+    else if (o.source === 'dominante') { const at = totemTimes(zone, tier); if (at.length) minWake = Math.max(minWake, at[Math.max(0, Math.round(o.count) - 1)] ?? at.at(-1)!) }
     else if (o.source === 'dojo') { charge += o.count * DOJO_TRIAL_SEC; points += o.count }
     else points += o.count
   }
   const tour = points > 1e-9 ? sweepSeconds(size, points, moveSpeed) : 0
-  return { extraSec: charge + tour, minWake }
+  return { extraSec: charge + tour, minWake, ...(snorlaxGold > 1e-9 ? { snorlaxGold } : {}) }
 }
 
 export interface SpeedBlessings { plan: SpeedPlan; choice: BlessingChoice; groups: SpeedSourceGroup[][]; /** Tempo delle fonti prese per zona. */ cost: BlessingCost[] }
@@ -488,7 +497,7 @@ export function speedBlessings(data: GameData, final: Build, slots: number, item
   const farm = base.legs.map(l => l.wakeSec)
   const pick = (sel: SpeedSourceGroup[][]) => {
     const ch = chooseBlessings(bare, data, 'speed', { levels }, { filter: o => sel[o.zone]!.includes(groupOf(o)), rankings: full.rankings })
-    const cost = ch.schedule.map((offers, z) => blessingCost(offers, z, size, ms, keys))
+    const cost = ch.schedule.map((offers, z) => blessingCost(offers, z, size, ms, keys, final.difficulty ?? 0))
     return { ch, cost, build: withBlessings(bare, ch.zones) }
   }
   let sel: SpeedSourceGroup[][] = Array.from({ length: CLASSIC_ZONES }, () => [])

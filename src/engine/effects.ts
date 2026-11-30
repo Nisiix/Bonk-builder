@@ -1,5 +1,6 @@
 import { BLESSINGS, PORYGON, PROJECTILES_DOUBLE_AT } from '../../data/blessings'
-import { MAP_SOURCE, domeZones, mapModsOf, resolveBuild } from './mapmods'
+import { MAP_SOURCE, domeZones, mapModsOf, repeatMod, resolveBuild } from './mapmods'
+import { giftsOf } from './randomitems'
 import { PASSIVE_RUNTIME } from '../../data/passive-runtime'
 import { RUNTIME_EFFECTS } from '../../data/runtime-effects'
 import type { RuntimeClass } from '../../data/runtime-effects'
@@ -220,7 +221,11 @@ const REASON_DICE = 'Dado Trucado: statistica a caso, non valutata'
 
 const specialByKey = new Map(specialEffects.map(e => [e.key, e]))
 
-interface Source { key: string; copies: number; mods: Mod[]; unmodeledReason: string | null; group: 0 | 1 | 2 | 3 | 4 | 5 }
+interface Source {
+  key: string; copies: number; mods: Mod[]; unmodeledReason: string | null; group: 0 | 1 | 2 | 3 | 4 | 5
+  /** Strumento a caso (Build.mapPicks[].gifts): copie attese (i mod sono già scalati) e chiave dello strumento. */
+  gift?: { weight: number; item: string }
+}
 
 /**
  * Gruppi di mod del gioco modellati: 0 strumenti, 1 passiva (con i mod per specie), 2 Reliquie, 3 vitamine,
@@ -377,6 +382,16 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
     const classified = runtime(key)
     sources.push({ key, copies: 1, mods: relic.mods, unmodeledReason: classified ? null : relicReason(relic), group: 2 })
   }
+  // strumenti a caso (copie attese): statistiche ed effetti fissi × probabilità
+  for (const [key, w0] of Object.entries(giftsOf(build))) {
+    const item = ix.items.get(key)
+    // al più le copie che mancano al massimo dello strumento
+    const w = item ? Math.min(w0, Math.max(0, item.max - (build.items[key] ?? 0))) : 0
+    if (!item || !(w > 0)) continue
+    sources.push({ key: MAP_SOURCE + 'strumento:' + key, copies: 1, mods: item.mods.map(m => repeatMod(m, w)), unmodeledReason: null, group: 0, gift: { weight: w, item: key } })
+    const taken = specialByKey.get(key)?.dmgTaken
+    if (taken !== undefined) itemDmgTaken *= taken ** w
+  }
   const mon = ix.mons.get(build.monKey)
   if (!mon) unmodeled.push({ source: build.monKey, reason: REASON_UNKNOWN })
   const typeBoost: Partial<Record<PkType, number>> = {}
@@ -429,6 +444,23 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
   const special: Mod[] = []
 
   for (const s of sources) {
+    if (s.gift) {
+      // strumento a caso: solo i suoi effetti fissi (bonus di tipo, delta di statistiche) × copie attese
+      const effect = specialByKey.get(s.gift.item), w = s.gift.weight
+      if (!effect || !stats) continue
+      const ctx: EffectCtx = { stats, build, data, copies: 1, objective }
+      if (effect.typeBoost) {
+        const tb = effect.typeBoost(ctx)
+        for (const t of Object.keys(tb) as PkType[]) typeBoost[t] = (typeBoost[t] ?? 0) + (tb[t] ?? 0) * w
+      }
+      if (!effect.evaluate || effect.inapplicable?.(ctx)) continue
+      const deltas = effect.evaluate(ctx)
+      for (const stat of Object.keys(deltas) as StatKey[]) {
+        const m = groupFactor(groups, stat)
+        if (m !== 0) special.push({ stat, add: (deltas[stat] ?? 0) * w / m })
+      }
+      continue
+    }
     const why3 = statReasons(s.mods)
     if (why3.unmodeled) unmodeled.push({ source: s.key, reason: why3.unmodeled })
     if (why3.neutral) neutral.push({ source: s.key, reason: why3.neutral })

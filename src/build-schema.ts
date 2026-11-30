@@ -28,5 +28,10 @@ export const buildSchema = z.object({
     cursedBalls: z.number().optional(),
     fossil: z.enum(['helix', 'dome', 'amber']).optional(),
     dome: z.record(z.string(), z.number()).optional(),
+    cages: z.number().optional(),
+    rhydon: z.number().optional(),
+    challenges: z.number().optional(),
+    power: z.number().optional(),
+    gifts: z.record(z.string(), z.number()).optional(),
   })).optional(),
 })
