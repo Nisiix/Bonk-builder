@@ -61,10 +61,6 @@ async function toPlan(w: VueWrapper) {
   await flushPromises()
 }
 
-const advisorBuild: Build = {
-  monKey: 'bulbasaur', level: 40, moves: ['tackle', 'razor-leaf'], unions: [], items: { 'oran-berry': 1 }, relics: [], vitamins: {},
-}
-
 describe('flusso principale', () => {
   it('scelta Pokémon → modalità → risultato con almeno 3 passi', async () => {
     const { wrapper: w, store } = setup()
@@ -282,7 +278,7 @@ describe('risultato', () => {
     const t = (await showPlan({ ...withScore({ estimated: true }), build: withUnion })).wrapper.findAll('.note').map(n => n.text()).join(' ')
     expect(t).not.toContain('Danno delle Unioni stimato')
     expect(t).not.toContain('armatura')
-    expect(t).toContain('Punteggio stimato')
+    expect(t).toContain('Valutazione stimata')
     expect((await showPlan(withScore({ estimated: false }))).wrapper.text()).not.toMatch(/stimat[oa]:/)
   })
 
@@ -326,16 +322,15 @@ describe('risultato', () => {
     expect(t).toContain('Foglielama + Rayo Solar ·ES (bonus dell\'Unione non valutato)')
   })
 
-  it('le alternative sono chiuse e "Consigliere" copia la build', async () => {
-    const { wrapper: w, store } = await showPlan(base)
+  it('le alternative sono chiuse; niente Consigliere né punteggio', async () => {
+    const { wrapper: w } = await showPlan(base)
     expect(base.alternatives.length).toBeGreaterThan(0)
     const details = w.find('details.alternatives')
     expect(details.exists()).toBe(true)
     expect(details.attributes('open')).toBeUndefined()
-    await byText(w, 'button', 'Consigliere').trigger('click')
-    expect(store.state.currentBuild).toEqual(base.build)
-    expect(store.state.currentBuild).not.toBe(base.build)
-    expect(store.state.screen).toBe('advisor')
+    expect(w.findAll('button').some(b => b.text() === 'Consigliere')).toBe(false)
+    expect(w.text()).not.toContain('Punteggio')
+    expect(w.text()).not.toContain('logaritmica')
   })
 
   it('i contributi sono in parole semplici: percentuale del punteggio dell\'obiettivo', async () => {
@@ -374,11 +369,6 @@ describe('risultato', () => {
     expect(rows[1].text()).toContain('+2,0% punteggio KO · parte non valutata')
   })
 
-  it('il totale è presentato come indice in scala logaritmica', async () => {
-    const t = (await showPlan(base)).wrapper.find('.score-total').text()
-    expect(t).toContain('Scala logaritmica')
-  })
-
   it('le alternative mostrano lo scarto dal piano, gli effetti non valutati e la stima', async () => {
     const alt = base.alternatives[0]
     const { wrapper: w } = await showPlan({
@@ -412,50 +402,6 @@ describe('risultato', () => {
     }))
     expect(w.find('.top-contributions').text()).toContain('Vitamina: Proteina')
     expect(w.text()).not.toContain('Vitamina: protein')
-  })
-})
-
-describe('consigliere', () => {
-  async function advisor(build: Build = advisorBuild) {
-    const s = setup()
-    s.store.state.objective = 'damage'
-    s.store.state.currentBuild = structuredClone(build)
-    s.store.go('advisor')
-    await flushPromises()
-    return s
-  }
-
-  it('niente «Carte offerte»; «Indietro» torna alla build del Pokémon', async () => {
-    const { wrapper: w, store } = await advisor()
-    expect(w.text()).toContain('Build attuale')
-    expect(w.text()).not.toContain('Carte offerte')
-    expect(w.find('.offer-slot__add').exists()).toBe(false)
-    expect(w.find('.advisor__back').exists()).toBe(false)
-    store.state.lastResult = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 20, fourthSlot: false, beamWidth: 8, profile: 'fast' })
-    await flushPromises()
-    await byText(w, '.advisor__back', 'Indietro alla build di Bulbasaur').trigger('click')
-    expect(store.state.screen).toBe('plan')
-  })
-
-  it('la build attuale si modifica togliendo mosse (e le loro Unioni), strumenti e Reliquie', async () => {
-    const { wrapper: w, store } = await advisor({
-      ...advisorBuild, moves: ['razor-leaf', 'solar-beam'], unions: [['razor-leaf', 'solar-beam']], relics: ['lucky-coin'],
-    })
-    await w.find('button[aria-label="Rimuovi Foglielama"]').trigger('click')
-    expect(store.state.currentBuild!.moves).toEqual(['solar-beam'])
-    expect(store.state.currentBuild!.unions).toEqual([])
-    await w.find('button[aria-label="Rimuovi Bacca Arancia"]').trigger('click')
-    expect(store.state.currentBuild!.items).toEqual({})
-    await w.find('button[aria-label="Rimuovi Moneda Suerte ·ES"]').trigger('click')
-    expect(store.state.currentBuild!.relics).toEqual([])
-  })
-
-  it('senza build attuale propone di calcolare un piano', async () => {
-    const { wrapper: w, store } = setup()
-    store.go('advisor')
-    await flushPromises()
-    expect(w.text()).toContain('Nessuna build attuale')
-    expect(w.findAll('.offer-slot__add')).toHaveLength(0)
   })
 })
 
@@ -543,17 +489,16 @@ describe('salvataggio', () => {
     const storage = memoryStorage()
     storage.setItem(STORAGE_KEY, '{non json')
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.monKey).toBeNull()
-    storage.setItem(STORAGE_KEY, JSON.stringify({ monKey: 'missingno', objective: 'boh', map: 'atlantide', currentBuild: 5, lastResult: {} }))
+    storage.setItem(STORAGE_KEY, JSON.stringify({ monKey: 'missingno', objective: 'boh', map: 'atlantide', lastResult: {} }))
     const s = createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state
-    expect(s).toMatchObject({ monKey: null, objective: 'damage', map: fixtureData.maps![0].key, currentBuild: null, lastResult: null })
+    expect(s).toMatchObject({ monKey: null, objective: 'damage', map: fixtureData.maps![0].key, lastResult: null })
     storage.setItem(STORAGE_KEY, JSON.stringify({ map: null }))
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.map).toBeNull()
     const r = optimize(fixtureData, { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false })
-    storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'vecchia', monKey: 'bulbasaur', lastResult: r, currentBuild: r.build }))
+    storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'vecchia', monKey: 'bulbasaur', lastResult: r }))
     const s2 = createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state
     expect(s2.monKey).toBe('bulbasaur')
     expect(s2.lastResult).toBeNull()
-    expect(s2.currentBuild).toEqual(r.build)
     storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'fixture', monKey: 'bulbasaur', lastResult: r }))
     expect(createStore({ data: fixtureData, runner: directRunner(fixtureData), storage }).state.lastResult).toBeNull()
     storage.setItem(STORAGE_KEY, JSON.stringify({ dataVersion: 'fixture', monKey: 'bulbasaur', lastResult: r, planObjective: 'damage' }))

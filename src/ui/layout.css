@@ -163,10 +163,6 @@ code { font-family: ui-monospace, 'Cascadia Mono', monospace; font-size: .9em; b
 .readout .pill-btn--quiet { background: transparent; color: var(--screen-ink); }
 .readout .pill-btn:focus-visible { outline-color: var(--screen-hot); }
 .plan-context { margin: 0 0 16px; }
-.score-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 16px 0 0; padding-top: 12px; border-top: 1px dashed var(--screen-line); }
-.score-total__label { font-size: var(--fs-sm); }
-.score-total__value { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; color: var(--screen-hot); font-variant-numeric: tabular-nums; }
-.score-total .hint { flex-basis: 100%; color: var(--screen-dim); font-size: var(--fs-sm); }
 
 /* Scheda della build */
 .stat-sheet { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
@@ -201,7 +197,7 @@ code { font-family: ui-monospace, 'Cascadia Mono', monospace; font-size: .9em; b
   border: 2px solid var(--line); border-radius: var(--r-panel); background: var(--surface-2);
 }
 .rank-more[open] > summary { margin-bottom: 10px; }
-.plan__back, .advisor__back { justify-self: start; }
+.plan__back { justify-self: start; }
 .rank-card .mon-card { padding: 0; }
 .rank-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: var(--fs-sm); color: var(--ink-soft); }
 .rank-card__meta strong { color: var(--ink); }
@@ -242,52 +238,6 @@ details.more { margin-top: 10px; }
 .alt-list li { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px dashed var(--line-soft); }
 .alt-list li:last-child { border-bottom: 0; }
 .alt-list__score { font-size: var(--fs-sm); color: var(--ink-soft); }
-
-/* Consigliere */
-.build-head { margin: 0 0 12px; }
-.build-group { margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.build-group h3 { width: 100%; margin: 0; font-size: var(--fs-sm); }
-.build-chip {
-  min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
-  border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer;
-}
-.build-chip > span[aria-hidden] { color: var(--ink-soft); font-size: .85em; }
-.build-chip:hover { background: var(--bad-soft); border-color: var(--bad); }
-.build-chip:hover > span[aria-hidden] { color: var(--bad); }
-.offer-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.offer-slot {
-  min-height: 76px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px;
-  border: 2px dashed var(--line-soft); border-radius: var(--r-md); text-align: center; font-size: var(--fs-sm); font-weight: 700;
-}
-.offer-slot--filled { border: 2px solid var(--line); background: var(--surface-2); }
-.offer-slot__add, .offer-slot__clear {
-  min-width: 44px; min-height: 44px; border: 2px solid var(--line); border-radius: var(--r-sm);
-  background: var(--surface); color: var(--ink); font-size: var(--fs-lg); font-weight: 700; cursor: pointer; box-shadow: var(--shadow-press);
-}
-.offer-slot__add:hover { background: var(--cobalt-soft); }
-.offer-slot__clear { border: 0; box-shadow: none; background: transparent; color: var(--ink-soft); font-size: var(--fs-base); }
-.offer-picker { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line-soft); display: grid; gap: 10px; }
-.offer-picker__kinds { display: flex; flex-wrap: wrap; gap: 6px; }
-.offer-picker__kind {
-  min-height: 44px; padding: 6px 14px; border: 1px solid var(--line-soft); border-radius: var(--r-sm);
-  background: var(--surface); color: var(--ink); font-weight: 700; cursor: pointer;
-}
-.offer-picker__kind--on { background: var(--cobalt); border-color: var(--cobalt); color: var(--on-strong); }
-.offer-picker__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; }
-.offer-picker__result {
-  width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line-soft); border-radius: var(--r-sm); text-align: left;
-  background: var(--surface-2); color: var(--ink); cursor: pointer;
-}
-.offer-picker__result:hover { border-color: var(--cobalt); background: var(--cobalt-soft); }
-.offer-picker .link-btn { justify-self: start; }
-.advice-none { margin: 14px 0 0; color: var(--warn-ink); font-weight: 700; }
-.advice-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
-.advice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line-soft); }
-.advice--best { background: var(--good-soft); border: 2px solid var(--good); }
-.advice--best .advice__text { font-weight: 700; }
-.advice--off { color: var(--ink-soft); }
-.advice__text { flex: 1 1 12rem; }
-.advice__reason { width: 100%; font-size: var(--fs-sm); color: var(--warn-ink); }
 
 @media (min-width: 720px) {
   .choice-grid--3 { grid-template-columns: repeat(3, 1fr); }
@@ -363,7 +313,7 @@ details.more { margin-top: 10px; }
 .warn-icon { color: var(--warn-ink); }
 
 /* Titoli di sezione dentro i pannelli: più piccoli e nel carattere del testo, sotto il titolo del pannello */
-.build-section__title, .build-group h3, .guide-sub {
+.build-section__title, .guide-sub {
   font-family: var(--font-body); font-weight: 700; font-size: var(--fs-sm); letter-spacing: 0; color: var(--ink-soft);
 }
 .segmented__btn { white-space: nowrap; }
@@ -373,31 +323,25 @@ details.more { margin-top: 10px; }
 
 /*
  * Animazioni: poche e legate a un momento preciso.
- * 1. Il riepilogo del piano si "accende": le barre si riempiono una dopo l'altra, poi compare il punteggio.
+ * 1. Il riepilogo del piano si "accende": le barre si riempiono una dopo l'altra.
  * 2. Una scelta appena fatta (Pokémon, modalità, segmento) fa un piccolo scatto.
  * 3. I riquadri che si aprono e la tendina delle mappe scivolano in posizione.
- * 4. La carta migliore del Consigliere si illumina una volta.
  * Con "riduci movimento" del sistema sono tutte spente (theme.css).
  */
 :root { --ease-out: cubic-bezier(.2, .8, .2, 1); }
 
 @keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes readout-pop { from { opacity: 0; transform: translateY(4px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes select-pop { 0% { transform: scale(.96); } 60% { transform: scale(1.015); } 100% { transform: scale(1); } }
 @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-@keyframes best-glow { 0% { box-shadow: 0 0 0 0 rgba(19, 128, 90, .45); } 100% { box-shadow: 0 0 0 10px rgba(19, 128, 90, 0); } }
 
 .readout .score-bar__fill { transform-origin: left center; animation: bar-grow .7s var(--ease-out) both; }
 .readout .score-bar:nth-child(2) .score-bar__fill { animation-delay: .1s; }
 .readout .score-bar:nth-child(3) .score-bar__fill { animation-delay: .2s; }
-.readout .score-total__value { display: inline-block; animation: readout-pop .35s .55s var(--ease-out) both; }
-
-.mon-pick--on, .choice-card--on, .segmented__btn--on, .offer-picker__kind--on { animation: select-pop .24s var(--ease-out); }
+.readout 
+.mon-pick--on, .choice-card--on, .segmented__btn--on { animation: select-pop .24s var(--ease-out); }
 
 details[open] > :not(summary) { animation: reveal .2s var(--ease-out); }
 .map-select__list { animation: reveal .16s var(--ease-out); }
-
-.advice--best { animation: best-glow .9s .1s ease-out 2; }
 
 /* Fasi: aiuto in alto nella sezione */
 .phases__top { display: flex; justify-content: flex-end; margin: -4px 0 4px; }

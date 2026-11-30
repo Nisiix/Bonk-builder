@@ -7,7 +7,6 @@ import { FOOTER_TEXT } from './ui/footer'
 import { makeNames } from './ui/names'
 import Panel from './ui/components/Panel.vue'
 import About from './ui/screens/About.vue'
-import Advisor from './ui/screens/Advisor.vue'
 import PickMode from './ui/screens/PickMode.vue'
 import PickMon from './ui/screens/PickMon.vue'
 import PlanResult from './ui/screens/PlanResult.vue'
@@ -20,9 +19,8 @@ const names = computed(() => (ok.value ? makeNames(ok.value.data) : null))
 const stale = computed(() => (ok.value ? isStale(ok.value.data.extractedAt, ok.value.now) : false))
 
 const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
-  // il Consigliere si apre solo dal pulsante «Consigliere» del piano: resta nella sezione Piano
   // la classifica apre il Piano: si sceglie il Pokémon dalla classifica (senza classifica, dall'elenco dei Pokémon)
-  { label: 'Build', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan', 'advisor', 'ranking'] },
+  { label: 'Build', screen: 'pickMon', active: ['pickMon', 'pickMode', 'plan', 'ranking'] },
   { label: 'Info', screen: 'about', active: ['about'] },
 ]
 </script>
@@ -66,7 +64,6 @@ const NAV: { label: string; screen: Screen; active: Screen[] }[] = [
         <PickMon v-else-if="ok.store.state.screen === 'pickMon' || ok.store.state.screen === 'ranking'" :store="ok.store" :names="names" />
         <PickMode v-else-if="ok.store.state.screen === 'pickMode'" :store="ok.store" :names="names" />
         <PlanResult v-else-if="ok.store.state.screen === 'plan'" :store="ok.store" :names="names" />
-        <Advisor v-else-if="ok.store.state.screen === 'advisor'" :store="ok.store" :names="names" />
         <About v-else :data="ok.data" :now="ok.now" :is-fixture="ok.isFixture" :status="ok.rankingStatus ?? null" />
       </template>
     </main>

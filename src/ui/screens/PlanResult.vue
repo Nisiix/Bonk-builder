@@ -9,7 +9,6 @@ import type { BuildPhase } from '../../engine/phases'
 import type { ScoreBreakdown } from '../../engine/objectives'
 import type { Build } from '../../engine/types'
 import type { Store } from '../../store'
-import { formatIt } from '../format'
 import type { Names } from '../names'
 import BuildCards from '../components/BuildCards.vue'
 import GameCode from '../components/GameCode.vue'
@@ -107,7 +106,7 @@ const estimateNotes = computed(() => {
   const notes: string[] = []
   if (ARMOR_IS_ESTIMATED) notes.push('Resistenza stimata: la formula dell\'armatura non è ancora verificata nel gioco.')
   if (FUSION_IS_ESTIMATED && r.build.unions.length > 0) notes.push('Danno delle Unioni stimato: la formula delle fusioni non è ancora verificata nel gioco.')
-  if (!notes.length) notes.push('Punteggio stimato: alcune formule non sono ancora verificate nel gioco.')
+  if (!notes.length) notes.push('Valutazione stimata: alcune formule non sono ancora verificate nel gioco.')
   return notes
 })
 
@@ -190,14 +189,8 @@ const summary = (b: Build) => {
           <li class="tag">Fine partita, Laboratorio al massimo</li>
         </ul>
         <ScoreBars :axes="result.score.axes" :objective="objective" />
-        <p class="score-total">
-          <span class="score-total__label">Punteggio</span>
-          <strong class="score-total__value">{{ formatIt(result.score.total, 2) }}</strong>
-          <span class="hint">Scala logaritmica: +0,1 ≈ +10%. Confronta solo build della stessa modalità.</span>
-        </p>
         <p v-for="n in estimateNotes" :key="n" class="note">{{ n }}</p>
         <div class="actions">
-          <PillButton color="primary" @click="store.useAsCurrent()">Consigliere</PillButton>
           <GameCode :build="result.build" :data="store.data" :ids="gameIds" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
           <OverlayButton :build="result.build" :phases="overlayPhaseList" :names="names" :mode="OBJECTIVE_LABEL[objective]" />
         </div>

@@ -1,8 +1,6 @@
 import { reactive, watch } from 'vue'
 import { z } from 'zod'
 import { buildSchema } from './build-schema'
-import { applyOffer } from './engine/advisor'
-import type { Offer } from './engine/advisor'
 import { optimize } from './engine/optimizer'
 import { planFromBuild } from './savedPlan'
 import type { SavedHint } from './savedPlan'
@@ -15,7 +13,7 @@ import type { Build, GameData, Objective } from './engine/types'
 export const STORAGE_KEY = 'bonk-builder:v4'
 export { ENDGAME_LEVEL }
 
-export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'advisor' | 'about'
+export type Screen = 'pickMon' | 'pickMode' | 'plan' | 'ranking' | 'about'
 
 /** Stato salvato in localStorage. */
 export interface Persisted {
@@ -25,7 +23,6 @@ export interface Persisted {
   map: string | null
   /** Livello di difficoltà (`tier` di GameData.difficulties); 0 = Normale, quello predefinito del gioco. */
   difficulty: number
-  currentBuild: Build | null
   lastResult: OptimizeResult | null
   /** Obiettivo con cui è stato calcolato lastResult (l'utente può cambiare `objective` dopo). */
   planObjective: Objective | null
@@ -137,28 +134,9 @@ const resultSchema = z.object({
   }).nullable().default(null),
 })
 
-const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 
 /** Il livello esiste nei dati (senza tabella delle difficoltà solo il Normale). */
 const tierExists = (data: GameData, t: number): boolean => difficultyOf(data, t) !== null
-
-/** Tiene i ★ solo delle Unioni ancora nella build e i livelli solo delle mosse ancora nella build. */
-function keepStars(b: Build): Build {
-  let out: Build = b
-  if (b.fusionStars) {
-    const keys = new Set(b.unions.map(u => `${u[0]}+${u[1]}`))
-    const fusionStars = Object.fromEntries(Object.entries(b.fusionStars).filter(([k]) => keys.has(k)))
-    const { fusionStars: _old, ...rest } = out
-    out = Object.keys(fusionStars).length ? { ...rest, fusionStars } : rest
-  }
-  if (b.moveLevels) {
-    const keys = new Set(b.moves)
-    const moveLevels = Object.fromEntries(Object.entries(b.moveLevels).filter(([k]) => keys.has(k)))
-    const { moveLevels: _old, ...rest } = out
-    out = Object.keys(moveLevels).length ? { ...rest, moveLevels } : rest
-  }
-  return out
-}
 
 function load(storage: StorageLike | null, data: GameData): Partial<Persisted> {
   let raw: unknown
@@ -178,8 +156,6 @@ function load(storage: StorageLike | null, data: GameData): Partial<Persisted> {
   if (OBJECTIVES.includes(r.objective as Objective)) out.objective = r.objective as Objective
   if (r.map === null || mapExists(r.map)) out.map = r.map
   if (typeof r.difficulty === 'number' && tierExists(data, r.difficulty)) out.difficulty = r.difficulty
-  const build = buildSchema.safeParse(r.currentBuild)
-  if (build.success && monExists(build.data.monKey)) out.currentBuild = build.data as Build
   // Un piano calcolato con un'altra versione dei dati, o senza il suo obiettivo, si scarta.
   const result = resultSchema.safeParse(r.lastResult)
   const planObjective = OBJECTIVES.includes(r.planObjective as Objective) ? r.planObjective as Objective : null
@@ -198,7 +174,6 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     objective: 'damage',
     map: data.maps?.[0]?.key ?? null,
     difficulty: DEFAULT_TIER,
-    currentBuild: null,
     lastResult: null,
     planObjective: null,
     ...load(storage, data),
@@ -215,7 +190,6 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
     objective: state.objective,
     map: state.map,
     difficulty: state.difficulty,
-    currentBuild: state.currentBuild,
     lastResult: state.lastResult,
     planObjective: state.planObjective,
   })
@@ -226,10 +200,6 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       // Storage pieno o bloccato: l'app continua senza salvare.
     }
   })
-
-  const editBuild = (f: (b: Build) => Build) => {
-    if (state.currentBuild) state.currentBuild = f(clone(state.currentBuild))
-  }
 
   return {
     state,
@@ -267,7 +237,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
         state.lastResult = await (saved ? runner(req, saved, hint) : runner(req))
         state.planObjective = req.objective
         state.planFromSaved = 'fromSaved' in state.lastResult
-        if (from !== 'plan' && from !== 'advisor') state.planBack = from
+        if (from !== 'plan') state.planBack = from
         state.screen = 'plan'
       } catch (e) {
         state.error = `Errore nel calcolo: ${e instanceof Error ? e.message : String(e)}`
@@ -287,53 +257,6 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       if (tierExists(data, difficulty)) state.difficulty = difficulty
       const ok = saved && saved.monKey === monKey && (saved.map ?? null) === map
       await (ok ? this.calculate(saved, hint) : this.calculate())
-    },
-    /** Copia la build del piano nella build attuale del Consigliere. */
-    useAsCurrent() {
-      if (!state.lastResult) return
-      state.currentBuild = clone(state.lastResult.build)
-      state.screen = 'advisor'
-    },
-    startEmptyBuild() {
-      if (!state.monKey) return
-      state.currentBuild = {
-        monKey: state.monKey, level: ENDGAME_LEVEL, moves: [], unions: [], items: {}, relics: [], vitamins: {}, labMax: true,
-        ...(state.map ? { map: state.map } : {}),
-        ...(state.difficulty ? { difficulty: state.difficulty } : {}),
-      }
-    },
-    removeMove(key: string) {
-      editBuild(b => keepStars({ ...b, moves: b.moves.filter(m => m !== key), unions: b.unions.filter(u => !u.includes(key)) }))
-    },
-    removeUnion(index: number) {
-      editBuild(b => keepStars({ ...b, unions: b.unions.filter((_, i) => i !== index) }))
-    },
-    /** Toglie una copia dello strumento. */
-    removeItem(key: string) {
-      editBuild(b => {
-        const items = { ...b.items }
-        if ((items[key] ?? 0) > 1) items[key]--
-        else delete items[key]
-        return { ...b, items }
-      })
-    },
-    removeRelic(key: string) {
-      editBuild(b => ({ ...b, relics: b.relics.filter(r => r !== key) }))
-    },
-    removeVitamin(key: string) {
-      editBuild(b => {
-        const vitamins = { ...b.vitamins }
-        delete vitamins[key]
-        return { ...b, vitamins }
-      })
-    },
-    /** Applica un'offerta alla build attuale; false se non è disponibile. */
-    takeOffer(offer: Offer): boolean {
-      if (!state.currentBuild) return false
-      const r = applyOffer(data, clone(state.currentBuild), offer, true)
-      if ('reason' in r) return false
-      state.currentBuild = r.after
-      return true
     },
   }
 }

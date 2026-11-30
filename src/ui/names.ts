@@ -20,7 +20,7 @@ export type Names = ReturnType<typeof makeNames>
  */
 export function makeNames(data: GameData) {
   const dict = data.dict ?? {}
-  // Memo per nome: le liste (PickMon, Consigliere) ritraducono gli stessi nomi a ogni render.
+  // Memo per nome: le liste (PickMon, classifica) ritraducono gli stessi nomi a ogni render.
   const trCache = new Map<string, { text: string; missing: boolean }>()
   const translated = (es: string) => {
     let t = trCache.get(es)
