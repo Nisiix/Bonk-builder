@@ -44,4 +44,12 @@ describe('piano dalla build salvata', () => {
     expect(out.type).toBe('result')
     if (out.type === 'result') { expect('fromSaved' in out.result).toBe(true); expect(out.result.build).toEqual(r.build) }
   }, 120000)
+  test('Speedrun senza corsa vinta nella classifica: punteggio delle sole lotte, niente fasi', () => {
+    const r = optimize(data, reqOf('speed'))
+    const s = planFromBuild(data, reqOf('speed'), r.build, { noRun: true })!
+    expect(s.score.completed).toBe(false)
+    expect(s.score.runSec).toBeUndefined()
+    expect(s.phases).toEqual([])
+    expect(s.score.unmodeled.some(u => u.reason.startsWith('Speedrun: nessuna corsa'))).toBe(true)
+  }, 120000)
 })

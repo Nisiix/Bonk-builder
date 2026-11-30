@@ -5,6 +5,7 @@ import { applyOffer } from './engine/advisor'
 import type { Offer } from './engine/advisor'
 import { optimize } from './engine/optimizer'
 import { planFromBuild } from './savedPlan'
+import type { SavedHint } from './savedPlan'
 import type { OptimizeRequest, OptimizeResult } from './engine/optimizer'
 import { DEFAULT_TIER, difficultyOf } from './engine/pressure'
 import { ENDGAME_LEVEL } from './engine/stats'
@@ -42,7 +43,7 @@ export interface AppState extends Persisted {
  * Esegue l'ottimizzazione: Web Worker nel browser, chiamata diretta nei test. Con `saved` (la build salvata con la
  * classifica) non rifà la ricerca: ricava il piano da quella build (savedPlan.ts), in pochi secondi.
  */
-export type Runner = (req: OptimizeRequest, saved?: Build) => Promise<OptimizeResult>
+export type Runner = (req: OptimizeRequest, saved?: Build, hint?: SavedHint) => Promise<OptimizeResult>
 
 export interface StorageLike {
   getItem(key: string): string | null
@@ -50,7 +51,7 @@ export interface StorageLike {
 }
 
 /** Chiamata diretta all'ottimizzatore (per i test: nel browser blocca il thread, usa createWorkerRunner). */
-export const directRunner = (data: GameData): Runner => async (req, saved) => (saved && planFromBuild(data, req, saved)) || optimize(data, req)
+export const directRunner = (data: GameData): Runner => async (req, saved, hint) => (saved && planFromBuild(data, req, saved, hint)) || optimize(data, req)
 
 /** `localStorage` se accessibile; null se l'accesso stesso lancia (navigazione privata, cookie bloccati…). */
 export function browserStorage(): StorageLike | null {
@@ -240,7 +241,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       state.error = null
     },
     /** Calcola il piano; con `saved` (build salvata con la classifica) lo ricava da quella build senza ricerca. */
-    async calculate(saved?: Build) {
+    async calculate(saved?: Build, hint?: SavedHint) {
       if (state.computing || !state.monKey) return
       // Build di fine partita: Pokémon cresciuto, Laboratorio al massimo (quindi anche la 4ª mossa).
       const req: OptimizeRequest = {
@@ -254,7 +255,7 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
       state.computing = true
       state.error = null
       try {
-        state.lastResult = await runner(req, saved)
+        state.lastResult = await (saved ? runner(req, saved, hint) : runner(req))
         state.planObjective = req.objective
         state.planFromSaved = 'fromSaved' in state.lastResult
         state.screen = 'plan'
@@ -268,14 +269,14 @@ export function createStore({ data, runner, storage = null }: StoreOptions) {
      * Dalla classifica: il piano di quel Pokémon per quella mappa, modalità e difficoltà. Con la build salvata nella
      * voce (stesso Pokémon e mappa) il piano viene da quella, subito; senza, si rifà la ricerca completa.
      */
-    async showBuild(monKey: string, objective: Objective, map: string | null, difficulty: number = state.difficulty, saved?: Build) {
+    async showBuild(monKey: string, objective: Objective, map: string | null, difficulty: number = state.difficulty, saved?: Build, hint?: SavedHint) {
       if (state.computing || !data.mons.some(m => m.key === monKey)) return
       state.monKey = monKey
       state.objective = objective
       state.map = map
       if (tierExists(data, difficulty)) state.difficulty = difficulty
       const ok = saved && saved.monKey === monKey && (saved.map ?? null) === map
-      await this.calculate(ok ? saved : undefined)
+      await (ok ? this.calculate(saved, hint) : this.calculate())
     },
     /** Copia la build del piano nella build attuale del Consigliere. */
     useAsCurrent() {

@@ -11,9 +11,9 @@ import { FUSION_IS_ESTIMATED } from './engine/combat'
 import { adviceOf, emptyAdvice } from './engine/blessings'
 import type { BlessingAdvice } from './engine/blessings'
 import { translate } from './engine/i18n'
-import { chooseMapPicks, mapAdviceOf } from './engine/mapchoices'
+import { chooseMapPicks, mapAdviceOf, withMapPicks } from './engine/mapchoices'
 import type { MapAdvice, MapCtx } from './engine/mapchoices'
-import { economyOf, endlessProbe, evaluate, moveLevelOf, phasedRun, scoreTotal, withPhasedRun } from './engine/objectives'
+import { DEATH_PENALTY, PRESSURE_SOURCE, economyOf, endlessProbe, evaluate, moveLevelOf, phasedRun, scoreTotal, withPhasedRun } from './engine/objectives'
 import type { ScoreBreakdown } from './engine/objectives'
 import {
   BLESSINGS_SOURCE, MAP_NOTES_SOURCE, MAX_ITEM_COPIES, MOVE_SLOTS, MOVE_SLOTS_WITH_LAB, OBJECTIVE_LABEL, blessingsFor, fmtPct, leagueOpts,
@@ -21,7 +21,7 @@ import {
 import type { OptimizeRequest, OptimizeResult, PlanStep } from './engine/optimizer'
 import { planPhases } from './engine/phases'
 import type { BuildPhase } from './engine/phases'
-import { speedBlessings, speedPhases, speedPlan, speedPlanData, speedRunAt, withSpeedPlan } from './engine/speedplan'
+import { SPEED_PLAN_FAILED, speedBlessings, speedPhases, speedPlan, speedPlanData, speedRunAt, withSpeedPlan } from './engine/speedplan'
 import type { BlessingCost, SpeedPlan } from './engine/speedplan'
 import type { Build, GameData, Objective } from './engine/types'
 
@@ -29,10 +29,18 @@ import type { Build, GameData, Objective } from './engine/types'
 /** Piano ricavato da una build salvata (`fromSaved`: senza ricerca, quindi senza alternative né esclusi). */
 export type SavedPlan = OptimizeResult & { fromSaved: true }
 
-export function planFromBuild(data: GameData, req: OptimizeRequest, build: Build): SavedPlan | null {
+/** Dati della voce della classifica che aiutano a rifare la corsa dello Speedrun. */
+export interface SavedHint {
+  /** Livello da cui è partita la ricerca completa (RankEntry.start). */
+  start?: number
+  /** Nessuna corsa vinta: la voce non ha il tempo della corsa (RankEntry.runSec assente). */
+  noRun?: boolean
+}
+
+export function planFromBuild(data: GameData, req: OptimizeRequest, build: Build, hint: SavedHint = {}): SavedPlan | null {
   const slots = (req.fourthSlot || req.labMax) ? MOVE_SLOTS_WITH_LAB : MOVE_SLOTS
   const obj = req.objective
-  if (obj === 'speed') return speedFromBuild(data, req, build, slots)
+  if (obj === 'speed' && speedPlanData(data, build)) return speedFromBuild(data, req, build, slots, hint)
   const ph = planPhases(data, build, obj, slots, MAX_ITEM_COPIES, leagueOpts(req))
   const valid = ph.builds.length === 3 && (obj !== 'survival' || ph.phases.slice(0, 2).every(p => p.survives))
   const run = valid ? phasedRun(build, ph.builds.slice(0, 2), data, obj) : null
@@ -50,40 +58,62 @@ export function planFromBuild(data: GameData, req: OptimizeRequest, build: Build
   }
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+/** JSON con le chiavi in ordine: la build salvata (passata dal JSON della classifica) può averle in un altro ordine. */
+const canon = (x: unknown): string => JSON.stringify(x, (_k, v: unknown) =>
+  v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v)
+const same = (a: unknown, b: unknown) => canon(a) === canon(b)
+/** Speedrun: livelli della ricerca provati attorno a quello della build se quelli probabili non rifanno la corsa. */
+const SCAN_LEVELS = 40
 
 /**
- * Speedrun: piano della corsa verso la build salvata (al livello della richiesta, da cui parte la ricerca, poi al
- * livello della build), con le benedizioni e gli elementi della mappa di optimizeSpeed; vale solo se la corsa arriva
- * esattamente alla build salvata.
+ * Speedrun: piano della corsa verso la build salvata, come optimizeSpeed: la corsa verso la build (al livello da cui
+ * è partita la ricerca, `hint.start`, poi a quello della richiesta e della build), le benedizioni se la build ne ha,
+ * poi gli elementi della mappa; vale solo se la corsa arriva esattamente alla build salvata. Senza piano possibile
+ * (mappa senza guardiani o lotte) come KO; con `hint.noRun` (nessuna corsa vinta nella classifica) il punteggio delle
+ * sole lotte, come optimizeSpeed.
  */
-function speedFromBuild(data: GameData, req: OptimizeRequest, build: Build, slots: number): SavedPlan | null {
+function speedFromBuild(data: GameData, req: OptimizeRequest, build: Build, slots: number, hint: SavedHint): SavedPlan | null {
   if (!speedPlanData(data, build)) return null
+  if (hint.noRun) return speedFailed(data, req, build)
   const free = !!req.levelFromRun
   const bare: Build = { ...build }
   delete bare.blessings
   delete bare.mapPicks
-  const noPicks: Build = { ...build }
-  delete noPicks.mapPicks
-  for (const level of [...new Set([req.level, build.level])]) {
-    let p = speedPlan(data, { ...bare, level }, slots, MAX_ITEM_COPIES, !free)
-    if (!p) continue
+  /** Corsa verso la build al livello `level` (quello della ricerca): solo se arriva esattamente alla build salvata. */
+  const attempt = (level: number) => {
+    let pre = speedPlan(data, { ...bare, level }, slots, MAX_ITEM_COPIES, !free)
+    if (!pre) return null
     let advice: BlessingAdvice = emptyAdvice()
     let cost: BlessingCost[] | undefined
     if (build.blessings?.length) {
-      const sb = speedBlessings(data, p.final, slots, MAX_ITEM_COPIES, !free, p)
-      if (!sb || !same(sb.plan.final, noPicks)) continue
-      p = sb.plan; advice = sb.choice.advice; cost = sb.cost
-    } else if (!same(p.final, noPicks)) continue
-    let mapAdvice: MapAdvice
-    const farm = p.legs.map(l => l.wakeSec)
+      const sb = speedBlessings(data, pre.final, slots, MAX_ITEM_COPIES, !free, pre)
+      if (!sb) return null
+      pre = sb.plan; advice = sb.choice.advice; cost = sb.cost
+    }
+    const farm = pre.legs.map(l => l.wakeSec)
     const runOf = (b: Build) => speedRunAt(data, b, farm, slots, MAX_ITEM_COPIES, !free, cost)
-    const ch = chooseMapPicks(p.final, data, 'speed', { score: b => { const run = runOf(b); return run ? -run.totalSec : -Infinity }, rank: b => scoreTotal(b, data, 'speed') })
+    let p: SpeedPlan | undefined = pre
     if (build.mapPicks?.length) {
-      const best = [runOf(build), speedPlan(data, build, slots, MAX_ITEM_COPIES, !free, cost)].filter((x): x is SpeedPlan => !!x && same(x.final, build)).sort((x, y) => x.totalSec - y.totalSec)[0]
-      if (!best) continue
-      p = best; mapAdvice = mapAdviceOf(build.mapPicks, false, ch.counts)
-    } else mapAdvice = mapAdviceOf([], false, ch.counts)
+      const b = withMapPicks(pre.final, build.mapPicks)
+      p = [runOf(b), speedPlan(data, b, slots, MAX_ITEM_COPIES, !free, cost)].filter((x): x is SpeedPlan => !!x && same(x.final, build)).sort((x, y) => x.totalSec - y.totalSec)[0]
+    } else if (!same(pre.final, build)) p = undefined
+    if (!p && build.mapPicks?.length && !build.blessings?.length) {
+      // corsa diretta verso la build con gli elementi della mappa (stessa build d'arrivo per altra via)
+      const d = speedPlan(data, { ...build, level }, slots, MAX_ITEM_COPIES, !free)
+      if (d && same(d.final, build)) p = d
+    }
+    return p ? { p, pre, advice, runOf } : null
+  }
+  type Hit = NonNullable<ReturnType<typeof attempt>>
+  const fastest = (hits: (Hit | null)[]) => hits.filter((h): h is Hit => !!h).sort((a, b) => a.p.totalSec - b.p.totalSec)[0]
+  // livelli probabili della ricerca (vince la corsa più rapida, come in optimizeSpeed), poi tutti gli altri
+  const likely = [...new Set([hint.start, req.level, build.level].filter((l): l is number => typeof l === 'number'))]
+  let win = fastest(likely.map(attempt))
+  for (let d = 1; !win && d <= SCAN_LEVELS; d++) win = fastest([build.level - d, build.level + d].filter(l => l >= 1 && !likely.includes(l)).map(attempt))
+  if (win) {
+    const { p, pre, advice, runOf } = win
+    const ch = chooseMapPicks(pre.final, data, 'speed', { score: b => { const run = runOf(b); return run ? -run.totalSec : -Infinity }, rank: b => scoreTotal(b, data, 'speed') })
+    const mapAdvice = build.mapPicks?.length ? mapAdviceOf(build.mapPicks, false, ch.counts) : mapAdviceOf([], false, ch.counts)
     const score = withSpeedPlan(evaluate(p.final, data, 'speed'), p)
     return {
       build: p.final, score: withMapNotes(withBlessingNotes(score, advice), mapAdvice), alternatives: [], excluded: [],
@@ -94,6 +124,20 @@ function speedFromBuild(data: GameData, req: OptimizeRequest, build: Build, slot
     }
   }
   return null
+}
+
+/** Speedrun senza corsa vinta (optimizeSpeed): punteggio delle sole lotte con la penalità, niente fasi. */
+function speedFailed(data: GameData, req: OptimizeRequest, build: Build): SavedPlan {
+  const base = evaluate(build, data, 'speed')
+  const steps = planSteps(data, build, base, 'speed', new Set(req.ownedItems ?? []))
+  const { runSec: _r, ...score } = {
+    ...base, total: base.total - DEATH_PENALTY, completed: false,
+    unmodeled: [...base.unmodeled, { source: PRESSURE_SOURCE, reason: SPEED_PLAN_FAILED }],
+  }
+  return {
+    build, score, alternatives: [], excluded: [], steps, phases: [],
+    levelBasis: { requested: req.level, used: build.level, reached: null, fromRun: !!req.levelFromRun }, blessings: null, mapAdvice: null, fromSaved: true,
+  }
 }
 
 /** Benedizioni consigliate per le benedizioni della build (le stesse zone, classifiche e offerte di blessingsFor). */
