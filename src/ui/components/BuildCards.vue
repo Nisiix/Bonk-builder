@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { BLESSING_ELEMENT_NAME } from '../../engine/blessings'
 import type { BlessingAdvice } from '../../engine/blessings'
 import { MAP_ELEMENT_NAME, mapAdviceOf } from '../../engine/mapchoices'
 import type { MapAdvice } from '../../engine/mapchoices'
@@ -37,6 +38,15 @@ const porygon = computed(() => {
 })
 const showBlessings = computed(() => !!props.blessings || blessingKeys.value.length > 0)
 /**
+ * Benedizioni per elemento (altari Unown, Snorlax, Dojo, Dominanti, cometa; Porygon a parte): solo gli elementi da
+ * prendere, ognuno con le benedizioni da scegliere in ordine. Senza elementi (piani vecchi) la lista unica.
+ */
+const elements = computed(() => props.blessings?.elements ?? null)
+const blessingByElement = computed(() => (elements.value ?? []).filter(e => e.take && e.source !== 'porygon').map(e => ({
+  source: e.source,
+  text: `${BLESSING_ELEMENT_NAME[e.source]}: ${e.source === 'dojo' ? 'scegli ' : ''}${e.keys.map(props.names.blessing).join(', ')}`,
+})))
+/**
  * Cosa prendere in mappa (Ditto, altari, fossile): una riga per elemento, solo nomi. Senza il consiglio del piano
  * (build salvate) solo gli elementi presi dalla build.
  */
@@ -54,8 +64,11 @@ const mapLines = computed(() => {
     return { key: c.key, text, verdict }
   })
 })
-const mapTake = computed(() => mapLines.value.filter(m => m.verdict === 'si'))
-const mapSkip = computed(() => mapLines.value.filter(m => m.verdict === 'no'))
+/** Altari Unown, Snorlax, Dojo, Porygon e gli eventi delle benedizioni: da prendere o da evitare. */
+const blessingLines = computed(() => (elements.value ?? []).map(e => ({ key: `benedizione-${e.source}`, text: BLESSING_ELEMENT_NAME[e.source], verdict: e.take ? 'si' : 'no' })))
+const allMapLines = computed(() => [...mapLines.value, ...blessingLines.value])
+const mapTake = computed(() => allMapLines.value.filter(m => m.verdict === 'si'))
+const mapSkip = computed(() => allMapLines.value.filter(m => m.verdict === 'no'))
 const mapUnknown = computed(() => mapLines.value.filter(m => m.verdict === 'non-valutato'))
 </script>
 
@@ -96,19 +109,32 @@ const mapUnknown = computed(() => mapLines.value.filter(m => m.verdict === 'non-
     </section>
     <section v-if="showBlessings" class="build-section">
       <h3 class="build-section__title">Benedizioni</h3>
-      <p v-if="blessingCount !== null" class="hint">
-        {{ blessingCount > 0 ? `Da prendere nella partita: ${blessingCount} (altari Unown, Snorlax, Dojo).` : 'Nessuna: in questa modalità non valgono il tempo.' }}
-      </p>
-      <ul v-if="blessingKeys.length || porygon" class="card-grid">
-        <li v-for="k in blessingKeys" :key="k" class="info-card">
-          <span class="info-card__name">{{ names.blessing(k) }}</span>
-        </li>
-        <li v-if="porygon" class="info-card">
-          <span class="info-card__name">Porygon: {{ porygon }}</span>
-        </li>
-      </ul>
+      <template v-if="elements">
+        <p v-if="!blessingByElement.length && !porygon" class="hint">Nessuna: in questa modalità non valgono il tempo.</p>
+        <ul v-else class="card-grid">
+          <li v-for="e in blessingByElement" :key="e.source" class="info-card">
+            <span class="info-card__name">{{ e.text }}</span>
+          </li>
+          <li v-if="porygon" class="info-card">
+            <span class="info-card__name">Porygon: {{ porygon }}</span>
+          </li>
+        </ul>
+      </template>
+      <template v-else>
+        <p v-if="blessingCount !== null" class="hint">
+          {{ blessingCount > 0 ? `Da prendere nella partita: ${blessingCount} (altari Unown, Snorlax, Dojo).` : 'Nessuna: in questa modalità non valgono il tempo.' }}
+        </p>
+        <ul v-if="blessingKeys.length || porygon" class="card-grid">
+          <li v-for="k in blessingKeys" :key="k" class="info-card">
+            <span class="info-card__name">{{ names.blessing(k) }}</span>
+          </li>
+          <li v-if="porygon" class="info-card">
+            <span class="info-card__name">Porygon: {{ porygon }}</span>
+          </li>
+        </ul>
+      </template>
     </section>
-    <section v-if="mapLines.length" class="build-section">
+    <section v-if="allMapLines.length" class="build-section">
       <h3 class="build-section__title">Cosa prendere in mappa</h3>
       <div class="map-advice">
         <div v-if="mapTake.length" class="map-advice__box map-advice__box--take">

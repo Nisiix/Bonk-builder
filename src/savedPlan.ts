@@ -8,7 +8,7 @@
  * e i passi ricopiano optimizer.ts, e tests/saved-plan.test.ts li confronta con optimize.
  */
 import { FUSION_IS_ESTIMATED } from './engine/combat'
-import { adviceOf, emptyAdvice } from './engine/blessings'
+import { CLASSIC_BLESSING_ELEMENTS, adviceOf, emptyAdvice } from './engine/blessings'
 import type { BlessingAdvice } from './engine/blessings'
 import { translate } from './engine/i18n'
 import { chooseMapPicks, mapAdviceOf, withMapPicks } from './engine/mapchoices'
@@ -83,7 +83,7 @@ function speedFromBuild(data: GameData, req: OptimizeRequest, build: Build, slot
   const attempt = (level: number) => {
     let pre = speedPlan(data, { ...bare, level }, slots, MAX_ITEM_COPIES, !free)
     if (!pre) return null
-    let advice: BlessingAdvice = emptyAdvice()
+    let advice: BlessingAdvice = emptyAdvice(CLASSIC_BLESSING_ELEMENTS)
     let cost: BlessingCost[] | undefined
     if (build.blessings?.length) {
       const sb = speedBlessings(data, pre.final, slots, MAX_ITEM_COPIES, !free, pre)
@@ -115,7 +115,7 @@ function speedFromBuild(data: GameData, req: OptimizeRequest, build: Build, slot
     const p = speedPlan(data, build, slots, MAX_ITEM_COPIES, true)
     if (p && same(p.final, build)) {
       const farm = p.legs.map(l => l.wakeSec)
-      win = { p, pre: p, advice: emptyAdvice(), runOf: (b: Build) => speedRunAt(data, b, farm, slots, MAX_ITEM_COPIES, !free) }
+      win = { p, pre: p, advice: emptyAdvice(CLASSIC_BLESSING_ELEMENTS), runOf: (b: Build) => speedRunAt(data, b, farm, slots, MAX_ITEM_COPIES, !free) }
     }
   }
   if (win) {

@@ -106,8 +106,19 @@ export interface BlessingAdvice {
   phases: { zone: number; keys: string[]; count: number; porygon?: { gain: string; losses: string[] } }[]
   /** Porygon: guadagno consigliato e perdite da accettare (le meno dannose), null se conviene rifiutare. */
   porygon: { gain: string; losses: string[]; count: number } | null
+  /**
+   * Per elemento della mappa o evento (altari Unown, Snorlax, Dojo, Porygon, Dominanti, cometa), solo quelli che ci
+   * sono nella modalità: se prenderlo e le chiavi da scegliere (in ordine; Dojo: quella da scegliere).
+   */
+  elements?: BlessingElement[]
   /** Effetti non valutati. */
   unmodeled: string[]
+}
+
+export interface BlessingElement { source: BlessingSource; take: boolean; keys: string[] }
+/** Nomi italiani degli elementi delle benedizioni (per «Cosa prendere in mappa» e la sezione Benedizioni). */
+export const BLESSING_ELEMENT_NAME: Readonly<Record<BlessingSource, string>> = {
+  altare: 'Altari Unown', snorlax: 'Snorlax', dojo: 'Dojo', porygon: 'Altare di Porygon', dominante: 'Dominanti', cometa: 'Cometa',
 }
 
 export interface BlessingChoice { zones: BlessingZone[]; advice: BlessingAdvice; rankings: ZoneRanking[]; schedule: Offer[][]; endlessSec?: number }
@@ -337,6 +348,7 @@ export function chooseBlessings(
   const acc: BlessingZone[] = []
   const rankings: ZoneRanking[] = []
   const schedule: Offer[][] = []
+  const allSchedule: Offer[][] = []
   const segs = endless ? 3 : CLASSIC_ZONES
   for (let z = 0; z < segs; z++) {
     const cur: Build = { ...build, blessings: acc.map(x => ({ ...x })) }
@@ -357,6 +369,7 @@ export function chooseBlessings(
     const sched = blessingSchedule(build, data, endless, [...rankings.map(r => r.luck), rank.luck, rank.luck, rank.luck], ctx)[z] ?? []
     const offers = opts.filter ? sched.filter(opts.filter) : sched
     schedule.push(offers)
+    allSchedule.push(sched)
     // le chiavi del tratto (Dojo compreso) prima di Porygon: Porygon si valuta sopra quelle
     const nonPory = offers.filter(o => o.source !== 'porygon')
     const keys = allocate(nonPory, rank, eligible)
@@ -382,7 +395,7 @@ export function chooseBlessings(
   }
   // tratti vuoti in coda (senza fine finita presto) non servono
   while (acc.length && !Object.keys(acc[acc.length - 1]!.keys).length && !acc[acc.length - 1]!.porygon) acc.pop()
-  return { zones: acc, advice: adviceOf(acc, rankings, schedule), rankings, schedule, ...(ctx.endlessSec !== undefined ? { endlessSec: ctx.endlessSec } : {}) }
+  return { zones: acc, advice: adviceOf(acc, rankings, schedule, allSchedule), rankings, schedule, ...(ctx.endlessSec !== undefined ? { endlessSec: ctx.endlessSec } : {}) }
 }
 
 /** Benedizioni attese di un'offerta (Porygon: usi). */
@@ -407,7 +420,7 @@ export function porygonLosses(loss: Record<string, number>): string[] {
 }
 
 /** Consiglio per la pagina: chiavi per priorità, quante, per fonte, per tratto e Porygon (solo nomi e numero). */
-export function adviceOf(zones: BlessingZone[], rankings: ZoneRanking[], schedule: Offer[][]): BlessingAdvice {
+export function adviceOf(zones: BlessingZone[], rankings: ZoneRanking[], schedule: Offer[][], all: Offer[][] = schedule): BlessingAdvice {
   const useful = (r: ZoneRanking | undefined, k: string) => (r?.gains[k] ?? 0) > EPS
   const last = rankings[Math.max(0, Math.min(rankings.length, zones.length) - 1)]
   const taken = new Set(zones.flatMap(z => Object.keys(z.keys)))
@@ -432,12 +445,22 @@ export function adviceOf(zones: BlessingZone[], rankings: ZoneRanking[], schedul
   const pz = zones.findIndex(z => z.porygon)
   const p = pz >= 0 ? porygonOf(rankings[pz], zones[pz]) : undefined
   const poryUses = zones.filter(z => z.porygon).length
+  // elementi: quelli che la modalità offre (tutte le offerte), presi se il piano tiene le loro offerte
+  const exists = new Set(all.flat().filter(o => o.count > EPS).map(o => o.source))
+  const counts = new Map(sources.map(x => [x.source, x.count]))
+  const ELEMENTS: BlessingSource[] = ['altare', 'snorlax', 'dojo', 'porygon', 'dominante', 'cometa']
+  const elements: BlessingElement[] = ELEMENTS.filter(src => exists.has(src)).map(source => {
+    if (source === 'porygon') return { source, take: !!p, keys: p ? [p.gain] : [] }
+    const take = (counts.get(source) ?? 0) > 0 && order.length > 0
+    return { source, take, keys: take ? (source === 'dojo' ? order.slice(0, 1) : order) : [] }
+  })
   return {
     order,
     count: Math.round(offers.filter(o => o.source !== 'porygon').reduce((a, o) => a + blessingsOf(o), 0)),
     sources,
     phases,
     porygon: p ? { ...p, count: poryUses } : null,
+    elements,
     unmodeled: [...BLESSINGS_MODEL_UNMODELED],
   }
 }
@@ -456,4 +479,10 @@ export const withBlessings = (b: Build, zones: BlessingZone[]): Build => {
 }
 
 /** Nessuna benedizione consigliata (Speedrun: nessuna fonte vale il suo tempo). */
-export const emptyAdvice = (): BlessingAdvice => ({ order: [], count: 0, sources: [], phases: [], porygon: null, unmodeled: [...BLESSINGS_MODEL_UNMODELED] })
+/** Elementi della partita classica (senza cometa): per il consiglio vuoto dello Speedrun, nessuno da prendere. */
+export const CLASSIC_BLESSING_ELEMENTS: readonly BlessingSource[] = ['altare', 'snorlax', 'dojo', 'porygon', 'dominante']
+/** Nessuna benedizione; con `skip` gli elementi della modalità segnati da evitare. */
+export const emptyAdvice = (skip: readonly BlessingSource[] = []): BlessingAdvice => ({
+  order: [], count: 0, sources: [], phases: [], porygon: null, unmodeled: [...BLESSINGS_MODEL_UNMODELED],
+  ...(skip.length ? { elements: skip.map(source => ({ source, take: false, keys: [] })) } : {}),
+})

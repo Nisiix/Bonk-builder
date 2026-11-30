@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'vitest'
 import { ALTAR_TIERS, BLESSINGS, BLESSING_RARITY_MULT, PORYGON } from '../../data/blessings'
 import {
+  CLASSIC_BLESSING_ELEMENTS, emptyAdvice,
   altarTiers, blessingSchedule, chooseBlessings, eligibleBlessings, offerValue, pickWeights, porygonWeights, rarityDist, snorlaxChance, withBlessings,
 } from '../../src/engine/blessings'
 import { applyModGroups, blessingAmount, blessingModsOf, collectEffects, porygonModsOf } from '../../src/engine/effects'
@@ -189,6 +190,19 @@ describe('Benedizioni: scelta attesa', () => {
     // riusare gli ordini dà lo stesso risultato senza valutazioni
     const again = chooseBlessings(base, fixtureData, 'damage', { levels: [20, 30, 40] }, { rankings: ch.rankings })
     expect(again.zones).toEqual(ch.zones)
+  })
+  test('per elemento: altari, Snorlax, Dojo, Porygon e Dominanti della modalità; da evitare quelli che il piano non tiene', () => {
+    const ch = chooseBlessings(base, fixtureData, 'damage', { levels: [20, 30, 40] })
+    const el = ch.advice.elements!
+    expect(el.map(e => e.source)).toEqual(['altare', 'snorlax', 'dojo', 'porygon', 'dominante'])
+    expect(el.find(e => e.source === 'altare')).toMatchObject({ take: true, keys: ch.advice.order })
+    expect(el.find(e => e.source === 'dojo')!.keys).toEqual(ch.advice.order.slice(0, 1))
+    // Speedrun: solo i Dojo tenuti; gli altri ci sono ma da evitare
+    const sp = chooseBlessings(base, fixtureData, 'speed', { levels: [20, 30, 40] }, { filter: o => o.source === 'dojo' })
+    expect(sp.advice.elements!.filter(e => e.take).map(e => e.source)).toEqual(['dojo'])
+    expect(sp.advice.elements!.find(e => e.source === 'altare')).toEqual({ source: 'altare', take: false, keys: [] })
+    // nessuna fonte che valga il tempo: tutti da evitare
+    expect(emptyAdvice(CLASSIC_BLESSING_ELEMENTS).elements!.every(e => !e.take)).toBe(true)
   })
 })
 

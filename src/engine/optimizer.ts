@@ -1,6 +1,6 @@
 import { FUSION_IS_ESTIMATED, FUSION_MAX_STARS } from './combat'
 import type { Unmodeled } from './effects'
-import { chooseBlessings, emptyAdvice, withBlessings } from './blessings'
+import { CLASSIC_BLESSING_ELEMENTS, chooseBlessings, emptyAdvice, withBlessings } from './blessings'
 import type { BlessingAdvice, BlessingChoice } from './blessings'
 import { DEATH_PENALTY, KO_DEATH, KO_SEARCH_KILLS, KO_SEARCH_SURVIVE, MAX_UNIONS, PRESSURE_SOURCE, economyOf, endlessProbe, evaluate, moveLevelOf, phasedRun, withPhasedRun, scoreTotal, scoreWithUnmodeled, validUnions } from './objectives'
 import type { DeathGuide, ScoreBreakdown } from './objectives'
@@ -1009,7 +1009,7 @@ function optimizeSpeed(data: GameData, req: OptimizeRequest, slots: number, firs
     .sort((a, b) => b.score.total - a.score.total)
   let win = planned[0]!
   // benedizioni: il piano prende solo le fonti che valgono il loro tempo (speedBlessings)
-  let advice: BlessingAdvice = emptyAdvice()
+  let advice: BlessingAdvice = emptyAdvice(CLASSIC_BLESSING_ELEMENTS)
   const sb = speedBlessings(data, win.p.final, slots, MAX_ITEM_COPIES, !free, win.p)
   let cost: BlessingCost[] | undefined
   if (sb) {

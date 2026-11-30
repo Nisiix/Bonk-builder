@@ -121,6 +121,7 @@ const resultSchema = z.object({
     sources: z.array(z.object({ source: z.enum(['altare', 'snorlax', 'dojo', 'porygon', 'cometa', 'dominante']), count: z.number() })),
     phases: z.array(z.object({ zone: z.number(), keys: z.array(z.string()), count: z.number(), porygon: porygonSchema.optional() })),
     porygon: porygonSchema.extend({ count: z.number() }).nullable(),
+    elements: z.array(z.object({ source: z.enum(['altare', 'snorlax', 'dojo', 'porygon', 'cometa', 'dominante']), take: z.boolean(), keys: z.array(z.string()) })).optional(),
     unmodeled: z.array(z.string()),
   }).nullable().default(null),
   // Elementi della mappa consigliati (piani salvati prima del Round 13: assenti)

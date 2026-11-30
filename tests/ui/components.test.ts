@@ -201,6 +201,34 @@ describe('BuildCards', () => {
     expect(t2).toContain('Danno')
     expect(t2.match(/\d/)).toBeNull()
   })
+  it('Benedizioni per elemento, solo degli elementi da prendere; gli elementi anche in «Cosa prendere in mappa»', async () => {
+    const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
+    const { makeNames } = await import('../../src/ui/names')
+    const build = { monKey: 'bulbasaur', level: 40, map: 'prato', moves: ['razor-leaf'], unions: [], items: {}, relics: [], vitamins: {} }
+    const blessings = {
+      order: ['damage', 'regen'], count: 9, sources: [{ source: 'altare' as const, count: 6 }, { source: 'dojo' as const, count: 3 }], phases: [], porygon: null, unmodeled: [],
+      elements: [
+        { source: 'altare' as const, take: true, keys: ['damage', 'regen'] },
+        { source: 'snorlax' as const, take: false, keys: [] },
+        { source: 'dojo' as const, take: true, keys: ['damage'] },
+        { source: 'porygon' as const, take: false, keys: [] },
+      ],
+    }
+    const w = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData), blessings } })
+    const sec = w.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))!
+    expect(sec.findAll('.info-card').map(c => c.text())).toEqual(['Altari Unown: Danno, Rigenerazione', 'Dojo: scegli Danno'])
+    expect(sec.text()).not.toContain('Snorlax')
+    const map = w.findAll('.build-section').find(x => x.text().startsWith('Cosa prendere in mappa'))!
+    expect(map.find('.map-advice__box--take').text()).toContain('Altari Unown')
+    expect(map.find('.map-advice__box--take').text()).toContain('Dojo')
+    expect(map.find('.map-advice__box--skip').text()).toContain('Snorlax')
+    expect(map.find('.map-advice__box--skip').text()).toContain('Altare di Porygon')
+    // nessuno da prendere (Speedrun): la nota, tutti da evitare
+    const none = { ...blessings, count: 0, sources: [], order: [], elements: blessings.elements.map(e => ({ ...e, take: false, keys: [] })) }
+    const w2 = mount(BuildCards, { props: { build, data: fixtureData, names: makeNames(fixtureData), blessings: none } })
+    expect(w2.findAll('.build-section').find(x => x.text().startsWith('Benedizioni'))!.text()).toContain('Nessuna: in questa modalità non valgono il tempo.')
+    expect(w2.find('.map-advice__box--take').exists()).toBe(false)
+  })
   it('Cosa prendere in mappa: da prendere (verde) e da evitare (rossa), solo nomi, anche dalla build salvata', async () => {
     const { default: BuildCards } = await import('../../src/ui/components/BuildCards.vue')
     const { makeNames } = await import('../../src/ui/names')
