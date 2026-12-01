@@ -4,7 +4,8 @@ import type { Mon } from '../../engine/types'
 import type { Names } from '../names'
 import TypeChip from './TypeChip.vue'
 
-const props = defineProps<{ mon: Mon; names: Names; compact?: boolean }>()
+/** `noPassive`: senza il sottotitolo con l'abilità (anteprima nella classifica). */
+const props = defineProps<{ mon: Mon; names: Names; compact?: boolean; noPassive?: boolean }>()
 
 const STATS: { key: keyof Mon['base']; label: string }[] = [
   { key: 'hp', label: 'PS' }, { key: 'atk', label: 'Att.' }, { key: 'def', label: 'Dif.' },
@@ -21,7 +22,7 @@ const total = computed(() => STATS.reduce((n, s) => n + props.mon.base[s.key], 0
       <h2 class="mon-card__name">{{ names.mon(mon.key) }}</h2>
       <span class="mon-card__types"><TypeChip v-for="t in mon.types" :key="t" :type="t" /></span>
     </header>
-    <p v-if="mon.passive" class="mon-card__passive">
+    <p v-if="mon.passive && !noPassive" class="mon-card__passive">
       <strong>{{ names.passive(mon.passive) }}</strong>
       <span v-if="!compact && names.passiveDesc(mon.passive)"> · {{ names.passiveDesc(mon.passive) }}</span>
     </p>

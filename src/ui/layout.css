@@ -371,11 +371,8 @@ details[open] > :not(summary) { animation: reveal .2s var(--ease-out); }
 .phase-row__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .phase-row__name::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 1px; background: var(--ink-soft); vertical-align: 2px; transform: rotate(45deg); }
 .phase-row__name--plain::before { display: none; }
-.phase-row--new .phase-row__name { font-weight: 700; }
-.phase-row--new .phase-row__name::before { background: var(--teal); }
 .phase-row__badge { padding: 0 6px; border-radius: var(--r-xs); background: var(--ink); color: var(--on-strong); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
 .phase-row__tag { padding: 0 6px; border-radius: var(--r-xs); background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-2xs); font-weight: 700; }
-.phase-row__new { padding: 0 6px; border-radius: var(--r-xs); background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal); font-size: var(--fs-2xs); font-weight: 700; }
 .phase-map { margin: 0; columns: 190px; column-gap: 18px; }
 .phase-map__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; break-inside: avoid; padding: 4px 0; border-bottom: 1px dotted var(--line-soft); font-size: var(--fs-sm); }
 .phase-map__row dt { font-weight: 700; color: var(--ink); }

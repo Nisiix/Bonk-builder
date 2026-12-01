@@ -102,24 +102,21 @@ const rest = computed(() => list.value.slice(PODIUM))
 
       <ol v-if="shown" class="rank-list" :aria-label="`Ricerca nella classifica ${OBJECTIVE_LABEL[objective]}`">
         <RankCard
-          v-for="e in shown" :key="e.mon.key" :pos="e.pos" :mon="e.mon" :names="names" :gap="e.gap" :axes="e.axes"
-          :unmodeled="e.unmodeled" :quick="e.quick" :disabled="store.state.computing" @go="go(e)"
+          v-for="e in shown" :key="e.mon.key" :pos="e.pos" :mon="e.mon" :names="names" :gap="e.gap" :quick="e.quick" :disabled="store.state.computing" @go="go(e)"
         />
       </ol>
       <p v-if="shown && !shown.length" class="empty">Nessun Pokémon con questo nome in questa classifica.</p>
       <template v-if="!shown">
         <ol class="rank-list rank-list--podium" :aria-label="`Podio ${OBJECTIVE_LABEL[objective]}`">
         <RankCard
-          v-for="e in podium" :key="e.mon.key" :pos="e.pos" :mon="e.mon" :names="names" :gap="e.gap" :axes="e.axes"
-          :unmodeled="e.unmodeled" :quick="e.quick" :disabled="store.state.computing" @go="go(e)"
+          v-for="e in podium" :key="e.mon.key" :pos="e.pos" :mon="e.mon" :names="names" :gap="e.gap" :quick="e.quick" :disabled="store.state.computing" @go="go(e)"
         />
         </ol>
         <details v-if="rest.length" class="rank-more">
           <summary>Vedi altri Pokémon in classifica</summary>
           <ol class="rank-list" :start="PODIUM + 1" :aria-label="`Classifica ${OBJECTIVE_LABEL[objective]}, dal ${PODIUM + 1}º posto`">
         <RankCard
-          v-for="e in rest" :key="e.mon.key" :pos="e.pos" :mon="e.mon" :names="names" :gap="e.gap" :axes="e.axes"
-          :unmodeled="e.unmodeled" :quick="e.quick" :disabled="store.state.computing" @go="go(e)"
+          v-for="e in rest" :key="e.mon.key" :pos="e.pos" :mon="e.mon" :names="names" :gap="e.gap" :quick="e.quick" :disabled="store.state.computing" @go="go(e)"
         />
           </ol>
         </details>

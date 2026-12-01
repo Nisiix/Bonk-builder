@@ -190,6 +190,9 @@ describe('flusso principale', () => {
       const moves = sec.findAll('.phase-card').find(c => c.find('.info-card__name').text() === 'Mosse')!
       expect(moves.findAll('.phase-row').length).toBeGreaterThan(0)
       expect(moves.text()).not.toContain(',')
+      // livello consigliato a fine fase per ogni mossa, niente «nuovo»
+      for (const row of moves.findAll('.phase-row')) expect(row.find('.phase-row__badge').text()).toMatch(/^Nv\. [1-8]$/)
+      expect(sec.text()).not.toContain('nuovo')
     }
     // la spiegazione delle fasi si apre dal pulsante di aiuto in alto nella sezione, non da una sottosezione
     expect(phasesPanel.find('.phases__top .phases__help[aria-label="Che cosa sono le fasi"]').exists()).toBe(true)
@@ -219,7 +222,9 @@ describe('flusso principale', () => {
     // nelle fasi: la riga Benedizioni con i nomi
     const phaseCards = w.findAll('.info-card').filter(c => c.find('.info-card__name').text() === 'Benedizioni')
     expect(phaseCards.length).toBe(3)
+    // benedizioni: quante prenderne fino a fine fase (×N), non livelli
     for (const c of phaseCards) expect(c.text()).not.toContain('Nv.')
+    expect(phaseCards.some(c => /×\d+/.test(c.text()))).toBe(true)
     for (const c of phaseCards) expect(c.text()).not.toContain('%')
     expect(phaseCards.some(c => c.text().includes('Altari Unown'))).toBe(true)
     const again = setup({ storage })
@@ -668,7 +673,10 @@ describe('classifica', () => {
     expect(w.find('.rank-card').text()).not.toContain('12.345')
     expect(w.find('.rank-card').text()).not.toContain('Danno alle ondate')
     expect(w.find('.rank-card').text()).not.toContain('Completata')
-    expect(w.find('.rank-card').text()).toContain('DPS sui boss 1000')
+    expect(w.find('.rank-card').text()).not.toContain('DPS sui boss')
+    // anteprima essenziale: niente «Il migliore» né il sottotitolo con l'abilità del Pokémon
+    expect(w.find('.rank-card').text()).not.toContain('Il migliore')
+    expect(w.find('.rank-card .mon-card__passive').exists()).toBe(false)
     await byText(w, '.segmented__btn', 'Sopravvivenza').trigger('click')
     expect(w.find('.rank-card').text()).not.toContain('min')
     await byText(w, '.segmented__btn', 'Speedrun').trigger('click')
@@ -828,10 +836,13 @@ describe('classifica', () => {
     const cards = w.findAll('.rank-card')
     expect(cards).toHaveLength(2)
     expect(cards[0].text()).toContain('Bulbasaur')
-    expect(cards[0].text()).toContain('Il migliore')
+    expect(cards[0].text()).not.toContain('Il migliore')
     expect(cards[1].text()).toContain('Machop')
     expect(cards[1].text()).toContain('−10% rispetto al primo')
-    expect(cards[1].text()).toContain('2 effetti non valutati')
+    // anteprima essenziale: niente effetti non valutati, DPS né Resistenza
+    expect(cards[1].text()).not.toContain('effetti non valutati')
+    expect(cards[1].text()).not.toContain('DPS sui boss')
+    expect(cards[1].text()).not.toContain('Resistenza')
     await byText(w, '.segmented__btn', 'Sopravvivenza').trigger('click')
     expect(w.findAll('.rank-card').map(c => c.text())).toEqual([expect.stringContaining('Squirtle')])
     await byText(w, '.rank-card button', 'Vedi la build').trigger('click')

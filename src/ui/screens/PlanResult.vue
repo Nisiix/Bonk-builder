@@ -119,15 +119,17 @@ const altNote = (score: ScoreBreakdown) => {
   return parts.join(' · ')
 }
 
-/** Una voce di un gruppo della fase: il nome, un contrassegno (×2, ★4) e se è nuova rispetto alla fase prima. */
-interface PhaseRow { key: string; label: string; badge?: string; tag?: string; isNew: boolean }
+/** Una voce di un gruppo della fase: il nome e il livello consigliato a fine fase (Nv. 5, ★4, ×2). */
+interface PhaseRow { key: string; label: string; badge?: string; tag?: string }
 /** Un gruppo della fase (Mosse, Strumenti…): le voci una per riga e le note che lo riguardano. */
 interface PhaseGroup { title: string; rows: PhaseRow[]; meta?: string; extra?: { title: string; text: string }; notes: string[] }
 
 /**
  * Fasi della build: per ogni fase le voci divise per tipologia (nomi italiani), dal motore (phases.ts).
  * «La build della fase»: Mosse, Unioni, Strumenti, Reliquie, Benedizioni, Vitamine, una voce per riga, nello stesso
- * ordine in tutte le fasi e con «nuovo» per quello che si aggiunge. «Durante la fase»: evoluzione ed elementi della mappa.
+ * ordine in tutte le fasi e col livello consigliato a fine fase, dalla build di quel Pokémon: mosse e vitamine Nv., Unioni ★,
+ * strumenti e benedizioni quante copie (le benedizioni: quante se ne prendono in media fino a quella fase).
+ * «Durante la fase»: evoluzione ed elementi della mappa.
  */
 const phases = computed(() => {
   // Poké Ball da aprire entro la fine di ogni fase: le copie prese fin lì (una per Poké Ball), anche quelle
@@ -145,20 +147,23 @@ const phases = computed(() => {
     for (const [k, c] of Object.entries(p.items)) got[k] = Math.max(got[k] ?? 0, c)
     const balls = Object.values(got).reduce((a, c) => a + Math.max(0, c), 0)
     const prev = i ? list[i - 1]! : null
-    const isNew = (had: boolean) => !!prev && !had
     const eco = new Set(p.economy)
     const notes = splitPhaseNotes(p.notes.map(withoutLevels))
     const unionKey = (u: [string, string]) => `${u[0]}+${u[1]}`
-    const moves = stableOrder(p.moves.map(m => m.key), seen.moves).map(k => ({ key: k, label: n.move(k), isNew: isNew(!!prev?.moves.some(m => m.key === k)) }))
-    const unions = stableOrder(p.unions.map(unionKey), seen.unions).map(k => ({ key: k, label: n.union(k), badge: `★${p.fusionStars[k] ?? 1}`, isNew: isNew(!!prev?.unions.some(u => unionKey(u) === k)) }))
+    const lv = (x: number | undefined) => (x && x > 0 ? `Nv. ${x}` : undefined)
+    const moveLevel = new Map(p.moves.map(m => [m.key, m.level]))
+    const moves = stableOrder(p.moves.map(m => m.key), seen.moves).map(k => ({ key: k, label: n.move(k), badge: lv(moveLevel.get(k)) }))
+    const unions = stableOrder(p.unions.map(unionKey), seen.unions).map(k => ({ key: k, label: n.union(k), badge: `★${p.fusionStars[k] ?? 1}` }))
     const items = stableOrder(Object.keys(p.items).filter(k => p.items[k]! > 0), seen.items).map(k => ({
-      key: k, label: n.item(k), badge: `×${p.items[k]}`, tag: eco.has(k) ? 'economia' : undefined, isNew: isNew((prev?.items[k] ?? 0) > 0),
+      key: k, label: n.item(k), badge: `×${p.items[k]}`, tag: eco.has(k) ? 'economia' : undefined,
     }))
-    const relics = stableOrder(p.relics, seen.relics).map(k => ({ key: k, label: n.relic(k), isNew: isNew(!!prev?.relics.includes(k)) }))
-    const vitamins = stableOrder(Object.keys(p.vitamins).filter(k => p.vitamins[k]! > 0), seen.vitamins).map(k => ({ key: k, label: n.vitamin(k), isNew: isNew((prev?.vitamins[k] ?? 0) > 0) }))
-    // benedizioni della fase: solo i nomi e quante, dagli elementi da prendere (in ordine di priorità); Porygon col guadagno e la perdita
+    const relics = stableOrder(p.relics, seen.relics).map(k => ({ key: k, label: n.relic(k) }))
+    const vitamins = stableOrder(Object.keys(p.vitamins).filter(k => p.vitamins[k]! > 0), seen.vitamins).map(k => ({ key: k, label: n.vitamin(k), badge: lv(p.vitamins[k]) }))
+    // benedizioni della fase: nomi in ordine di priorità, dagli elementi da prendere, e quante prenderne fino a fine fase
+    // (media attesa dei tratti della build fino a questo); Porygon col guadagno e la perdita
     const bl = p.blessings
-    const blessings = (bl?.keys ?? []).map(k => ({ key: k, label: n.blessing(k), isNew: isNew(!!prev?.blessings?.keys.includes(k)) }))
+    const blessCount = (k: string) => Math.round((r?.build.blessings ?? []).slice(0, i + 1).reduce((a, z) => a + (z.keys[k] ?? 0), 0))
+    const blessings = (bl?.keys ?? []).map(k => ({ key: k, label: n.blessing(k), badge: blessCount(k) > 0 ? `×${blessCount(k)}` : undefined }))
     const porygon = bl?.porygon ? `${n.blessing(bl.porygon.gain)}${bl.porygon.losses.length ? ` (accetta: ${bl.porygon.losses.map(n.blessing).join(' o ')})` : ''}` : ''
     const groups: PhaseGroup[] = [
       { title: 'Mosse', rows: moves, notes: notes.moves },
@@ -302,11 +307,10 @@ const summary = (b: Build) => {
               </div>
               <p v-if="g.meta" class="phase-card__meta">{{ g.meta }}</p>
               <ul v-if="g.rows.length" class="phase-list">
-                <li v-for="row in g.rows" :key="row.key" class="phase-row" :class="{ 'phase-row--new': row.isNew }">
+                <li v-for="row in g.rows" :key="row.key" class="phase-row">
                   <span class="phase-row__name">{{ row.label }}</span>
                   <span v-if="row.tag" class="phase-row__tag">{{ row.tag }}</span>
                   <span v-if="row.badge" class="phase-row__badge">{{ row.badge }}</span>
-                  <span v-if="row.isNew" class="phase-row__new">nuovo</span>
                 </li>
               </ul>
               <p v-if="g.extra" class="phase-card__extra"><strong>{{ g.extra.title }}:</strong> {{ g.extra.text }}</p>
