@@ -328,6 +328,31 @@ function moveShape(m: MoveDef, s: StatBlock, ctx: DpsCtx): Shape {
   return { real, count, dur: m.dur * mods.dur * s.duration, cd: Math.max(MIN_COOLDOWN, m.cd * mods.cd / Math.max(s.attackSpeed, 1e-6)), crit: m.critBonus + mods.crit }
 }
 
+/** Raggio di mira delle mosse a bersaglio (gioco: 13–16 m secondo l'archetipo, Teledirigido 20). */
+export const AIM_RANGE: Readonly<Partial<Record<MoveDef['arch'], number>>> = {
+  bolt: 16, drain: 16, orb: 16, boomerang: 16, barrage: 16, homing: 20, wave: 14, smite: 14, meteor: 14, chain: 14,
+  vortex: 14, lob: 14, dash: 13, beam: 15,
+}
+/** Mosse intorno a te: il raggio è l'area. */
+const AROUND: ReadonlySet<MoveDef['arch']> = new Set(['nova', 'spin', 'aura', 'orbit', 'cone', 'trail', 'trap'])
+/**
+ * Portata di una mossa (m), per gli effetti che dipendono dalla distanza dei nemici (stima del motore): proiettili e
+ * onde fin dove arrivano (velocità × durata, come l'anteprima del gioco) entro il raggio di mira; colpi sul
+ * bersaglio entro il raggio di mira; Golpe entro max(6, area + 3) (gioco); mosse intorno a te, l'area.
+ */
+export function moveReach(m: MoveDef, s: StatBlock, ctx: Pick<DpsCtx, 'archetypes' | 'moveLevel'> = {}): number {
+  const mods = moveMods(m, ctx.moveLevel ?? MOVE_LEVEL, ctx)
+  const area = m.area * mods.area * Math.max(0, s.area)
+  if (m.arch === 'strike') return Math.max(6, area + 3)
+  if (AROUND.has(m.arch)) return Math.max(0.5, area)
+  const aim = AIM_RANGE[m.arch] ?? 14
+  if (m.arch === 'bolt' || m.arch === 'drain' || m.arch === 'orb' || m.arch === 'boomerang' || m.arch === 'barrage' || m.arch === 'homing' || m.arch === 'wave') {
+    const travel = m.speed * Math.max(0, s.projSpeed) * m.dur * mods.dur * Math.max(0, s.duration)
+    return travel > 0 ? Math.min(aim, travel) : aim
+  }
+  return aim
+}
+
 /** Colpi per uso (anteprima del gioco), per il robo di vita. Clima, potenziamenti e casuali: 0. */
 export function hitsPerUse(m: MoveDef, s: StatBlock, ctx: Pick<DpsCtx, 'archetypes' | 'moveLevel'> = {}): number {
   if (ARCH_UNMODELED.has(m.arch) || m.dmg <= 0) return 0

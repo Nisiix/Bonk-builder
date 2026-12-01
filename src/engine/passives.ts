@@ -12,12 +12,24 @@
  *   tra i nemici intorno;
  * - un moltiplicatore che vale per una parte del tempo conta con quella parte (es. 4 s ogni 8 s → metà);
  * - i bonus col meteo contano con la quota di tempo di quel meteo sulla mappa (weather.ts);
- * - gli effetti legati a muoversi, saltare, scivolare, stare fermi o alla posizione dei nemici restano fuori
- *   (data/passive-runtime.ts, `rest`).
+ * - in movimento per una quota MOVING_SHARE del tempo (si schiva l'orda quasi sempre), fermi per il resto; gli
+ *   effetti «correndo» contano con quella quota, quelli «da fermo» col resto;
+ * - le zone a terra (scie, piume) colpiscono ogni ZONE_TICK s chi c'è dentro (gioco): ipotesi, un nemico ci passa 1 s;
+ * - travolgere chi hai davanti correndo: al ritmo dei contatti (i nemici che ti toccherebbero);
+ * - distanza dei nemici: orda uniforme intorno a te nella portata di ogni mossa (runtime.ts shareWithin);
+ * - salti e scivolate restano fuori (data/passive-runtime.ts, `rest`).
  */
 import { expectedMul, shareOf, type WeatherShares } from './weather'
 import type { MoveClass, Mon, PkType, StatBlock } from './types'
-import type { MovePart, Rescue } from './runtime'
+import { shareBeyond, type MovePart, type Rescue } from './runtime'
+import { PLAYER_SPEED } from './economy'
+
+/** Quota del tempo di partita in movimento (stima del motore: si schiva l'orda quasi sempre). */
+export const MOVING_SHARE = 0.9
+/** Le zone a terra colpiscono chi c'è dentro ogni 0,45 s (gioco). */
+export const ZONE_TICK = 0.45
+/** Colpi di una zona a terra per nemico: ipotesi, un nemico ci passa sopra 1 s. */
+const PATCH_HITS = 1 / ZONE_TICK
 
 export interface PassiveEnv {
   mon: Mon
@@ -86,12 +98,16 @@ export interface PassiveFx {
   speedBoost: boolean; rivalry: boolean; apprentice: boolean
   /** Motor Drive: cariche dalle paralisi date (runtime.ts). */
   motor: boolean
+  /** A PS pieni il danno ricevuto è dimezzato (simulazione delle ondate, pressure.ts). */
+  fullHalf: boolean
+  /** Ogni `every` s torni ai PS di `back` s prima, se erano almeno `min` (frazione dei PS massimi) in più. */
+  rewind: { every: number; back: number; min: number } | null
 }
 
 export const emptyPassiveFx = (): PassiveFx => ({
   ticks: [], procs: [], partMul: null, mobMul: 1, bossMul: 1, byStatus: null, critTime: 0, heal: 0, shieldHps: 0,
   healByStatus: null, takenMul: 1, noStatus: false, pinch: null, perKill: null, rescue: null, hitCut: 0, cuts: [],
-  dodgeShield: 0, eliteMul: 1, speedBoost: false, rivalry: false, apprentice: false, motor: false,
+  dodgeShield: 0, eliteMul: 1, speedBoost: false, rivalry: false, apprentice: false, motor: false, fullHalf: false, rewind: null,
 })
 
 /** Passive con un effetto in questo file (le altre: data/passive-runtime.ts). */
@@ -107,7 +123,9 @@ export const PASSIVE_KEYS: ReadonlySet<string> = new Set([
   'motor-drive', 'spiral-shell', 'genome', 'lookout', 'star-swarm', 'spider-silk', 'abyssal-lure', 'bubble-guard',
   'wail', 'puff-spikes', 'horn-toss', 'reef', 'suction-aim', 'delivery', 'wave-rider', 'illusion-antlers', 'spin-top',
   'moomoo-milk', 'rainbow-phoenix', 'pichu-surge', 'star-dust', 'balloon-bounce', 'apprentice', 'sweet-smooch',
-  'tantrum', 'tinted-lens', 'swift-swim', 'solar-power', 'cotton-drift', 'truffle-snout',
+  'tantrum', 'tinted-lens', 'swift-swim', 'solar-power', 'cotton-drift', 'truffle-snout', 'blazing-hooves', 'magma-armor',
+  'mud-trail', 'thunder-beast', 'rhino-charge', 'stampede', 'dynamo', 'mimic-tree', 'multiscale',
+  'time-travel',
 ])
 
 /** Mosse «patada», «puño» e «hueso» (gioco: per nome della mossa). */
@@ -166,8 +184,8 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       tick(8, 2, 6, 'rock', 'physical', { n: 3, status: 'stun', chance: 0.5 })
       break
     case 'steel-plumage':
-      // ogni 4 s una piuma resta 10 s e taglia chi la calpesta (colpo ogni 0,2 s): ipotesi, un nemico ci passa sopra 1 s
-      tick(4, 1, 4, 'steel', 'physical', { n: 1, times: 5, boss: false })
+      // ogni 4 s una piuma resta 10 s e taglia chi la calpesta (zona: colpo ogni 0,45 s): ipotesi, un nemico ci passa 1 s
+      tick(4, 1, 4, 'steel', 'physical', { n: 1, times: PATCH_HITS, boss: false })
       break
     case 'chlorophyll':
       // ogni 6 s nube di polline di 4,5 m che avvelena (danno del colpo periodico, tipo Planta); col sole ×1,2 danno
@@ -223,8 +241,9 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       tick(6, 1.5, 3, 'fighting', 'physical')
       break
     case 'time-eye':
-      // ogni 4 s un raggio psichico dove si ammassa l'orda (confonde 25%); il ×1,2 da fermo resta fuori
+      // ogni 4 s un raggio psichico dove si ammassa l'orda (confonde 25%); dopo 1 s fermo ×1,2 danno (quota da fermo)
       tick(12, 2, 4, 'psychic', 'special', { status: 'confusion', chance: 0.25, boss: false })
+      mul(expectedMul(1 - MOVING_SHARE, 1.2))
       break
     case 'tailwind':
       // ×1,01 per ogni 2% di velocità in più, fino a ×1,25
@@ -488,10 +507,14 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       fx.heal += 0.01 * maxHp
       tick(2.5, 0.6, 1.5, 'rock', 'special', { n: 1, times: Math.min(4, 15 / 8) })
       break
-    case 'suction-aim':
-      // Octillery: ogni 5 s una ventosa enraizza il più vicino
+    case 'suction-aim': {
+      // ×1,2 ai nemici a più di 8 m (orda uniforme nella portata di ogni mossa, stima); Octillery: ogni 5 s una
+      // ventosa enraizza il più vicino
+      const prev = fx.partMul
+      fx.partMul = p => (prev ? prev(p) : 1) * (1 + 0.2 * shareBeyond(p, 8))
       if (species === 'octillery') tick(3, 0.8, 5, 'water', 'special', { n: 1, status: 'root', chance: 1 })
       break
+    }
     case 'delivery':
       // ogni 12 s un regalo: 75% esplode a 4 m, 25% cura il 10%
       tick(12, 3, 12 / 0.75, 'normal', 'special')
@@ -564,6 +587,62 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       // con la grandine o nel Ghiacciaio ×1,2 danno
       mul(e.map === 'glacier' ? 1.2 : expectedMul(sky('hail'), 1.2))
       break
+    // ── PS (simulazione delle ondate) ──
+    case 'multiscale':
+      // a PS pieni (meno di 0,5 PS sotto il massimo) ricevi ×0,5 danno
+      fx.fullHalf = true
+      break
+    case 'time-travel':
+      // ogni 30 s, se 5 s prima avevi almeno il 6% dei PS massimi in più, torni a quei PS
+      fx.rewind = { every: 30, back: 5, min: 0.06 }
+      break
+    case 'mimic-tree':
+      // odia l'acqua: con la pioggia ×0,85 danno (l'albero da fermo resta fuori)
+      mul(expectedMul(sky('rain'), 0.85))
+      break
+    // ── Correndo (quota MOVING_SHARE) ──
+    case 'blazing-hooves': {
+      // correndo, un'impronta di fuoco ogni 0,26 s (Rapidash 0,2 s) che brucia (40%); danno ×(1 + metà della velocità
+      // in più), al più ×1,5. Rapidash: ×1,1 danno mentre si muove.
+      const rapidash = species === 'rapidash'
+      tick(3, 0.5, (rapidash ? 0.2 : 0.26) / MOVING_SHARE, 'fire', 'special', { n: 1, times: PATCH_HITS, boss: false, status: 'burn', chance: 0.4 })
+      fx.ticks[fx.ticks.length - 1]!.v *= Math.min(1.5, 1 + 0.5 * Math.max(0, e.s.moveSpeed / Math.max(1e-9, e.baseMoveSpeed) - 1))
+      if (rapidash) mul(expectedMul(MOVING_SHARE, 1.1))
+      break
+    }
+    case 'magma-armor': {
+      // correndo, una pozza di lava ogni 0,3 s che brucia (35%); Magcargo ×1,2
+      tick(3, 0.5, 0.3 / MOVING_SHARE, 'fire', 'special', { n: 1, times: PATCH_HITS, boss: false, status: 'burn', chance: 0.35 })
+      if (species === 'magcargo') fx.ticks[fx.ticks.length - 1]!.v *= 1.2
+      break
+    }
+    case 'mud-trail':
+      // correndo, una pozza di fango ogni 0,32 s che enraizza (30%)
+      tick(3, 0.45, 0.32 / MOVING_SHARE, 'ground', 'special', { n: 1, times: PATCH_HITS, boss: false, status: 'root', chance: 0.3 })
+      break
+    case 'thunder-beast':
+      // correndo a più dell'80% della velocità, una scia di fulmini ogni 0,2 s che paralizza (50%)
+      tick(4, 0.8, 0.2 / MOVING_SHARE, 'electric', 'special', { n: 1, times: PATCH_HITS, boss: false, status: 'paralysis', chance: 0.5 })
+      break
+    case 'rhino-charge': {
+      // dopo 0,8 s di corsa travolgi chi hai davanti (al più ogni 0,15 s, stordisce 30%) e ricevi ×0,75 danno
+      const rate = MOVING_SHARE * Math.min(1 / 0.15, e.contactRate)
+      tick(8, 2, 1 / Math.max(1e-9, rate), 'rock', 'physical', { n: 1, boss: false, status: 'stun', chance: 0.3 })
+      fx.takenMul *= expectedMul(MOVING_SHARE, 0.75)
+      break
+    }
+    case 'stampede': {
+      // correndo, ogni 0,5 s carichi chi hai davanti (2,5 m)
+      const rate = MOVING_SHARE * Math.min(1 / 0.5, e.contactRate)
+      tick(8, 2, 1 / Math.max(1e-9, rate), 'normal', 'physical', { n: 1, boss: false })
+      break
+    }
+    case 'dynamo': {
+      // ogni 60 m percorsi una scarica sui 4 nemici vicini (13 m) che paralizza (50%)
+      const metersPerSec = MOVING_SHARE * PLAYER_SPEED * Math.max(0.1, e.s.moveSpeed)
+      tick(10, 2.5, 60 / metersPerSec, 'electric', 'special', { n: 4, status: 'paralysis', chance: 0.5 })
+      break
+    }
   }
   return fx
 }

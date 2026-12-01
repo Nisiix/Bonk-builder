@@ -6,10 +6,13 @@
  */
 import type { RuntimeClass } from './runtime-effects'
 
-const MOVE = 'dipende da quanto corri o ti muovi, non simulato'
 const JUMP = 'salti, planate e scivolate non sono simulati'
 const STILL = 'dipende da quando stai fermo, non simulato'
-const POSITION = 'dipende dalla posizione dei nemici rispetto a te, non simulata'
+/** Ipotesi del motore per gli effetti di corsa (src/engine/passives.ts MOVING_SHARE). */
+const MOVING = 'ipotesi: in movimento il 90% del tempo'
+const STILL_SHARE = 'ipotesi: fermo il 10% del tempo'
+const PATCH = 'ipotesi: un nemico ci passa sopra 1 s'
+const AHEAD = 'ipotesi: davanti trovi i nemici al ritmo dei contatti'
 const PICKUPS = 'bacche, caramelle e oggetti raccolti nella mappa non simulati'
 
 export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
@@ -30,7 +33,7 @@ export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   'pickpocket': { kind: 'estimate', note: 'i critici congelano (20%)', rest: 'oro rubato e velocità dopo una baja non valutati' },
   'hyper-cutter': { kind: 'estimate', note: 'Golpes ×1,2; ogni 5.º colpo (Kingler 4.º) ×2,4 che stordisce' },
   'limber-kicks': { kind: 'estimate', note: 'patadas ×1,2; ogni 3 s patada giratoria intorno', rest: 'danno ×1,5 in aria non valutato' },
-  'time-eye': { kind: 'estimate', note: 'ogni 4 s un raggio psichico sull\'orda (confonde 25%)', rest: `×1,2 da fermo: ${STILL}` },
+  'time-eye': { kind: 'estimate', note: `ogni 4 s un raggio psichico sull'orda (confonde 25%); da fermo ×1,2 danno (${STILL_SHARE})` },
   tailwind: { kind: 'estimate', note: '×1,01 per ogni 2% di velocità in più (al più ×1,25)' },
   'frost-kiss': { kind: 'estimate', note: 'chi ti tocca resta incantato; colpire un incantato lo raffredda (50%)' },
   'natural-cure': { kind: 'estimate', note: 'ogni 10 s un uovo che cura il 10% (ipotesi: lo raccogli)' },
@@ -92,7 +95,7 @@ export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   'puff-spikes': { kind: 'estimate', note: 'ogni 6 s dodici aculei che avvelenano', rest: 'Reserva ed Escupir non valutati' },
   'horn-toss': { kind: 'estimate', note: '×1,25 contro Alfa e jefes; ogni 4 s un Golpe lancia in aria (danno all\'atterraggio)' },
   reef: { kind: 'estimate', note: '1% dei PS al secondo; coralli che sparano gemme' },
-  'suction-aim': { kind: 'estimate', note: 'Octillery: ogni 5 s una ventosa enraizza', rest: `×1,2 oltre 8 m: ${POSITION}` },
+  'suction-aim': { kind: 'estimate', note: '×1,2 ai nemici oltre 8 m (ipotesi: orda uniforme intorno a te, nella portata di ogni mossa); Octillery: ogni 5 s una ventosa enraizza' },
   delivery: { kind: 'estimate', note: 'ogni 12 s un regalo: 75% esplode, 25% cura il 10%' },
   'wave-rider': { kind: 'estimate', note: 'un Remoraid spara ogni 1,5 s; con la pioggia +25% velocità' },
   'illusion-antlers': { kind: 'estimate', note: 'ogni 6 s due copie esplodono confondendo', rest: 'copie che attirano i nemici non valutate' },
@@ -106,18 +109,18 @@ export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   'sweet-smooch': { kind: 'estimate', note: 'ogni 5 s un bacio incanta il più vicino; incantati ×1,25' },
   tantrum: { kind: 'estimate', note: 'ogni 10 s brucia intorno e ×1,25 per 3 s' },
   // ── Non valutate ──
-  'magma-armor': { kind: 'unmodeled', note: 'scia di lava che brucia', reason: MOVE },
-  'blazing-hooves': { kind: 'unmodeled', note: 'impronte di fuoco', reason: MOVE },
-  'mud-trail': { kind: 'unmodeled', note: 'scia di fango', reason: MOVE },
-  'rhino-charge': { kind: 'unmodeled', note: 'correndo travolgi e ricevi ×0,75', reason: MOVE },
-  stampede: { kind: 'unmodeled', note: 'correndo carichi chi hai davanti', reason: MOVE },
-  'thunder-beast': { kind: 'unmodeled', note: 'scia di fulmini correndo', reason: MOVE },
-  dynamo: { kind: 'unmodeled', note: 'scarica ogni 60 m percorsi', reason: MOVE },
+  'magma-armor': { kind: 'estimate', note: `correndo, scia di lava che brucia (${MOVING}; ${PATCH})`, rest: 'Armadura Ácida non valutata' },
+  'blazing-hooves': { kind: 'estimate', note: `correndo, impronte di fuoco più forti con più velocità (${MOVING}; ${PATCH})`, rest: '+10% velocità di Rapidash non valutato' },
+  'mud-trail': { kind: 'estimate', note: `correndo, scia di fango che enraizza (${MOVING}; ${PATCH})` },
+  'rhino-charge': { kind: 'estimate', note: `correndo travolgi chi hai davanti e ricevi ×0,75 danno (${MOVING}; ${AHEAD})` },
+  stampede: { kind: 'estimate', note: `correndo, ogni 0,5 s carichi chi hai davanti (${MOVING}; ${AHEAD})` },
+  'thunder-beast': { kind: 'estimate', note: `correndo, scia di fulmini che paralizza (${MOVING}; ${PATCH})` },
+  dynamo: { kind: 'estimate', note: `ogni 60 m percorsi una scarica su 4 nemici (${MOVING})` },
   burrower: { kind: 'unmodeled', note: 'scivolate sotto terra', reason: JUMP },
   'rolling-tusk': { kind: 'unmodeled', note: 'rotolando scivolando', reason: JUMP },
   'glide-sting': { kind: 'unmodeled', note: 'pungiglione atterrando', reason: JUMP },
   'ancient-wings': { kind: 'unmodeled', note: '×1,25 in aria', reason: JUMP },
-  'mimic-tree': { kind: 'unmodeled', note: 'fermo diventi un albero', reason: STILL },
+  'mimic-tree': { kind: 'estimate', note: 'con la pioggia ×0,85 danno (quota di pioggia della mappa)', rest: `dopo 1,5 s fermo diventi un albero e il colpo dopo fa ×1,6 con critico: ${STILL}` },
   'solar-power': { kind: 'estimate', note: 'col sole ×1,3 ai colpi speciali (quota di sole della mappa)', rest: 'col sole perdi l\'1% dei PS al secondo (fino al 20%): non valutato' },
   'cotton-drift': { kind: 'estimate', note: 'raffiche di velocità (+30% per 3 s ogni 10 s, in media); col sole ×1,15 danno' },
   'truffle-snout': { kind: 'estimate', note: 'con la grandine o nel Ghiacciaio ×1,2 danno', rest: `ogni 30 s dissotterra bacche o ₽: ${PICKUPS}` },
@@ -126,8 +129,8 @@ export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   'berry-juice': { kind: 'unmodeled', note: 'ogni bacca mangiata +3% danno', reason: PICKUPS },
   headache: { kind: 'unmodeled', note: 'la jaqueca si carica e scoppia', reason: 'ritmo di carica della jaqueca non nei dati estratti' },
   oblivious: { kind: 'unmodeled', note: 'ogni 6 s sbadiglio che può addormentare', reason: 'probabilità del sonno non nei dati estratti' },
-  'time-travel': { kind: 'unmodeled', note: 'ogni 30 s torni ai PS di 5 s prima', reason: 'dipende dai PS di 5 s prima, non simulati' },
-  multiscale: { kind: 'unmodeled', note: 'a PS pieni −50% danno', reason: 'dipende da quando sei a PS pieni, non simulato' },
+  'time-travel': { kind: 'estimate', note: 'ogni 30 s torni ai PS di 5 s prima: perdendo PS, recuperi quanto perso in 5 s ogni 30 s (simulazione delle ondate)' },
+  multiscale: { kind: 'estimate', note: 'a PS pieni −50% danno: il primo colpo a PS pieni dimezzato, poi conta il tempo per tornare pieni (simulazione delle ondate)' },
   'shadow-tag': { kind: 'unmodeled', note: 'il kit si carica col danno', reason: 'carica del kit non simulata' },
   imposter: { kind: 'unmodeled', note: 'ogni 30 s copia i tipi del nemico vicino', reason: 'cambio di tipo non simulato' },
   canvas: { kind: 'unmodeled', note: 'ogni 6 s gli attacchi Normale cambiano tipo', reason: 'cambio di tipo non simulato' },

@@ -16,7 +16,8 @@ export interface RuntimeClass { kind: RuntimeKind; note: string; reason?: string
 const ALLIES = 'gli Alfa di supporto (alleati) non sono simulati'
 const SLIDE = 'scivolata e salti non sono simulati'
 const LEVELUP = 'dipende dal ritmo dei livelli durante la partita, non simulato'
-const POSITION = 'dipende dalla posizione dei nemici rispetto a te, non simulata'
+/** Ipotesi del motore per la distanza dei nemici (runtime.ts shareWithin). */
+const AROUND = 'ipotesi: orda uniforme intorno a te, nella portata di ogni mossa'
 const EVENTS = 'Alfa, Dominanti, Invocatori ed eventi del direttore non sono simulati'
 /** Come il motore stima la Ultimate (data/ultimate.ts). */
 const ULT_EST = 'Ultimate stimata: quella del primo tipo, carica dal tempo e dalle bajas comuni'
@@ -130,19 +131,19 @@ export const RUNTIME_EFFECTS: Readonly<Record<string, RuntimeClass>> = {
   'e-prism': { kind: 'estimate', note: 'i critici lanciano 2 raggi al 35% del colpo su altri nemici' },
   'e-clock': { kind: 'estimate', note: 'ogni 15 s i nemici vicini (non jefes) si fermano 1,5 s' },
   'e-volcano': { kind: 'estimate', note: 'un bruciato che muore esplode ad area e brucia' },
-  'e-swarm': { kind: 'unmodeled', note: '+1% danno ogni 8 nemici vicini', reason: POSITION },
+  'e-swarm': { kind: 'estimate', note: '+1% danno ogni 8 nemici vicini, al più ×1,2 (ipotesi: i nemici vivi della simulazione ti stanno tutti intorno)' },
   'l-heart': { kind: 'economy', note: 'Grietas sempre Rare o meglio e 4 Reliquie tra cui scegliere' },
   'l-star': { kind: 'modelled', note: 'ogni 10 s una stella cadente ad area sul gruppo più denso' },
   'l-dragon': { kind: 'estimate', note: 'una volta per zona un colpo letale ti lascia al 40% dei PS con 3 s di invulnerabilità; l\'onda di drago (100 × (1 + 0,1 L)) colpisce le ondate intorno' },
   'c-die': { kind: 'modelled', note: '+1% critico ogni 10 di fortuna (fino a +12%)' },
   'c-moss': { kind: 'modelled', note: '×1,02 per punto di rigenerazione (fino a ×1,16)' },
-  'c-knuckle': { kind: 'unmodeled', note: 'nemici a meno di 4 m ×1,1', reason: POSITION },
+  'c-knuckle': { kind: 'estimate', note: `nemici a meno di 4 m ×1,1 (${AROUND})` },
   'u-mirror': { kind: 'estimate', note: 'schivata: un lampo ad area sull\'attaccante (al più 2 al secondo)' },
   'u-venom': { kind: 'estimate', note: 'un avvelenato che muore passa il veleno a 3 vicini' },
   'u-mask': { kind: 'estimate', note: `dopo la Ultimate ×1,25 per 8 s (${ULT_EST})` },
-  'r-lens': { kind: 'unmodeled', note: 'nemici a più di 9 m ×1,2', reason: POSITION },
+  'r-lens': { kind: 'estimate', note: `nemici a più di 9 m ×1,2 (${AROUND})` },
   'r-scythe': { kind: 'estimate', note: 'nemici sotto il 35% dei PS ×1,25' },
-  'r-frost': { kind: 'unmodeled', note: 'con lo scudo chi ti colpisce si raffredda; quando lo scudo si rompe una nova di ghiaccio', reason: 'dipende da quando lo scudo si rompe, non simulato' },
+  'r-frost': { kind: 'estimate', note: 'nova di ghiaccio quando lo scudo si rompe (ipotesi: circondato, lo scudo si ricarica solo nelle pause di 3 s senza colpi)', rest: 'raffreddamento di chi ti colpisce con lo scudo e congelamento della nova non valutati' },
   'e-whistle': { kind: 'unmodeled', note: 'Alfa di supporto più forti; ×1,07 per alleato', reason: ALLIES },
   'e-cyclone': { kind: 'modelled', note: 'ogni 5 s un ciclone di 3 s che colpisce 4 volte al secondo ad area' },
   'e-twin': { kind: 'estimate', note: '10% che un colpo si ripeta a metà danno (al più 8 al secondo)' },

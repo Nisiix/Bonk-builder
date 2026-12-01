@@ -3,7 +3,7 @@ import { applyModGroups, applyTypeBoost, baseStatsFor, collectEffects, finalizeS
 import type { Unmodeled } from './effects'
 import {
   ARCH_DPS_ESTIMATED, ARCH_UNMODELED, ARCH_UNMODELED_REASON, ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, FUSION_MAX_STARS,
-  armorReduction, damageTakenFraction, fusionCooldown, fusionDps, fusionHitsPerSec, fusionMods, fusionTypeCls, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods, moveUptime,
+  armorReduction, damageTakenFraction, fusionCooldown, fusionDps, fusionHitsPerSec, fusionMods, fusionTypeCls, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods, moveReach, moveUptime,
   resolveFusion,
 } from './combat'
 import type { DpsCtx, EnemyMix } from './combat'
@@ -276,7 +276,7 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
     const cd = moveCooldown(m, stats, { ...base, moveLevel })
     const h = hitsPerUse(m, stats, { ...base, moveLevel }) / cd
     mob += d; clear += c; boss += b; hits += h
-    parts.push({ key: k, arch: m.arch, type: m.type, cls: m.cls, status: m.status, statusChance: m.statusChance, mob: d, boss: b, clear: c, hits: h, cd })
+    parts.push({ key: k, arch: m.arch, type: m.type, cls: m.cls, status: m.status, statusChance: m.statusChance, mob: d, boss: b, clear: c, hits: h, cd, reach: moveReach(m, stats, { ...base, moveLevel }) })
     if (m.drain > 0) drain += d * m.drain
   }
   for (const u of unions) {
