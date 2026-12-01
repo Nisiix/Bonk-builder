@@ -179,12 +179,17 @@ describe('flusso principale', () => {
     expect(sections.map(d => d.find('summary').text())).toEqual(expect.arrayContaining(['Cosa pesa nel punteggio']))
     expect(sections.every(d => d.attributes('open') === undefined)).toBe(true)
     for (const label of ['Inizio partita', 'Metà partita', 'Fine partita (build finale)']) expect(w.findAll('.tag').some(t => t.text() === label)).toBe(true)
-    // ogni fase: mosse, unioni, strumenti, reliquie, benedizioni e vitamine in quest'ordine
+    // ogni fase: mosse, unioni, strumenti, reliquie, benedizioni e vitamine in quest'ordine, una voce per riga
     const phasesPanel = w.find('.panel.phases')
-    const order = ['Mosse', 'Unioni', 'Strumenti', 'Reliquie', 'Benedizioni', 'Porygon', 'Vitamine']
+    const order = ['Mosse', 'Unioni', 'Strumenti', 'Reliquie', 'Benedizioni', 'Vitamine']
     for (const sec of phasesPanel.findAll('.build-section')) {
-      const got = sec.findAll('.info-card__name').map(n => n.text())
+      const got = sec.find('.phase-grid').findAll('.info-card__name').map(n => n.text())
+      expect(got.length).toBeGreaterThan(0)
+      expect(got.every(t => order.includes(t))).toBe(true)
       expect(got).toEqual([...got].sort((a, b) => order.indexOf(a) - order.indexOf(b)))
+      const moves = sec.findAll('.phase-card').find(c => c.find('.info-card__name').text() === 'Mosse')!
+      expect(moves.findAll('.phase-row').length).toBeGreaterThan(0)
+      expect(moves.text()).not.toContain(',')
     }
     // la spiegazione delle fasi si apre dal pulsante di aiuto in alto nella sezione, non da una sottosezione
     expect(phasesPanel.find('.phases__top .phases__help[aria-label="Che cosa sono le fasi"]').exists()).toBe(true)

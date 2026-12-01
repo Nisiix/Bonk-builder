@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED } from '../../engine/combat'
 import { categoryLines } from '../../engine/economy'
 import { withoutLevels } from '../plainText'
+import { splitPhaseNotes, stableOrder } from '../phaseNotes'
 import { OBJECTIVE_LABEL, fmtPct } from '../../engine/optimizer'
 import { PHASE_HELP, PHASE_HELP_SPEED, PHASE_LABEL } from '../../engine/phases'
 import type { BuildPhase } from '../../engine/phases'
@@ -118,7 +119,16 @@ const altNote = (score: ScoreBreakdown) => {
   return parts.join(' · ')
 }
 
-/** Fasi della build: per ogni fase le righe da mostrare (nomi italiani), dal motore (phases.ts). */
+/** Una voce di un gruppo della fase: il nome, un contrassegno (×2, ★4) e se è nuova rispetto alla fase prima. */
+interface PhaseRow { key: string; label: string; badge?: string; tag?: string; isNew: boolean }
+/** Un gruppo della fase (Mosse, Strumenti…): le voci una per riga e le note che lo riguardano. */
+interface PhaseGroup { title: string; rows: PhaseRow[]; meta?: string; extra?: { title: string; text: string }; notes: string[] }
+
+/**
+ * Fasi della build: per ogni fase le voci divise per tipologia (nomi italiani), dal motore (phases.ts).
+ * «La build della fase»: Mosse, Unioni, Strumenti, Reliquie, Benedizioni, Vitamine, una voce per riga, nello stesso
+ * ordine in tutte le fasi e con «nuovo» per quello che si aggiunge. «Durante la fase»: evoluzione ed elementi della mappa.
+ */
 const phases = computed(() => {
   // Poké Ball da aprire entro la fine di ogni fase: le copie prese fin lì (una per Poké Ball), anche quelle
   // di economia vendute dopo; non quelle aperte nella simulazione
@@ -128,28 +138,50 @@ const phases = computed(() => {
   const list: BuildPhase[] = r?.phases?.length ? r.phases : r ? [finalOnly(r.build)] : []
   // elementi delle benedizioni da prendere (altari Unown, Snorlax, Dojo…), per la riga delle fasi
   const from = (r?.blessings?.elements ?? []).filter(e => e.take && e.source !== 'porygon').map(e => BLESSING_ELEMENT_NAME[e.source])
+  // ordine stabile delle voci tra le fasi, per tipologia
+  const seen = { moves: [] as string[], unions: [] as string[], items: [] as string[], relics: [] as string[], vitamins: [] as string[] }
+  const n = names.value
   return list.map((p: BuildPhase, i: number) => {
-    for (const [k, n] of Object.entries(p.items)) got[k] = Math.max(got[k] ?? 0, n)
-    const balls = Object.values(got).reduce((a, n) => a + Math.max(0, n), 0)
-    const items = Object.entries(p.items).filter(([, n]) => n > 0)
-    const vits = Object.entries(p.vitamins).filter(([, n]) => n > 0)
+    for (const [k, c] of Object.entries(p.items)) got[k] = Math.max(got[k] ?? 0, c)
+    const balls = Object.values(got).reduce((a, c) => a + Math.max(0, c), 0)
+    const prev = i ? list[i - 1]! : null
+    const isNew = (had: boolean) => !!prev && !had
     const eco = new Set(p.economy)
+    const notes = splitPhaseNotes(p.notes.map(withoutLevels))
+    const unionKey = (u: [string, string]) => `${u[0]}+${u[1]}`
+    const moves = stableOrder(p.moves.map(m => m.key), seen.moves).map(k => ({ key: k, label: n.move(k), isNew: isNew(!!prev?.moves.some(m => m.key === k)) }))
+    const unions = stableOrder(p.unions.map(unionKey), seen.unions).map(k => ({ key: k, label: n.union(k), badge: `★${p.fusionStars[k] ?? 1}`, isNew: isNew(!!prev?.unions.some(u => unionKey(u) === k)) }))
+    const items = stableOrder(Object.keys(p.items).filter(k => p.items[k]! > 0), seen.items).map(k => ({
+      key: k, label: n.item(k), badge: `×${p.items[k]}`, tag: eco.has(k) ? 'economia' : undefined, isNew: isNew((prev?.items[k] ?? 0) > 0),
+    }))
+    const relics = stableOrder(p.relics, seen.relics).map(k => ({ key: k, label: n.relic(k), isNew: isNew(!!prev?.relics.includes(k)) }))
+    const vitamins = stableOrder(Object.keys(p.vitamins).filter(k => p.vitamins[k]! > 0), seen.vitamins).map(k => ({ key: k, label: n.vitamin(k), isNew: isNew((prev?.vitamins[k] ?? 0) > 0) }))
+    // benedizioni della fase: solo i nomi e quante, dagli elementi da prendere (in ordine di priorità); Porygon col guadagno e la perdita
+    const bl = p.blessings
+    const blessings = (bl?.keys ?? []).map(k => ({ key: k, label: n.blessing(k), isNew: isNew(!!prev?.blessings?.keys.includes(k)) }))
+    const porygon = bl?.porygon ? `${n.blessing(bl.porygon.gain)}${bl.porygon.losses.length ? ` (accetta: ${bl.porygon.losses.map(n.blessing).join(' o ')})` : ''}` : ''
+    const groups: PhaseGroup[] = [
+      { title: 'Mosse', rows: moves, notes: notes.moves },
+      { title: 'Unioni', rows: unions, notes: notes.unions },
+      { title: 'Strumenti', rows: items, notes: notes.items },
+      { title: 'Reliquie', rows: relics, notes: [] },
+      {
+        title: 'Benedizioni', rows: blessings, notes: [],
+        meta: bl?.count ? `${bl.count} da prendere${from.length ? ` da: ${from.join(', ')}` : ''}` : undefined,
+        extra: porygon ? { title: 'Porygon', text: porygon } : undefined,
+      },
+      { title: 'Vitamine', rows: vitamins, notes: [] },
+    ].filter(g => g.rows.length || g.meta || g.extra || g.notes.length)
     const head = [
-      p.monKey !== result.value?.build.monKey ? names.value.mon(p.monKey) : null,
+      // la forma solo se l'evoluzione non la dice già
+      p.monKey !== result.value?.build.monKey && !notes.evolution.some(t => t.startsWith('Forma a fine fase')) ? `Forma: ${n.mon(p.monKey)}` : null,
       balls > 0 ? `${balls} Poké Ball da aprire` : null,
-    ].filter(Boolean).join(' · ')
-    const groups = [
-      { title: 'Mosse', text: p.moves.map(m => names.value.move(m.key)).join(', ') },
-      { title: 'Unioni', text: p.unions.map(u => { const k = `${u[0]}+${u[1]}`; return `${names.value.union(k)} ★${p.fusionStars[k] ?? 1}` }).join(', ') },
-      { title: 'Strumenti', text: items.map(([k, n]) => `${names.value.item(k)} ×${n}${eco.has(k) ? ' (economia)' : ''}`).join(', ') },
-      { title: 'Reliquie', text: p.relics.map(names.value.relic).join(', ') },
-      // benedizioni della fase: solo i nomi e quante, dagli elementi da prendere; Porygon col guadagno e la perdita
-      { title: 'Benedizioni', text: p.blessings?.count ? `${p.blessings.count} da prendere${from.length ? ` (${from.join(', ')})` : ''}${p.blessings.keys.length ? `: ${p.blessings.keys.map(names.value.blessing).join(', ')}` : ''}` : '' },
-      { title: 'Porygon', text: p.blessings?.porygon ? `${names.value.blessing(p.blessings.porygon.gain)}${p.blessings.porygon.losses.length ? ` (accetta: ${p.blessings.porygon.losses.map(names.value.blessing).join(' o ')})` : ''}` : '' },
-      { title: 'Vitamine', text: vits.map(([k]) => names.value.vitamin(k)).join(', ') },
-    ].filter(g => g.text)
-    const time = phaseTime(objective.value, p.key, i ? list[i - 1]!.untilSec : 0, p.untilSec)
-    return { key: p.key, label: PHASE_LABEL[p.key], time, head, groups, notes: p.notes.map(withoutLevels), economy: p.economy.length > 0, balls }
+    ].filter((x): x is string => !!x)
+    const time = phaseTime(objective.value, p.key, prev ? prev.untilSec : 0, p.untilSec)
+    return {
+      key: p.key, num: list.length > 1 ? i + 1 : null, label: PHASE_LABEL[p.key], time, head, groups,
+      evolution: notes.evolution, map: notes.map, other: notes.other, economy: p.economy.length > 0, balls,
+    }
   })
 })
 /** La build finale come fase (piano senza fasi). */
@@ -247,22 +279,64 @@ const summary = (b: Build) => {
           <p v-for="line in PHASE_HELP" :key="line">{{ line }}</p>
           <p v-if="objective === 'speed'">{{ PHASE_HELP_SPEED }}</p>
         </Modal>
-        <section v-for="ph in phases" :key="ph.key" class="build-section">
-          <h3 class="build-section__title">
-            <ul class="tag-list">
-              <li class="tag">{{ ph.label }}</li>
-              <li v-if="ph.economy" class="tag">economia</li>
+        <section v-for="ph in phases" :key="ph.key" class="build-section phase">
+          <header class="phase__head">
+            <h3 class="phase__title">
+              <span v-if="ph.num" class="phase__num" aria-hidden="true">{{ ph.num }}</span>
+              <span class="tag phase__label">{{ ph.label }}</span>
+              <span v-if="ph.economy" class="tag">economia</span>
+            </h3>
+            <p v-if="ph.time" class="phase-time">{{ ph.time }}</p>
+            <ul v-if="ph.head.length" class="phase__facts">
+              <li v-for="h in ph.head" :key="h">{{ h }}</li>
             </ul>
-          </h3>
-          <p v-if="ph.time" class="phase-time">{{ ph.time }}</p>
-          <p v-if="ph.head" class="hint">{{ ph.head }}</p>
-          <ul class="card-grid">
-            <li v-for="g in ph.groups" :key="g.title" class="info-card">
-              <span class="info-card__name">{{ g.title }}</span>
-              <span class="info-card__desc">{{ g.text }}</span>
+            <p v-for="t in ph.other" :key="t" class="hint phase__note">{{ t }}</p>
+          </header>
+
+          <h4 class="phase__sub">La build della fase</h4>
+          <ul class="phase-grid">
+            <li v-for="g in ph.groups" :key="g.title" class="info-card phase-card">
+              <div class="phase-card__head">
+                <span class="info-card__name">{{ g.title }}</span>
+                <span v-if="g.rows.length && !g.meta" class="phase-card__n">{{ g.rows.length }}</span>
+              </div>
+              <p v-if="g.meta" class="phase-card__meta">{{ g.meta }}</p>
+              <ul v-if="g.rows.length" class="phase-list">
+                <li v-for="row in g.rows" :key="row.key" class="phase-row" :class="{ 'phase-row--new': row.isNew }">
+                  <span class="phase-row__name">{{ row.label }}</span>
+                  <span v-if="row.tag" class="phase-row__tag">{{ row.tag }}</span>
+                  <span v-if="row.badge" class="phase-row__badge">{{ row.badge }}</span>
+                  <span v-if="row.isNew" class="phase-row__new">nuovo</span>
+                </li>
+              </ul>
+              <p v-if="g.extra" class="phase-card__extra"><strong>{{ g.extra.title }}:</strong> {{ g.extra.text }}</p>
+              <p v-for="t in g.notes" :key="t" class="phase-card__note">{{ t }}</p>
             </li>
           </ul>
-          <p v-for="n in ph.notes" :key="n" class="hint">{{ n }}</p>
+
+          <template v-if="ph.evolution.length || ph.map.length">
+            <h4 class="phase__sub">Durante la fase</h4>
+            <ul class="phase-grid phase-grid--flow">
+              <li v-if="ph.evolution.length" class="info-card phase-card">
+                <div class="phase-card__head"><span class="info-card__name">Evoluzione</span></div>
+                <ul class="phase-list">
+                  <li v-for="t in ph.evolution" :key="t" class="phase-row"><span class="phase-row__name phase-row__name--plain">{{ t }}</span></li>
+                </ul>
+              </li>
+              <li v-if="ph.map.length" class="info-card phase-card phase-card--map">
+                <div class="phase-card__head">
+                  <span class="info-card__name">Elementi della mappa</span>
+                  <span class="phase-card__n">{{ ph.map.length }}</span>
+                </div>
+                <dl class="phase-map">
+                  <div v-for="m in ph.map" :key="m.name" class="phase-map__row">
+                    <dt>{{ m.name }}</dt>
+                    <dd>{{ m.action }}</dd>
+                  </div>
+                </dl>
+              </li>
+            </ul>
+          </template>
         </section>
       </Panel>
 
