@@ -45,6 +45,8 @@ const list = computed<Row[]>(() => {
   return rows.filter(r => monByKey.value.has(r.key))
     .map((r, i) => ({ ...r, pos: i + 1, mon: monByKey.value.get(r.key)!, gap: Math.expm1(r.score - best) }))
 })
+/** La difficoltà manca dalla classifica (il ricalcolo la scrive livello per livello): è ancora in calcolo. */
+const pending = computed(() => !!map.value && !!props.rankings && !props.rankings.maps[map.value]?.[String(tier.value)])
 const go = (e: Row) => props.store.showBuild(e.mon.key, objective.value, map.value, tier.value, e.build, { start: e.start, noRun: e.noRun })
 
 /** Filtro per nome: i Pokémon della classifica che corrispondono (stessa ricerca della scelta del Pokémon). */
@@ -122,7 +124,8 @@ const rest = computed(() => list.value.slice(PODIUM))
           </ol>
         </details>
       </template>
-      <p v-if="!list.length" class="empty">Nessun Pokémon in classifica per questa scelta.</p>
+      <p v-if="pending" class="empty">La classifica di questa difficoltà è in calcolo: arriva con il prossimo aggiornamento.</p>
+      <p v-else-if="!list.length" class="empty">Nessun Pokémon in classifica per questa scelta.</p>
     </template>
   </div>
 </template>

@@ -850,7 +850,7 @@ describe('classifica', () => {
     await byText(w, '.segmented__btn', 'KO').trigger('click')
     await byText(w, '.segmented__btn', 'Difficile').trigger('click')
     expect(w.findAll('.rank-card')).toHaveLength(0)
-    expect(w.text()).toContain('Nessun Pokémon in classifica')
+    expect(w.text()).toContain('La classifica di questa difficoltà è in calcolo')
     await byText(w, '.segmented__btn', 'Incubo').trigger('click')
     expect(w.findAll('.rank-card').map(c => c.text())).toEqual([expect.stringContaining('Machop')])
     await byText(w, '.rank-card button', 'Vedi la build').trigger('click')
