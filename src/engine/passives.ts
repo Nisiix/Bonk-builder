@@ -11,9 +11,11 @@
  * - «chi ti tocca»: i contatti arrivano al ritmo dei colpi ricevuti (1 / invulnerabilità dopo un colpo), divisi
  *   tra i nemici intorno;
  * - un moltiplicatore che vale per una parte del tempo conta con quella parte (es. 4 s ogni 8 s → metà);
- * - gli effetti legati a muoversi, saltare, scivolare, stare fermi, alla posizione dei nemici o al meteo restano
- *   fuori (data/passive-runtime.ts, `rest`).
+ * - i bonus col meteo contano con la quota di tempo di quel meteo sulla mappa (weather.ts);
+ * - gli effetti legati a muoversi, saltare, scivolare, stare fermi o alla posizione dei nemici restano fuori
+ *   (data/passive-runtime.ts, `rest`).
  */
+import { expectedMul, shareOf, type WeatherShares } from './weather'
 import type { MoveClass, Mon, PkType, StatBlock } from './types'
 import type { MovePart, Rescue } from './runtime'
 
@@ -35,6 +37,9 @@ export interface PassiveEnv {
   contactRate: number
   /** Velocità di movimento senza strumenti (per i bonus «per velocità in più»). */
   baseMoveSpeed: number
+  /** Quote di meteo della partita (weather.ts) e mappa: per i bonus col meteo, come valore atteso. */
+  weather?: WeatherShares
+  map?: string
 }
 
 /** Colpo periodico: danno per colpo, colpi al secondo, bersagli (`n` più vicini, null = area), colpisce il jefe. */
@@ -102,7 +107,7 @@ export const PASSIVE_KEYS: ReadonlySet<string> = new Set([
   'motor-drive', 'spiral-shell', 'genome', 'lookout', 'star-swarm', 'spider-silk', 'abyssal-lure', 'bubble-guard',
   'wail', 'puff-spikes', 'horn-toss', 'reef', 'suction-aim', 'delivery', 'wave-rider', 'illusion-antlers', 'spin-top',
   'moomoo-milk', 'rainbow-phoenix', 'pichu-surge', 'star-dust', 'balloon-bounce', 'apprentice', 'sweet-smooch',
-  'tantrum', 'tinted-lens',
+  'tantrum', 'tinted-lens', 'swift-swim', 'solar-power', 'cotton-drift', 'truffle-snout',
 ])
 
 /** Mosse «patada», «puño» e «hueso» (gioco: per nome della mossa). */
@@ -132,6 +137,8 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
   const parts = (f: (p: MovePart) => boolean, k: number) => { const prev = fx.partMul; fx.partMul = p => (prev ? prev(p) : 1) * (f(p) ? k : 1) }
   const maxHp = Math.max(0, e.s.maxHp)
   const species = e.mon.key
+  /** Quota di tempo col meteo (senza dati: sereno). */
+  const sky = (...w: Parameters<typeof shareOf>[1][]) => (e.weather ? shareOf(e.weather, ...w) : 0)
 
   switch (key) {
     case 'calming-aroma':
@@ -163,8 +170,9 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       tick(4, 1, 4, 'steel', 'physical', { n: 1, times: 5, boss: false })
       break
     case 'chlorophyll':
-      // ogni 6 s nube di polline di 4,5 m che avvelena (danno del colpo periodico, tipo Planta)
+      // ogni 6 s nube di polline di 4,5 m che avvelena (danno del colpo periodico, tipo Planta); col sole ×1,2 danno
       tick(3, 0.6, 6, 'grass', 'special', { status: 'poison', chance: 1 })
+      mul(expectedMul(sky('sun'), 1.2))
       break
     case 'regenerator':
       // ogni 5 s le liane enraizzano e colpiscono i 4 più vicini; gli enraizzati ricevono ×1,12
@@ -179,11 +187,15 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       // ogni 6 s anello di fiamme di 6 m che brucia (90%)
       tick(6, 1.5, 6, 'fire', 'special', { status: 'burn', chance: 0.9 })
       break
-    case 'sand-jet':
-      // aura di sabbia (6 m) che colpisce ogni 0,6 s; attacchi di Roca ×1,15
+    case 'sand-jet': {
+      // aura di sabbia (6 m) che colpisce ogni 0,6 s; attacchi di Roca ×1,15. Con la tempesta di sabbia l'aura è
+      // ×1,3 più larga (bersagli ×1,3, ipotesi come l'area) e fa ×2 danno: valore atteso sulla quota di sabbia.
       tick(1.5, 0.35, 0.6, 'rock', 'special')
+      const t = fx.ticks[fx.ticks.length - 1]!
+      t.v *= expectedMul(sky('sand'), 2 * 1.3)
       parts(p => p.type === 'rock', 1.15)
       break
+    }
     case 'download':
       // ogni 8 s, 2,5 s di critici sicuri
       fx.critTime = 2.5 / 8
@@ -287,8 +299,9 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       fx.pinch = { below: 0.4, mul: 1.35 }
       break
     case 'sea-guardian':
-      // ogni 7 s un vortice di 5 m sul gruppo più denso: bagna e colpisce
+      // ogni 7 s un vortice di 5 m sul gruppo più denso: bagna e colpisce; con un meteo (non sereno) Meteorobola ×1,4
       tick(5, 1.3, 7, 'water', 'special', { status: 'wet', chance: 1 })
+      parts(p => p.key === 'weather-ball', expectedMul(1 - sky('clear'), 1.4))
       break
     case 'alphabet': {
       // una lettera ogni 5 livelli (al più 28): ×(1 + 0,015 per lettera); le lettere colpiscono girando (ogni 0,5 s)
@@ -330,8 +343,9 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       proc('curse', 1, 3, { n: 3 })
       break
     case 'slimy-skin':
-      // il primo colpo ogni 6 s ridotto del 60%
+      // il primo colpo ogni 6 s ridotto del 60%; con la pioggia ×1,2 danno
       fx.cuts.push({ every: 6, frac: 0.6 })
+      mul(expectedMul(sky('rain'), 1.2))
       break
     case 'ill-omen':
       // ogni 6 s il nemico più forte maledetto 5 s: ×1,3 (il jefe)
@@ -528,7 +542,27 @@ export function passiveFx(key: string, e: PassiveEnv): PassiveFx {
       mul(1 + 0.25 * 0.3)
       break
     case 'tinted-lens':
-      // i colpi poco efficaci fanno danno normale: nel contesto del danno (objectives.ts, DpsCtx.tinted)
+      // i colpi poco efficaci fanno danno normale: nel contesto del danno (objectives.ts, DpsCtx.tinted); con la nebbia ×1,15
+      mul(expectedMul(sky('fog'), 1.15))
+      break
+    case 'swift-swim': {
+      // con la pioggia ×1,2 danno; senza, ×1,2 contro i nemici bagnati
+      const rain = sky('rain')
+      mul(expectedMul(rain, 1.2))
+      fx.byStatus = u => 1 + 0.2 * (1 - rain) * (u.wet ?? 0)
+      break
+    }
+    case 'solar-power':
+      // col sole ×1,3 ai colpi speciali
+      parts(p => p.cls === 'special', expectedMul(sky('sun'), 1.3))
+      break
+    case 'cotton-drift':
+      // col sole ×1,15 danno
+      mul(expectedMul(sky('sun'), 1.15))
+      break
+    case 'truffle-snout':
+      // con la grandine o nel Ghiacciaio ×1,2 danno
+      mul(e.map === 'glacier' ? 1.2 : expectedMul(sky('hail'), 1.2))
       break
   }
   return fx

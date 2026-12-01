@@ -268,7 +268,7 @@ describe('passive e mod per specie', () => {
     expect(r.typeBoost).toEqual({ grass: expect.closeTo(0.1) })
     expect(r.unmodeled).toContainEqual({ source: 'overgrow-x', reason: expect.stringMatching(/runtime/) })
   })
-  test('mod per specie nel gruppo della passiva; con passiva diversa non valgono; pioggia non valutata', () => {
+  test('mod per specie nel gruppo della passiva; con passiva diversa non valgono; con la pioggia: quota della mappa', () => {
     const r = collectEffects(buildWith({ monKey: 'machop' }), data)
     expect(r.groups[1]).toEqual([{ stat: 'physical', mul: 1.1 }])
     const d = { ...data, speciesExtras: [
@@ -277,7 +277,11 @@ describe('passive e mod per specie', () => {
     ] }
     const rb = collectEffects(buildWith({ monKey: 'bulbasaur' }), d)
     expect(rb.groups[1]).toEqual([{ stat: 'regen', add: 0.3 }, { stat: 'healing', mul: 1.2 }])
-    expect(rb.unmodeled).toContainEqual({ source: 'photosynthesis', reason: 'bonus con la pioggia non valutato' })
+    expect(rb.unmodeled.some(u => u.source === 'photosynthesis')).toBe(false)
+    // mappa con la pioggia in 1 zona su 3: ×1,3 → ×1,1 atteso
+    const md = { ...d, maps: [{ ...data.maps![0]!, key: 'rainy', weather: ['clear', 'clear', 'rain'] }] }
+    const rr = collectEffects(buildWith({ monKey: 'bulbasaur', map: 'rainy' }), md)
+    expect(rr.groups[1]).toContainEqual({ stat: 'damage', mul: expect.closeTo(1.1, 6) })
   })
 })
 

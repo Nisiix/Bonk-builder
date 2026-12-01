@@ -1,4 +1,5 @@
 import { FUSION_LEVEL, MOVE_LEVEL } from './stats'
+import { weatherTypeMul, type WeatherShares } from './weather'
 import type { FusionDef, GameData, MoveClass, MoveDef, PkType, StatBlock, UpgradeStat } from './types'
 
 /**
@@ -104,6 +105,8 @@ export interface DpsCtx {
   archetypes?: GameData['archetypes']
   /** Bersaglio singolo (boss): le copie delle fusioni che si ripetono vanno ad altri bersagli e non contano. */
   single?: boolean
+  /** Quote di meteo della partita (weather.ts): ×1,3 / ×0,75 ai tipi favoriti / sfavoriti, come valore atteso. */
+  weather?: WeatherShares
 }
 
 /** Valore della tabella dei tipi come lo usa il gioco (vedi TYPE_CHART_CONVERSION). */
@@ -287,8 +290,15 @@ function mixSplit(attack: PkType, mix: EnemyMix[], chart: GameData['typeChart'],
   return v
 }
 
-/** Efficacia del tipo d'attacco contro i bersagli del contesto (con `superEffective` sui colpi superefficaci). */
+/**
+ * Efficacia del tipo d'attacco contro i bersagli del contesto (con `superEffective` sui colpi superefficaci), per
+ * il moltiplicatore atteso del meteo sul tipo (gioco: si applica a tutti i colpi del giocatore).
+ */
 function effectiveness(type: PkType, s: StatBlock, ctx: DpsCtx): number {
+  return chartEffectiveness(type, s, ctx) * (ctx.weather ? weatherTypeMul(ctx.weather, type) : 1)
+}
+
+function chartEffectiveness(type: PkType, s: StatBlock, ctx: DpsCtx): number {
   if (ctx.enemyMix) {
     const [lo, hi] = mixSplit(type, ctx.enemyMix, ctx.typeChart, ctx.tinted)
     return lo + hi * s.superEffective
@@ -373,6 +383,12 @@ export function fusionCooldown(f: FusionDef, s: StatBlock, mods: Readonly<MoveMo
  * fino a 2 copie al 70% verso ALTRI bersagli, contate solo contro più nemici (non con `ctx.single`).
  * Non contati: i livelli oltre ★5 (Estuche MT).
  */
+/** Quota di tempo in cui l'effetto di una mossa resta attivo (durata / ricarica, al più 1): mosse di clima e potenziamenti. */
+export function moveUptime(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
+  const sh = moveShape(m, s, ctx)
+  return sh.cd > 0 ? Math.min(1, sh.dur / sh.cd) : 1
+}
+
 export function fusionDps(f: FusionDef, a: MoveDef, b: MoveDef, s: StatBlock, ctx: DpsCtx, stars = FUSION_LEVEL): number {
   const { type, cls } = fusionTypeCls(f, a, b)
   const level = ctx.moveLevel ?? MOVE_LEVEL

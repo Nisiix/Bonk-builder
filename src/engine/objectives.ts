@@ -3,7 +3,7 @@ import { applyModGroups, applyTypeBoost, baseStatsFor, collectEffects, finalizeS
 import type { Unmodeled } from './effects'
 import {
   ARCH_DPS_ESTIMATED, ARCH_UNMODELED, ARCH_UNMODELED_REASON, ARMOR_IS_ESTIMATED, FUSION_IS_ESTIMATED, FUSION_MAX_STARS,
-  armorReduction, damageTakenFraction, fusionCooldown, fusionDps, fusionHitsPerSec, fusionMods, fusionTypeCls, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods,
+  armorReduction, damageTakenFraction, fusionCooldown, fusionDps, fusionHitsPerSec, fusionMods, fusionTypeCls, hitsPerUse, incomingTypeFactor, moveCooldown, moveDps, moveMods, moveUptime,
   resolveFusion,
 } from './combat'
 import type { DpsCtx, EnemyMix } from './combat'
@@ -19,6 +19,7 @@ import { economyEstimate, economyParts, endlessLevel } from './economy'
 import type { EconomyParts } from './economy'
 import type { EconomyEstimate } from './economy'
 import { MOVE_LEVEL } from './stats'
+import { mapWeather, WEATHER_MOVES, weatherMovesOf, withWeatherMove } from './weather'
 import type { Build, FusionDef, GameData, MoveDef, Objective, StatBlock } from './types'
 
 export interface ScoreBreakdown {
@@ -194,7 +195,7 @@ export function validUnions(build: Build, data: GameData, unmodeled: Unmodeled[]
 }
 
 /**
- * Effetti e statistiche dipendono solo da Pokémon, livello, Laboratorio, strumenti, Reliquie, vitamine e
+ * Effetti e statistiche dipendono solo da Pokémon, livello, Laboratorio, strumenti, Reliquie, vitamine, mappa (meteo) e
  * obiettivo (non da mosse, livelli delle mosse, Unioni o ★): l'ottimizzatore ne valuta molte varianti con gli
  * stessi, quindi si tengono in memoria (per dati di gioco, al più STATS_CACHE_MAX voci).
  */
@@ -208,7 +209,7 @@ function effectsAndStats(build: Build, data: GameData, objective: Objective, mon
   const vits = Object.keys(build.vitamins).sort().map(k => `${k}*${build.vitamins[k]}`).join(',')
   const bl = build.blessings?.length ? JSON.stringify(build.blessings) : ''
   const mp = build.mapPicks?.length ? JSON.stringify(build.mapPicks) : ''
-  const key = `${build.monKey}|${build.level}|${build.labMax ? 1 : 0}|${objective}|${items}|${build.relics.join(',')}|${vits}|${bl}|${mp}`
+  const key = `${build.monKey}|${build.map ?? ''}|${build.level}|${build.labMax ? 1 : 0}|${objective}|${items}|${build.relics.join(',')}|${vits}|${bl}|${mp}`
   const hit = cache.get(key)
   if (hit) return hit
   const effects = collectEffects(build, data, objective)
@@ -235,6 +236,12 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
   if (build.map && !mix) unmodeled.push({ source: build.map, reason: 'mappa sconosciuta nei dati di gioco: nemico neutro' })
   const bosses = build.map ? bossMixOf(data, build.map) ?? mix : null
   const base: DpsCtx = { typeChart: data.typeChart, monTypes: mon.types, adaptability: mon.passive === 'adaptability', tinted: mon.passive === 'tinted-lens', ...(data.archetypes ? { archetypes: data.archetypes } : {}) }
+  // Meteo (weather.ts): quote della mappa, più le mosse di clima per la loro durata / ricarica (stima).
+  let weather = mapWeather(data, build, mon)
+  for (const { move, w } of weatherMovesOf(build.moves.map(k => ix.moves.get(k)))) {
+    weather = withWeatherMove(weather, w, moveUptime(move, stats, { ...base, moveLevel: moveLevelOf(build, move.key) }))
+  }
+  base.weather = weather
   const mobCtx: DpsCtx = { ...base, ...(mix ? { enemyMix: mix } : {}) }
   const bossCtx: DpsCtx = { ...base, ...(bosses ? { enemyMix: bosses } : {}), dmgMul: stats.eliteDamage, single: true }
   const est = (k: string) => { if (!estimatedSources.includes(k)) estimatedSources.push(k) }
@@ -254,6 +261,7 @@ function compute(build: Build, data: GameData, objective: Objective, guide: Deat
     const m = ix.moves.get(k)
     if (!m) { unmodeled.push({ source: k, reason: 'mossa sconosciuta nei dati di gioco: non valutata' }); continue }
     if (fused.has(k)) continue
+    if (m.arch === 'weather' && WEATHER_MOVES[m.key]) { est(k); continue }
     if (ARCH_UNMODELED.has(m.arch)) { unmodeled.push({ source: k, reason: ARCH_UNMODELED_REASON[m.arch] ?? 'effetto della mossa non valutato' }); continue }
     if (ARCH_DPS_ESTIMATED.has(m.arch)) est(k)
     upgrades(m.arch, k)

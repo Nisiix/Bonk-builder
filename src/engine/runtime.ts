@@ -208,7 +208,7 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
     for (const p of parts) { h0 += p.hits; m0 += p.mob; c0 += p.clear }
     pfx = passiveFx(mon.passive, {
       mon, L, zoneMul, s, area, targets: m0 > 0 ? c0 / m0 : area, hits: h0, parts, contactRate: 1 / Math.max(1e-3, hitIfr),
-      baseMoveSpeed: baseStatsFor(build, data, mon).moveSpeed,
+      baseMoveSpeed: baseStatsFor(build, data, mon).moveSpeed, ...(mob.weather ? { weather: mob.weather } : {}), ...(build.map ? { map: build.map } : {}),
     })
     const f = pfx.partMul
     if (f) parts = parts.map(p => { const k = f(p); return k === 1 ? p : { ...p, mob: p.mob * k, boss: p.boss * k, clear: p.clear * k } })

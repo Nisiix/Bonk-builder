@@ -1,3 +1,4 @@
+import { mapWeather, scaleMod, shareOf, weatherPassiveMods } from './weather'
 import { BLESSINGS, PORYGON, PROJECTILES_DOUBLE_AT } from '../../data/blessings'
 import { MAP_SOURCE, domeZones, mapModsOf, repeatMod, resolveBuild } from './mapmods'
 import { giftsOf } from './randomitems'
@@ -216,7 +217,6 @@ const REASON_RELIC_PASSIVE = 'passiva della reliquia non modellata'
 const REASON_NO_EFFECTS = 'Reliquia senza effetti noti: non valutata'
 const REASON_UNKNOWN = 'chiave sconosciuta nei dati di gioco'
 const REASON_PASSIVE_RUNTIME = 'effetti a runtime della passiva (condizioni, colpi, schivate…) non modellati'
-const REASON_RAIN = 'bonus con la pioggia non valutato'
 const REASON_DICE = 'Dado Trucado: statistica a caso, non valutata'
 
 const specialByKey = new Map(specialEffects.map(e => [e.key, e]))
@@ -402,11 +402,13 @@ export function collectEffects(build: Build, data: GameData, objective?: Objecti
     else {
       // Gruppo della passiva (gioco): i suoi mods più quelli legati alla specie (forme di Johto, passiva + specie).
       const extras = (ix.extras.get(mon.key) ?? []).filter(e => !e.passive || e.passive === passive.key)
-      const mods = [...passive.mods, ...extras.flatMap(e => e.mods)]
+      // col meteo (weather.ts): mod attesi sulle quote della mappa; i mod per specie «con la pioggia» idem
+      const sky = mapWeather(data, build, mon)
+      const mods = [...passive.mods, ...extras.flatMap(e => e.mods), ...weatherPassiveMods(passive.key, sky),
+        ...(shareOf(sky, 'rain') > 0 ? extras.flatMap(e => (e.rain ?? []).map(m => scaleMod(m, shareOf(sky, 'rain')))) : [])]
       // effetti a runtime della passiva: data/passive-runtime.ts (valutati in passives.ts)
       const classified = runtime(passive.key, PASSIVE_RUNTIME)
       sources.push({ key: passive.key, copies: 1, mods, unmodeledReason: classified ? null : passiveReason(passive), group: 1 })
-      if (extras.some(e => e.rain?.length)) unmodeled.push({ source: passive.key, reason: REASON_RAIN })
       for (const t of Object.keys(passive.typeBoost ?? {}) as PkType[]) typeBoost[t] = (typeBoost[t] ?? 0) + (passive.typeBoost![t] ?? 0)
       if (passive.dmgTaken !== undefined) dmgTaken *= passive.dmgTaken
     }
