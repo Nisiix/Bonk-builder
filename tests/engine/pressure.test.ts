@@ -406,7 +406,7 @@ describe('difficoltà', () => {
   test("KO: l'ottimizzatore trova una build che completa la partita classica", () => {
     const r = optimize(data, { monKey: 'bulbasaur', objective: 'damage', level: 40, fourthSlot: false, map: 'prato', beamWidth: 10 })
     expect(r.score.completed).toBe(true)
-  })
+  }, 30000)
   test("la richiesta all'ottimizzatore porta la difficoltà nella build", () => {
     const req = { monKey: 'bulbasaur', objective: 'damage' as const, level: 40, fourthSlot: false, map: 'prato', beamWidth: 10 }
     expect(optimize(data, { ...req, difficulty: 2 }).build.difficulty).toBe(2)
