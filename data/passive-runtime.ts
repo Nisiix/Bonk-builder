@@ -6,32 +6,34 @@
  */
 import type { RuntimeClass } from './runtime-effects'
 
-const MOVE = 'dipende da quanto corri o ti muovi, non simulato'
 const JUMP = 'salti, planate e scivolate non sono simulati'
 const STILL = 'dipende da quando stai fermo, non simulato'
-const WEATHER = 'bonus col meteo (sole, pioggia, sabbia, neve, nebbia) non valutato'
-const POSITION = 'dipende dalla posizione dei nemici rispetto a te, non simulata'
+/** Ipotesi del motore per gli effetti di corsa (src/engine/passives.ts MOVING_SHARE). */
+const MOVING = 'ipotesi: in movimento il 90% del tempo'
+const STILL_SHARE = 'ipotesi: fermo il 10% del tempo'
+const PATCH = 'ipotesi: un nemico ci passa sopra 1 s'
+const AHEAD = 'ipotesi: davanti trovi i nemici al ritmo dei contatti'
 const PICKUPS = 'bacche, caramelle e oggetti raccolti nella mappa non simulati'
 
 export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   adaptability: { kind: 'modelled', note: 'STAB ×1,5625 (anche Normale): nel calcolo del danno' },
-  'tinted-lens': { kind: 'modelled', note: 'i colpi poco efficaci fanno danno normale: nel calcolo del danno', rest: WEATHER },
+  'tinted-lens': { kind: 'estimate', note: 'i colpi poco efficaci fanno danno normale: nel calcolo del danno; con la nebbia ×1,15 (quota di nebbia della mappa)' },
   'calming-aroma': { kind: 'estimate', note: 'ogni 4 s incanta i vicini 3 s (−40% danno) e cura 1% per nemico (al più 6%, ipotesi: almeno 6 vicini)' },
   'heat-haze': { kind: 'estimate', note: 'ogni 6 s onda di calore che brucia; Fuoco ×1,04 per bruciato vicino (al più ×1,24)' },
   'brute-jaws': { kind: 'estimate', note: 'nessuno stato dai tuoi colpi salvo Mojado' },
   'rock-head': { kind: 'estimate', note: 'Embestidas ×1,3; ogni 6 s rocce sui 3 più vicini (stordiscono 50%)' },
   'steel-plumage': { kind: 'estimate', note: 'ogni 4 s una piuma che taglia chi la calpesta (ipotesi: un nemico ci passa 1 s)' },
-  chlorophyll: { kind: 'estimate', note: 'ogni 6 s nube di polline che avvelena', rest: WEATHER },
+  chlorophyll: { kind: 'estimate', note: 'ogni 6 s nube di polline che avvelena; col sole ×1,2 danno e ×1,3 velocità (quota di sole della mappa)' },
   regenerator: { kind: 'estimate', note: 'ogni 5 s liane sui 4 più vicini (enraizzano); enraizzati ×1,12' },
   'second-head': { kind: 'estimate', note: 'ogni 2 s un morso al più vicino', rest: 'immunità al sonno non valutata' },
   'flame-pressure': { kind: 'estimate', note: 'ogni 6 s anello di fiamme che brucia (90%)' },
-  'sand-jet': { kind: 'estimate', note: 'aura di sabbia (un colpo ogni 0,6 s); attacchi Roca ×1,15', rest: WEATHER },
+  'sand-jet': { kind: 'estimate', note: 'aura di sabbia (un colpo ogni 0,6 s); attacchi Roca ×1,15; con la tempesta di sabbia aura ×1,3 e danno ×2 (quota di sabbia della mappa)' },
   download: { kind: 'estimate', note: 'ogni 8 s, 2,5 s di critici sicuri' },
   'loyal-guard': { kind: 'estimate', note: 'ogni 3 s i vicini fanno −40% danno e ricevono ×1,15 (ipotesi: fino all\'impulso dopo)' },
   'pickpocket': { kind: 'estimate', note: 'i critici congelano (20%)', rest: 'oro rubato e velocità dopo una baja non valutati' },
   'hyper-cutter': { kind: 'estimate', note: 'Golpes ×1,2; ogni 5.º colpo (Kingler 4.º) ×2,4 che stordisce' },
   'limber-kicks': { kind: 'estimate', note: 'patadas ×1,2; ogni 3 s patada giratoria intorno', rest: 'danno ×1,5 in aria non valutato' },
-  'time-eye': { kind: 'estimate', note: 'ogni 4 s un raggio psichico sull\'orda (confonde 25%)', rest: `×1,2 da fermo: ${STILL}` },
+  'time-eye': { kind: 'estimate', note: `ogni 4 s un raggio psichico sull'orda (confonde 25%); da fermo ×1,2 danno (${STILL_SHARE})` },
   tailwind: { kind: 'estimate', note: '×1,01 per ogni 2% di velocità in più (al più ×1,25)' },
   'frost-kiss': { kind: 'estimate', note: 'chi ti tocca resta incantato; colpire un incantato lo raffredda (50%)' },
   'natural-cure': { kind: 'estimate', note: 'ogni 10 s un uovo che cura il 10% (ipotesi: lo raccogli)' },
@@ -50,7 +52,7 @@ export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   'north-wind': { kind: 'estimate', note: 'ogni 5 s cura il 2% e bagna i vicini' },
   'skill-link': { kind: 'estimate', note: '×1,05 per proiettile (al più ×1,3)' },
   'bone-keeper': { kind: 'estimate', note: 'attacchi d\'osso ×1,2; sotto il 40% dei PS ×1,35' },
-  'sea-guardian': { kind: 'estimate', note: 'ogni 7 s un vortice che bagna e colpisce', rest: WEATHER },
+  'sea-guardian': { kind: 'estimate', note: 'ogni 7 s un vortice che bagna e colpisce; con un meteo Meteorobola ×1,4', rest: 'stato in più di Meteorobola col meteo e Remolino che spinge non valutati' },
   alphabet: { kind: 'estimate', note: 'una lettera ogni 5 livelli: ×1,015 ciascuna e colpi in orbita', rest: 'Poder Oculto doppio con 28 lettere non valutato' },
   pendulum: { kind: 'estimate', note: 'ogni 5 s addormenta i 4 più vicini; ogni addormentato vicino cura 0,5% al secondo (al più 5)' },
   aftermath: { kind: 'estimate', note: 'ogni baja: 12% (Electrode 20%) di esplosione che paralizza' },
@@ -59,7 +61,7 @@ export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   'ice-body': { kind: 'estimate', note: 'ogni 4 s schegge di ghiaccio che raffreddano' },
   'tail-hand': { kind: 'estimate', note: '+20% velocità d\'attacco su Golpes e Ráfagas', rest: 'furti di bacche e ₽ non valutati' },
   'long-tongue': { kind: 'estimate', note: 'ogni 3 s prende i 3 più vicini: paralizza e maledice' },
-  'slimy-skin': { kind: 'estimate', note: 'il primo colpo ogni 6 s −60%', rest: `cura dai colpi d'Acqua non valutata; ${WEATHER}` },
+  'slimy-skin': { kind: 'estimate', note: 'il primo colpo ogni 6 s −60%; con la pioggia ×1,2 danno', rest: 'cura dai colpi d\'Acqua non valutata' },
   'ill-omen': { kind: 'estimate', note: 'ogni 6 s il più forte maledetto 5 s (×1,3)', rest: 'oro dei maledetti non valutato' },
   'twin-heads': { kind: 'estimate', note: 'ogni attacco 25% (Dodrio 35%) di ripetersi' },
   'magnet-pull': { kind: 'estimate', note: 'ogni 4 s paralizza (40%); Magneton e Magnezone anche danno' },
@@ -93,9 +95,9 @@ export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   'puff-spikes': { kind: 'estimate', note: 'ogni 6 s dodici aculei che avvelenano', rest: 'Reserva ed Escupir non valutati' },
   'horn-toss': { kind: 'estimate', note: '×1,25 contro Alfa e jefes; ogni 4 s un Golpe lancia in aria (danno all\'atterraggio)' },
   reef: { kind: 'estimate', note: '1% dei PS al secondo; coralli che sparano gemme' },
-  'suction-aim': { kind: 'estimate', note: 'Octillery: ogni 5 s una ventosa enraizza', rest: `×1,2 oltre 8 m: ${POSITION}` },
+  'suction-aim': { kind: 'estimate', note: '×1,2 ai nemici oltre 8 m (ipotesi: orda uniforme intorno a te, nella portata di ogni mossa); Octillery: ogni 5 s una ventosa enraizza' },
   delivery: { kind: 'estimate', note: 'ogni 12 s un regalo: 75% esplode, 25% cura il 10%' },
-  'wave-rider': { kind: 'estimate', note: 'un Remoraid spara ogni 1,5 s', rest: WEATHER },
+  'wave-rider': { kind: 'estimate', note: 'un Remoraid spara ogni 1,5 s; con la pioggia +25% velocità' },
   'illusion-antlers': { kind: 'estimate', note: 'ogni 6 s due copie esplodono confondendo', rest: 'copie che attirano i nemici non valutate' },
   'spin-top': { kind: 'estimate', note: 'Giros ×1,25', rest: 'proiettili deviati non valutati (i nemici a distanza non sono simulati)' },
   'moomoo-milk': { kind: 'estimate', note: 'ogni 15 s una bottiglia che cura il 15% (ipotesi: la raccogli)', rest: 'danno ricevuto da Fuoco e Ghiaccio ×0,75 e mosse proprie non valutati' },
@@ -107,27 +109,28 @@ export const PASSIVE_RUNTIME: Readonly<Record<string, RuntimeClass>> = {
   'sweet-smooch': { kind: 'estimate', note: 'ogni 5 s un bacio incanta il più vicino; incantati ×1,25' },
   tantrum: { kind: 'estimate', note: 'ogni 10 s brucia intorno e ×1,25 per 3 s' },
   // ── Non valutate ──
-  'magma-armor': { kind: 'unmodeled', note: 'scia di lava che brucia', reason: MOVE },
-  'blazing-hooves': { kind: 'unmodeled', note: 'impronte di fuoco', reason: MOVE },
-  'mud-trail': { kind: 'unmodeled', note: 'scia di fango', reason: MOVE },
-  'rhino-charge': { kind: 'unmodeled', note: 'correndo travolgi e ricevi ×0,75', reason: MOVE },
-  stampede: { kind: 'unmodeled', note: 'correndo carichi chi hai davanti', reason: MOVE },
-  'thunder-beast': { kind: 'unmodeled', note: 'scia di fulmini correndo', reason: MOVE },
-  dynamo: { kind: 'unmodeled', note: 'scarica ogni 60 m percorsi', reason: MOVE },
+  'magma-armor': { kind: 'estimate', note: `correndo, scia di lava che brucia (${MOVING}; ${PATCH})`, rest: 'Armadura Ácida non valutata' },
+  'blazing-hooves': { kind: 'estimate', note: `correndo, impronte di fuoco più forti con più velocità (${MOVING}; ${PATCH})`, rest: '+10% velocità di Rapidash non valutato' },
+  'mud-trail': { kind: 'estimate', note: `correndo, scia di fango che enraizza (${MOVING}; ${PATCH})` },
+  'rhino-charge': { kind: 'estimate', note: `correndo travolgi chi hai davanti e ricevi ×0,75 danno (${MOVING}; ${AHEAD})` },
+  stampede: { kind: 'estimate', note: `correndo, ogni 0,5 s carichi chi hai davanti (${MOVING}; ${AHEAD})` },
+  'thunder-beast': { kind: 'estimate', note: `correndo, scia di fulmini che paralizza (${MOVING}; ${PATCH})` },
+  dynamo: { kind: 'estimate', note: `ogni 60 m percorsi una scarica su 4 nemici (${MOVING})` },
   burrower: { kind: 'unmodeled', note: 'scivolate sotto terra', reason: JUMP },
   'rolling-tusk': { kind: 'unmodeled', note: 'rotolando scivolando', reason: JUMP },
   'glide-sting': { kind: 'unmodeled', note: 'pungiglione atterrando', reason: JUMP },
   'ancient-wings': { kind: 'unmodeled', note: '×1,25 in aria', reason: JUMP },
-  'mimic-tree': { kind: 'unmodeled', note: 'fermo diventi un albero', reason: STILL },
-  'solar-power': { kind: 'unmodeled', note: 'col sole ×1,3 danno speciale', reason: WEATHER },
-  'cotton-drift': { kind: 'unmodeled', note: 'raffiche di velocità; col sole ×1,15', reason: WEATHER },
-  'truffle-snout': { kind: 'unmodeled', note: 'ogni 30 s dissotterra bacche o ₽; con la neve ×1,2', reason: `${PICKUPS}; ${WEATHER}` },
+  'mimic-tree': { kind: 'estimate', note: 'con la pioggia ×0,85 danno (quota di pioggia della mappa)', rest: `dopo 1,5 s fermo diventi un albero e il colpo dopo fa ×1,6 con critico: ${STILL}` },
+  'solar-power': { kind: 'estimate', note: 'col sole ×1,3 ai colpi speciali (quota di sole della mappa)', rest: 'col sole perdi l\'1% dei PS al secondo (fino al 20%): non valutato' },
+  'cotton-drift': { kind: 'estimate', note: 'raffiche di velocità (+30% per 3 s ogni 10 s, in media); col sole ×1,15 danno' },
+  'truffle-snout': { kind: 'estimate', note: 'con la grandine o nel Ghiacciaio ×1,2 danno', rest: `ogni 30 s dissotterra bacche o ₽: ${PICKUPS}` },
+  'swift-swim': { kind: 'estimate', note: 'con la pioggia ×1,2 danno e ×1,3 velocità; senza, ×1,2 contro i bagnati' },
   harvest: { kind: 'unmodeled', note: 'ogni 15 s una bacca', reason: PICKUPS },
   'berry-juice': { kind: 'unmodeled', note: 'ogni bacca mangiata +3% danno', reason: PICKUPS },
   headache: { kind: 'unmodeled', note: 'la jaqueca si carica e scoppia', reason: 'ritmo di carica della jaqueca non nei dati estratti' },
   oblivious: { kind: 'unmodeled', note: 'ogni 6 s sbadiglio che può addormentare', reason: 'probabilità del sonno non nei dati estratti' },
-  'time-travel': { kind: 'unmodeled', note: 'ogni 30 s torni ai PS di 5 s prima', reason: 'dipende dai PS di 5 s prima, non simulati' },
-  multiscale: { kind: 'unmodeled', note: 'a PS pieni −50% danno', reason: 'dipende da quando sei a PS pieni, non simulato' },
+  'time-travel': { kind: 'estimate', note: 'ogni 30 s torni ai PS di 5 s prima: perdendo PS, recuperi quanto perso in 5 s ogni 30 s (simulazione delle ondate)' },
+  multiscale: { kind: 'estimate', note: 'a PS pieni −50% danno: il primo colpo a PS pieni dimezzato, poi conta il tempo per tornare pieni (simulazione delle ondate)' },
   'shadow-tag': { kind: 'unmodeled', note: 'il kit si carica col danno', reason: 'carica del kit non simulata' },
   imposter: { kind: 'unmodeled', note: 'ogni 30 s copia i tipi del nemico vicino', reason: 'cambio di tipo non simulato' },
   canvas: { kind: 'unmodeled', note: 'ogni 6 s gli attacchi Normale cambiano tipo', reason: 'cambio di tipo non simulato' },

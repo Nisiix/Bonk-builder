@@ -466,7 +466,7 @@ function advance(r: Run, st: Step, dt: number, input: PressureInput, d: Director
   const near0 = Math.min(1, r.alive * free) * cut
   let extra = 0, ratio = 0, dyn = 1
   if (rt) {
-    dyn = dynMul(rt.dyn, { lambda: near0 * hitRate, killRate: r.killRate, kills: r.kills, hpFrac: r.hp / r.pool, eliteKills: r.zoneElite })
+    dyn = dynMul(rt.dyn, { lambda: near0 * hitRate, killRate: r.killRate, kills: r.kills, hpFrac: r.hp / r.pool, eliteKills: r.zoneElite, alive: r.alive })
     extra = rt.thorns * near0 * hitRate + rt.perDodge * Math.min(rt.dodgeCap, near0 * ev / cycle)
     // danno ad area per baja: ogni KO ne libera altri (serie geometrica, al più metà della vita per baja)
     ratio = Math.min(0.5, (rt.perKill + elite * rt.perKillElite) / Math.max(bodyHp, 1e-9))
@@ -493,7 +493,16 @@ function advance(r: Run, st: Step, dt: number, input: PressureInput, d: Director
   }
   const killRate = kills / dt
   const heal = Math.max(0, input.heal) * st.heal + (rt ? rt.perKillHeal * killRate * st.heal + rt.shieldHps : 0)
-  const net = dmgRate - heal
+  // Multiescamas: a PS pieni il colpo è dimezzato; con le cure che superano il danno si torna pieni dopo metà colpo
+  // (colpi dimezzati al secondo = 1 / (attesa del colpo + ritorno ai PS pieni)), altrimenti solo il primo del passo
+  if (rt?.fullHalf && landed > 0 && r.hp >= r.pool - 1e-6) {
+    const back = heal > dmgRate ? 0.5 * hit / (heal - dmgRate) : Infinity
+    const k = Number.isFinite(back) ? 1 / (1 / landed + back) : Math.min(landed, 1 / dt)
+    dmgRate = Math.max(0, dmgRate - 0.5 * hit * Math.min(landed, k))
+  }
+  let net = dmgRate - heal
+  // Viaje en el Tiempo: perdendo PS, ogni `every` s si recupera quanto perso negli ultimi `back` s (se basta)
+  if (rt?.rewind && net > 0 && net * rt.rewind.back >= rt.rewind.min * s.maxHp) net *= 1 - rt.rewind.back / rt.rewind.every
   r.killRate = killRate; r.kills += kills * bodyKo; r.zoneElite += kills * elite
   onKills?.(kills * bodyKo, (st.xp ?? 0) * (1 + elite * (XP_ELITE - 1)), false)
   // PS nel passo: effetti a PS bassi pronti alla loro soglia, poi salvataggi a 0; altrimenti si muore

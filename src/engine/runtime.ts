@@ -28,7 +28,19 @@ import { growthStage } from './stats'
 import type { Build, GameData, MoveClass, Mon, Objective, PkType, StatBlock } from './types'
 
 /** Una mossa (o fusione) della build: DPS per bersaglio sulle ondate e sui boss, danno alle ondate, colpi al secondo per bersaglio. */
-export interface MovePart { key: string; arch: string; type: PkType; cls: MoveClass; status: string | null; statusChance: number; mob: number; boss: number; clear: number; hits: number; cd: number }
+export interface MovePart {
+  key: string; arch: string; type: PkType; cls: MoveClass; status: string | null; statusChance: number; mob: number; boss: number; clear: number; hits: number; cd: number
+  /** Portata della mossa (m, combat.ts moveReach): senza, il raggio di mira (AIM_DEFAULT). */
+  reach?: number
+}
+/** Portata di una mossa senza dato (raggio di mira tipico del gioco). */
+export const AIM_DEFAULT = 14
+/**
+ * Posizione dei nemici (stima del motore): l'orda è uniforme intorno a te, quindi i colpi di una mossa cadono su
+ * nemici sparsi in modo uniforme nel cerchio della sua portata. Quota dei colpi entro `r` m e oltre `r` m.
+ */
+export const shareWithin = (p: Pick<MovePart, 'reach'>, r: number): number => Math.min(1, (r / Math.max(1e-6, p.reach ?? AIM_DEFAULT)) ** 2)
+export const shareBeyond = (p: Pick<MovePart, 'reach'>, r: number): number => 1 - shareWithin(p, r)
 
 /** Salvataggio da un colpo letale: PS dopo (frazione dei PS massimi + scudo, oppure PS fissi), invulnerabilità, una volta per zona o per partita, ricarica. */
 export interface Rescue {
@@ -49,6 +61,8 @@ export interface Dyn {
   pinch?: { below: number; mul: number } | null
   /** Passive: Impulso (cariche senza danni), Rivalidad (élite sconfitte), Aprendiz (bajas della partita). */
   speedBoost?: boolean; rivalry?: boolean; apprentice?: boolean
+  /** Marabunta (e-swarm): +1% ogni `per` nemici vicini, al più `max`. */
+  swarm?: { per: number; max: number } | null
 }
 /** Effetti che la simulazione delle ondate applica passo per passo (vedi pressure.ts). */
 export interface RtSim {
@@ -77,6 +91,10 @@ export interface RtSim {
   hitCut?: number
   /** Il primo colpo ogni `every` s ridotto di `frac`. */
   cuts?: { every: number; frac: number }[]
+  /** A PS pieni il danno ricevuto è dimezzato (Multiescamas). */
+  fullHalf?: boolean
+  /** Ogni `every` s torni ai PS di `back` s prima, se erano almeno `min` × PS massimi in più (Viaje en el Tiempo). */
+  rewind?: { every: number; back: number; min: number }
 }
 export interface RuntimeOut {
   mob: number; boss: number; clear: number
@@ -95,7 +113,11 @@ export interface RuntimeOut {
 export interface RtCtx { objective: Objective; tier: number }
 
 /** Stato della partita per i moltiplicatori dinamici. */
-export interface DynState { lambda: number; killRate: number; kills: number; hpFrac: number; eliteKills: number }
+export interface DynState {
+  lambda: number; killRate: number; kills: number; hpFrac: number; eliteKills: number
+  /** Nemici vivi della simulazione (per Marabunta: ipotesi, tutti intorno a te entro 12 m). */
+  alive?: number
+}
 
 /** Durate di base degli stati (gioco: × durata; quelli segnati × 0,35 sui jefes). */
 const STATUS_SECS: Record<string, { secs: number; boss: boolean }> = {
@@ -158,6 +180,8 @@ export function dynMul(d: Dyn, st: DynState): number {
   if (d.rivalry) m *= 1 + Math.min(0.25, 0.01 * st.eliteKills)
   // Aprendiz: +1% ogni 150 bajas della partita (fino a +15%)
   if (d.apprentice) m *= 1 + Math.min(0.15, Math.floor(st.kills / 150) * 0.01)
+  // Marabunta: +1% ogni `per` nemici entro 12 m (i vivi della simulazione, l'orda ti sta intorno), al più `max`
+  if (d.swarm) m *= 1 + Math.min(d.swarm.max, Math.floor((st.alive ?? 0) / d.swarm.per) * 0.01)
   return m
 }
 
@@ -171,6 +195,9 @@ export function canEvolve(mon: Mon): boolean {
 
 /** Parametri delle Reliquie per chiave (cache per GameData). */
 const paramsCache = new WeakMap<GameData, Map<string, Record<string, number>>>()
+/** Lo scudo si ricarica dopo 3 s senza colpi (gioco). */
+export const SHIELD_REGEN_DELAY = 3
+
 function relicParams(data: GameData): Map<string, Record<string, number>> {
   let m = paramsCache.get(data)
   if (!m) { m = new Map(); for (const r of data.relics) if (!m.has(r.key)) m.set(r.key, r.params); paramsCache.set(data, m) }
@@ -208,11 +235,22 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
     for (const p of parts) { h0 += p.hits; m0 += p.mob; c0 += p.clear }
     pfx = passiveFx(mon.passive, {
       mon, L, zoneMul, s, area, targets: m0 > 0 ? c0 / m0 : area, hits: h0, parts, contactRate: 1 / Math.max(1e-3, hitIfr),
-      baseMoveSpeed: baseStatsFor(build, data, mon).moveSpeed,
+      baseMoveSpeed: baseStatsFor(build, data, mon).moveSpeed, ...(mob.weather ? { weather: mob.weather } : {}), ...(build.map ? { map: build.map } : {}),
     })
     const f = pfx.partMul
     if (f) parts = parts.map(p => { const k = f(p); return k === 1 ? p : { ...p, mob: p.mob * k, boss: p.boss * k, clear: p.clear * k } })
     estPassive(mon.passive)
+  }
+  // Reliquie con la distanza dei nemici (orda uniforme nella portata di ogni mossa, stima): A bocajarro (entro `r` m)
+  // e Francotirador (oltre `r` m)
+  const knuckle = relic('c-knuckle'), lens = relic('r-lens')
+  if (knuckle || lens) {
+    parts = parts.map(p => {
+      const k = (knuckle ? 1 + (knuckle.dmg ?? 0.1) * shareWithin(p, knuckle.r ?? 4) : 1) * (lens ? 1 + (lens.dmg ?? 0.2) * shareBeyond(p, lens.r ?? 9) : 1)
+      return k === 1 ? p : { ...p, mob: p.mob * k, boss: p.boss * k, clear: p.clear * k }
+    })
+    if (knuckle) est('c-knuckle')
+    if (lens) est('r-lens')
   }
 
   // ── Ultimate (data/ultimate.ts): usi al secondo sulle ondate (carica dalle bajas comuni) e coi jefes (solo il tempo) ──
@@ -427,6 +465,15 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   if (cyclone) aoe((cyclone.secs ?? 3) * (cyclone.rate ?? 4) / (cyclone.every ?? 5), relicDmg(cyclone.dmg ?? 18), 'flying', 'special')
   const star = relic('l-star')
   if (star) aoe(1 / (star.every ?? 10), relicDmg(star.dmg ?? 120), 'psychic', 'special')
+  // Manto de Escarcha: nova di ghiaccio quando lo scudo si rompe (al più ogni `cd` s). Lo scudo si ricarica solo
+  // dopo 3 s senza colpi (gioco): con i contatti a ritmo λ (circondati) una pausa così arriva λ·e^(−3λ) volte al
+  // secondo, e il colpo dopo rompe lo scudo appena ricaricato
+  const frost = relic('r-frost')
+  if (frost) {
+    const lambda = 1 / Math.max(1e-3, hitIfr)
+    aoe(Math.min(1 / (frost.cd ?? 8), lambda * Math.exp(-SHIELD_REGEN_DELAY * lambda)), relicDmg(frost.dmg ?? 40), 'ice', 'special')
+    est('r-frost')
+  }
   if (n('electirizer')) {
     // ogni 2,5 s un fulmine su 2 + copie nemici vicini, 30 × (1 + 0,07 × livello)
     const v = 30 * (1 + 0.07 * L)
@@ -588,6 +635,7 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
   if (n('max-repel')) lowHp.push({ key: 'max-repel', below: 0.25, add: 0, iframes: 0.8, cd: Math.max(1, 40 - 8 * (n('max-repel') - 1)) })
 
   const amber = relic('c-amber'), claw = relic('u-claw')
+  const swarm = relic('e-swarm')
   const dyn: Dyn = {
     ...EMPTY_DYN,
     metronome: n('metronome'), cell: n('cell-battery'), reaper: n('reaper-cloth'), adrenaline: n('adrenaline-orb'),
@@ -596,7 +644,9 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
     amber: amber ? { above: amber.above ?? 0.8, dmg: amber.dmg ?? 0.07 } : null,
     abyss: abyss ? { step: abyss.step ?? 0.01, max: abyss.max ?? 0.25, secs: abyss.secs ?? 6 } : null,
     pinch: pfx.pinch, speedBoost: pfx.speedBoost, rivalry: pfx.rivalry, apprentice: pfx.apprentice,
+    swarm: swarm ? { per: swarm.per ?? 8, max: swarm.max ?? 0.2 } : null,
   }
+  if (swarm) est('e-swarm')
   for (const k of DYN_KEYS) if (n(k) || build.relics.includes(k)) est(k)
   // contro i boss: stato prudente (colpito di continuo, nessuna baja, PS pieni)
   const bossDyn = dynMul({ ...dyn, reaper: 0, apprentice: false }, { lambda: 1 / Math.max(1e-3, hitIfr), killRate: 0, kills: 0, hpFrac: 1, eliteKills: 0 })
@@ -608,6 +658,7 @@ export function applyRuntime(build: Build, data: GameData, mon: Mon, s: StatBloc
       eliteMul: (fang ? 1 + (fang.elite ?? 0.12) : 1) * pfx.eliteMul, healTaken: n('clear-bell') ? 0.75 * Math.min(6, 15) / 15 : 0, shieldHps,
       rescues, lowHp, dyn,
       ...(pfx.hitCut > 0 ? { hitCut: pfx.hitCut } : {}), ...(pfx.cuts.length ? { cuts: pfx.cuts } : {}),
+      ...(pfx.fullHalf ? { fullHalf: true } : {}), ...(pfx.rewind ? { rewind: pfx.rewind } : {}),
     },
   }
 }

@@ -1,4 +1,5 @@
 import { FUSION_LEVEL, MOVE_LEVEL } from './stats'
+import { weatherTypeMul, type WeatherShares } from './weather'
 import type { FusionDef, GameData, MoveClass, MoveDef, PkType, StatBlock, UpgradeStat } from './types'
 
 /**
@@ -104,6 +105,8 @@ export interface DpsCtx {
   archetypes?: GameData['archetypes']
   /** Bersaglio singolo (boss): le copie delle fusioni che si ripetono vanno ad altri bersagli e non contano. */
   single?: boolean
+  /** Quote di meteo della partita (weather.ts): ×1,3 / ×0,75 ai tipi favoriti / sfavoriti, come valore atteso. */
+  weather?: WeatherShares
 }
 
 /** Valore della tabella dei tipi come lo usa il gioco (vedi TYPE_CHART_CONVERSION). */
@@ -287,8 +290,15 @@ function mixSplit(attack: PkType, mix: EnemyMix[], chart: GameData['typeChart'],
   return v
 }
 
-/** Efficacia del tipo d'attacco contro i bersagli del contesto (con `superEffective` sui colpi superefficaci). */
+/**
+ * Efficacia del tipo d'attacco contro i bersagli del contesto (con `superEffective` sui colpi superefficaci), per
+ * il moltiplicatore atteso del meteo sul tipo (gioco: si applica a tutti i colpi del giocatore).
+ */
 function effectiveness(type: PkType, s: StatBlock, ctx: DpsCtx): number {
+  return chartEffectiveness(type, s, ctx) * (ctx.weather ? weatherTypeMul(ctx.weather, type) : 1)
+}
+
+function chartEffectiveness(type: PkType, s: StatBlock, ctx: DpsCtx): number {
   if (ctx.enemyMix) {
     const [lo, hi] = mixSplit(type, ctx.enemyMix, ctx.typeChart, ctx.tinted)
     return lo + hi * s.superEffective
@@ -316,6 +326,31 @@ function moveShape(m: MoveDef, s: StatBlock, ctx: DpsCtx): Shape {
   // mods.count è intero nel gioco: floor(count + mods.count + proiettili) = floor(count + proiettili) + mods.count
   const count = Math.max(1, Math.floor(m.count + (usesProjectiles(m.arch, ctx) ? s.projectiles : 0)) + mods.count)
   return { real, count, dur: m.dur * mods.dur * s.duration, cd: Math.max(MIN_COOLDOWN, m.cd * mods.cd / Math.max(s.attackSpeed, 1e-6)), crit: m.critBonus + mods.crit }
+}
+
+/** Raggio di mira delle mosse a bersaglio (gioco: 13–16 m secondo l'archetipo, Teledirigido 20). */
+export const AIM_RANGE: Readonly<Partial<Record<MoveDef['arch'], number>>> = {
+  bolt: 16, drain: 16, orb: 16, boomerang: 16, barrage: 16, homing: 20, wave: 14, smite: 14, meteor: 14, chain: 14,
+  vortex: 14, lob: 14, dash: 13, beam: 15,
+}
+/** Mosse intorno a te: il raggio è l'area. */
+const AROUND: ReadonlySet<MoveDef['arch']> = new Set(['nova', 'spin', 'aura', 'orbit', 'cone', 'trail', 'trap'])
+/**
+ * Portata di una mossa (m), per gli effetti che dipendono dalla distanza dei nemici (stima del motore): proiettili e
+ * onde fin dove arrivano (velocità × durata, come l'anteprima del gioco) entro il raggio di mira; colpi sul
+ * bersaglio entro il raggio di mira; Golpe entro max(6, area + 3) (gioco); mosse intorno a te, l'area.
+ */
+export function moveReach(m: MoveDef, s: StatBlock, ctx: Pick<DpsCtx, 'archetypes' | 'moveLevel'> = {}): number {
+  const mods = moveMods(m, ctx.moveLevel ?? MOVE_LEVEL, ctx)
+  const area = m.area * mods.area * Math.max(0, s.area)
+  if (m.arch === 'strike') return Math.max(6, area + 3)
+  if (AROUND.has(m.arch)) return Math.max(0.5, area)
+  const aim = AIM_RANGE[m.arch] ?? 14
+  if (m.arch === 'bolt' || m.arch === 'drain' || m.arch === 'orb' || m.arch === 'boomerang' || m.arch === 'barrage' || m.arch === 'homing' || m.arch === 'wave') {
+    const travel = m.speed * Math.max(0, s.projSpeed) * m.dur * mods.dur * Math.max(0, s.duration)
+    return travel > 0 ? Math.min(aim, travel) : aim
+  }
+  return aim
 }
 
 /** Colpi per uso (anteprima del gioco), per il robo di vita. Clima, potenziamenti e casuali: 0. */
@@ -373,6 +408,12 @@ export function fusionCooldown(f: FusionDef, s: StatBlock, mods: Readonly<MoveMo
  * fino a 2 copie al 70% verso ALTRI bersagli, contate solo contro più nemici (non con `ctx.single`).
  * Non contati: i livelli oltre ★5 (Estuche MT).
  */
+/** Quota di tempo in cui l'effetto di una mossa resta attivo (durata / ricarica, al più 1): mosse di clima e potenziamenti. */
+export function moveUptime(m: MoveDef, s: StatBlock, ctx: DpsCtx): number {
+  const sh = moveShape(m, s, ctx)
+  return sh.cd > 0 ? Math.min(1, sh.dur / sh.cd) : 1
+}
+
 export function fusionDps(f: FusionDef, a: MoveDef, b: MoveDef, s: StatBlock, ctx: DpsCtx, stars = FUSION_LEVEL): number {
   const { type, cls } = fusionTypeCls(f, a, b)
   const level = ctx.moveLevel ?? MOVE_LEVEL
